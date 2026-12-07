@@ -1,0 +1,15 @@
+node_modules/
+lib/
+.artifacts/
+.env
+coverage/
+.dsh/
+# Packed bundle artifacts: `pnpm pack` writes these at the repository root, and shipping one in git makes
+# every later install carry a stale copy of a release nobody built.
+*.tgz
+# Desktop packaging outputs (rebuilt by `pnpm desktop:pack` and `cargo tauri build`)
+desktop/src-tauri/resources/runtime/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/dist/
+tests/biz-baselines/latest/

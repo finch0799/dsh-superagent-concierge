@@ -1,0 +1,143 @@
+/* ══ Document & PPT Live Studio ══ */
+.studio-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.studio-bar {
+  flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--bg-panel);
+}
+.studio-sel {
+  min-width: 190px; max-width: 300px; height: 30px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--line-strong); background: var(--bg); color: var(--text);
+  font: inherit; font-size: 12.5px; outline: none;
+}
+.studio-split { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); overflow: hidden; }
+@media (max-width: 960px) { .studio-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } }
+.studio-ai {
+  border-right: 1px solid var(--line); background: var(--bg-side); padding: 14px;
+  display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0;
+}
+.studio-live-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px;
+  font-size: 11.5px; color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-line);
+}
+.studio-live-pill.busy { color: var(--info); background: var(--info-bg); border-color: var(--info-line); }
+.studio-prompt {
+  width: 100%; min-height: 104px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line-strong); background: var(--bg-panel); color: var(--text);
+  font: inherit; font-size: 13px; line-height: 1.55; resize: vertical; outline: none;
+}
+.studio-prompt:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.studio-log { font-size: 11.5px; color: var(--text-3); line-height: 1.55; display: flex; flex-direction: column; gap: 5px; }
+.studio-stage {
+  flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--bg);
+  padding: 20px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+.studio-editor {
+  width: 100%; max-width: 880px; flex: 1 1 auto; min-height: 460px; padding: 16px 18px;
+  border-radius: var(--radius-lg); border: 1px solid var(--line-strong);
+  background: var(--bg-panel); color: var(--text); font-family: var(--mono);
+  font-size: 13px; line-height: 1.65; resize: none; outline: none;
+}
+.studio-html-frame {
+  width: 100%; max-width: 960px; flex: 1 1 auto; min-height: 540px;
+  border-radius: var(--radius-lg); border: 1px solid var(--line);
+  background: #fff; box-shadow: var(--shadow-md);
+}
+.doc-paper {
+  width: 100%; max-width: 820px; background: var(--bg-panel); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); padding: 34px 42px; box-shadow: var(--shadow-md);
+  color: var(--text); font-size: var(--font-size); line-height: 1.75;
+}
+.doc-paper h1 { margin: 0 0 14px; font-size: 1.85em; line-height: 1.25; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.doc-paper h2 { margin: 24px 0 10px; font-size: 1.38em; line-height: 1.35; }
+.doc-paper h3 { margin: 18px 0 8px; font-size: 1.14em; }
+.doc-paper p { margin: 0 0 12px; }
+.doc-paper ul, .doc-paper ol { margin: 6px 0 14px; padding-left: 22px; }
+.doc-paper li { margin: 4px 0; }
+.doc-paper blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--brand); background: var(--bg-sys); border-radius: 0 8px 8px 0; color: var(--text-2); }
+.doc-paper pre { margin: 12px 0; padding: 12px 14px; border-radius: 8px; background: var(--bg-sys); border: 1px solid var(--line); overflow-x: auto; font-family: var(--mono); font-size: .88em; }
+.doc-paper code { font-family: var(--mono); font-size: .88em; padding: 1px 5px; border-radius: 5px; background: var(--bg-sys); border: 1px solid var(--line-soft); }
+.doc-paper pre code { background: transparent; border: 0; padding: 0; }
+.doc-paper table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: .92em; }
+.doc-paper th, .doc-paper td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; }
+.doc-paper th { background: var(--bg-sys); font-weight: 600; }
+
+/* 16:9 Live PPT Deck Canvas */
+.ppt-frame { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.ppt-slide {
+  width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; padding: 44px 54px 36px;
+  display: flex; flex-direction: column; position: relative; overflow: hidden;
+  box-shadow: var(--shadow-lg); border: 1px solid rgba(255, 255, 255, .12);
+}
+.ppt-slide.t-navy { background: linear-gradient(135deg, #0f172a 0%, #1e293b 62%, #1e1b4b 100%); color: #f8fafc; --ppt-acc: #60a5fa; --ppt-muted: #94a3b8; --ppt-surf: rgba(255,255,255,.07); --ppt-line: rgba(255,255,255,.14); }
+.ppt-slide.t-ivory { background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%); color: #0f172a; --ppt-acc: #4f46e5; --ppt-muted: #64748b; --ppt-surf: #f1f5f9; --ppt-line: #e2e8f0; border-color: #cbd5e1; }
+.ppt-slide.t-night { background: linear-gradient(135deg, #09090b 0%, #18181b 100%); color: #fafafa; --ppt-acc: #a78bfa; --ppt-muted: #a1a1aa; --ppt-surf: rgba(255,255,255,.06); --ppt-line: rgba(255,255,255,.12); }
+.ppt-slide.t-emerald { background: linear-gradient(135deg, #042f2e 0%, #0f172a 100%); color: #f0fdfa; --ppt-acc: #34d399; --ppt-muted: #99f6e4; --ppt-surf: rgba(255,255,255,.07); --ppt-line: rgba(255,255,255,.14); }
+.ppt-slide.is-cover { justify-content: center; text-align: left; padding: 54px 64px; }
+.ppt-slide.is-cover::before {
+  content: ''; position: absolute; right: -80px; top: -80px; width: 320px; height: 320px;
+  border-radius: 50%; background: radial-gradient(circle, var(--ppt-acc), transparent 70%); opacity: .22; pointer-events: none;
+}
+.ppt-slide h1 { margin: 0 0 16px; font-size: clamp(24px, 3.2vw, 40px); font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+.ppt-slide h2 { margin: 0 0 18px; font-size: clamp(20px, 2.2vw, 28px); font-weight: 700; line-height: 1.25; color: var(--ppt-acc); padding-bottom: 10px; border-bottom: 1px solid var(--ppt-line); }
+.ppt-slide h3 { margin: 12px 0 8px; font-size: 18px; }
+.ppt-slide p { margin: 0 0 12px; font-size: clamp(14px, 1.3vw, 18px); line-height: 1.65; color: var(--ppt-muted); }
+.ppt-slide ul, .ppt-slide ol { margin: 4px 0 12px; padding-left: 24px; display: flex; flex-direction: column; gap: 10px; font-size: clamp(14px, 1.35vw, 18px); line-height: 1.55; }
+.ppt-slide li::marker { color: var(--ppt-acc); }
+.ppt-slide table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: clamp(12px, 1.1vw, 15px); }
+.ppt-slide th, .ppt-slide td { border: 1px solid var(--ppt-line); padding: 9px 12px; text-align: left; }
+.ppt-slide th { background: var(--ppt-surf); color: var(--ppt-acc); font-weight: 600; }
+.ppt-slide pre { margin: 10px 0; padding: 12px 14px; border-radius: 8px; background: var(--ppt-surf); border: 1px solid var(--ppt-line); font-family: var(--mono); font-size: 12.5px; overflow: auto; }
+.ppt-slide blockquote { margin: 10px 0; padding: 10px 16px; border-left: 3px solid var(--ppt-acc); background: var(--ppt-surf); border-radius: 0 8px 8px 0; }
+.ppt-foot {
+  margin-top: auto; padding-top: 12px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 11.5px; color: var(--ppt-muted); opacity: .82;
+}
+.ppt-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.ppt-note {
+  width: 100%; padding: 9px 14px; border-radius: 9px; background: var(--bg-panel);
+  border: 1px solid var(--line); font-size: 12.5px; color: var(--text-2);
+}
+.ppt-thumbs {
+  width: 100%; display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px;
+}
+.ppt-thumb {
+  flex: none; width: 132px; padding: 8px 10px; border-radius: 9px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg-panel); color: var(--text-2);
+  display: flex; flex-direction: column; gap: 3px; transition: border-color .14s, background-color .14s;
+}
+.ppt-thumb:hover { border-color: var(--line-strong); color: var(--text); }
+.ppt-thumb.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+.ppt-thumb small { font-family: var(--mono); font-size: 10.5px; opacity: .75; }
+.ppt-thumb b { font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ppt-frame:fullscreen { background: #05070b; padding: 24px; justify-content: center; max-width: none; }
+.ppt-frame:fullscreen .ppt-slide { max-width: min(92vw, 152vh); }
+.ppt-frame:fullscreen .ppt-thumbs { display: none; }
+
+.menu {
+  position: fixed; z-index: 300; min-width: 190px; padding: 5px; border-radius: var(--radius);
+  background: var(--bg-panel); border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-lg); font-size: 12.5px; color: var(--text);
+}
+.menu-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.menu-item:hover { background: var(--bg-hover); }
+.menu-item.danger { color: var(--err); }
+.menu-item.danger:hover { background: var(--err-bg); }
+.menu-sep { height: 1px; margin: 5px 6px; background: var(--line-soft); }
+
+.sch-pop {
+  position: fixed; width: 340px; z-index: 250;
+  background: var(--bg-panel); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg); padding: 6px 0 8px;
+}
+.sch-sec { padding: 6px 14px 4px; }
+.sch-sec + .sch-sec { border-top: 1px solid var(--line-soft); margin-top: 4px; padding-top: 10px; }
+.sch-t { font-size: 10.5px; font-weight: 600; color: var(--text-3); letter-spacing: .05em; text-transform: uppercase; margin-bottom: 4px; }
+.sch-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; color: var(--text-2); }
+.sch-row .sch-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.sch-row .sch-meta { flex: none; font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.sch-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--ok); }
+.sch-dot.off { background: var(--text-3); }
+.sch-dot.bad { background: var(--err); }
+.sch-empty { font-size: 12px; color: var(--text-3); padding: 3px 0; }
+.sch-foot { padding: 8px 14px 2px; border-top: 1px solid var(--line-soft); margin-top: 6px; }
+

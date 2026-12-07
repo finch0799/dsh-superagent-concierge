@@ -1,0 +1,581 @@
+// ── 文件夹选择器 ──
+let fbPath = '', fbShowHidden = false, fbPick = null, fbSeq = 0, fbNativeChecked = false;
+const fbMask = $('fbMask'), fbList = $('fbList'), fbCrumbs = $('fbCrumbs'), fbPathEl = $('fbPath'), fbName = $('fbName'), fbNativeBtn = $('fbNative');
+
+async function fbProbeNative() {
+  if (fbNativeChecked || !fbNativeBtn) return;
+  fbNativeChecked = true;
+  try {
+    const r = await fetch('/concierge/directory-picker');
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.available) fbNativeBtn.style.display = '';
+  } catch { /* fallback silently to built-in browser */ }
+}
+
+async function fbOpen(start) {
+  fbMask.classList.add('on');
+  fbName.value = '';
+  $('fbTitle').textContent = '选择工作区文件夹';
+  void fbProbeNative();
+  await fbGo(start || '');
+}
+function fbClose() { fbMask.classList.remove('on'); }
+
+async function fbGo(path) {
+  const seq = ++fbSeq;
+  fbList.innerHTML = '<p class="fb-empty">读取中…</p>';
+  try {
+    const q = new URLSearchParams();
+    if (path) q.set('path', path);
+    if (fbShowHidden) q.set('hidden', '1');
+    const r = await fetch('/concierge/browse?' + q);
+    const d = await r.json();
+    if (seq !== fbSeq) return;
+    if (d.error) { fbList.innerHTML = `<p class="fb-empty">${esc(d.error)}</p>`; return; }
+    fbPath = d.path; fbPick = d.path;
+    if (fbPathEl) {
+      if ('value' in fbPathEl) fbPathEl.value = d.path;
+      else fbPathEl.textContent = d.path;
+    }
+    fbName.value = d.path.split(/[/\\]/).filter(Boolean).at(-1) || 'workspace';
+    const drivesEl = $('fbDrives');
+    if (drivesEl) {
+      const drives = Array.isArray(d.drives) ? d.drives : [];
+      drivesEl.style.display = drives.length ? 'flex' : 'none';
+      const curRoot = d.path.slice(0, 3).toUpperCase();
+      drivesEl.innerHTML = drives.map(dr => `<button type="button" class="fb-drive${dr.toUpperCase() === curRoot ? ' on' : ''}" data-go="${esc(dr)}">${esc(dr)}</button>`).join('');
+    }
+    // 面包屑：根 + 各级祖先
+    fbCrumbs.innerHTML = `<button class="crumb-home" data-go="${esc(d.home)}">~</button>` +
+      d.crumbs.map((c, i) => {
+        const isLast = i === d.crumbs.length - 1;
+        return `<button class="crumb${isLast ? ' cur' : ''}" data-go="${esc(c.path)}">${esc(c.name)}</button>` +
+          (isLast ? '' : '<span class="crumb-sep">›</span>');
+      }).join('');
+    const up = d.parent && d.parent !== d.path
+      ? `<div class="fb-item up" data-go="${esc(d.parent)}"><span class="fb-ico">↰</span><span class="fb-name">上一层</span></div>` : '';
+    fbList.innerHTML = up + (d.entries.length
+      ? d.entries.map(e => `<div class="fb-item" data-go="${esc(e.path)}">
+          <span class="fb-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg></span>
+          <span class="fb-name">${esc(e.name)}</span></div>`).join('')
+      : '<p class="fb-empty">这个目录下没有子目录</p>') +
+      (d.truncated ? '<p class="fb-empty">条目太多，只显示前 800 个</p>' : '');
+  } catch (e) { if (seq === fbSeq) fbList.innerHTML = `<p class="fb-empty">读取失败：${esc(e.message)}</p>`; }
+}
+
+fbCrumbs.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) fbGo(b.dataset.go); });
+$('fbDrives')?.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) fbGo(b.dataset.go); });
+fbPathEl?.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Enter') { e.preventDefault(); const v = (fbPathEl.value || '').trim(); if (v) void fbGo(v); }
+});
+fbList.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) fbGo(b.dataset.go); });
+fbNativeBtn?.addEventListener('click', async () => {
+  const prev = fbNativeBtn.textContent;
+  fbNativeBtn.disabled = true;
+  fbNativeBtn.textContent = '选择中…';
+  try {
+    const r = await fetch('/concierge/directory-picker', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.error) { showToast(d.error || '无法打开系统选择框', 'err'); return; }
+    if (d.path) {
+      await fbGo(d.path);
+      showToast('已定位到所选文件夹', 'ok');
+    }
+  } catch (e) { showToast(e.message || '打开系统选择框失败', 'err'); }
+  finally {
+    fbNativeBtn.disabled = false;
+    fbNativeBtn.textContent = prev || '系统选择…';
+  }
+});
+$('fbHidden').addEventListener('click', () => {
+  fbShowHidden = !fbShowHidden;
+  $('fbHidden').textContent = fbShowHidden ? '隐藏隐藏项' : '显示隐藏';
+  fbGo(fbPath);
+});
+$('fbNew').addEventListener('click', async () => {
+  const r = await openModal({ title: "新文件夹", fields: [{ label: "名称", placeholder: "例如：notes" }] });
+  if (!r || !r.f0) return;
+  const name = r.f0;
+  if (!name?.trim()) return;
+  try {
+    const r = await fetch('/concierge/mkdir', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ parent: fbPath, name: name.trim() }) });
+    const d = await r.json();
+    if (d.error) { showToast(d.error, 'err'); return; }
+    await fbGo(fbPath);
+  } catch (e) { showToast(e.message, 'err'); }
+});
+$('fbClose').addEventListener('click', fbClose);
+$('fbCancel').addEventListener('click', fbClose);
+fbMask.addEventListener('click', e => { if (e.target === fbMask) fbClose(); });
+$('fbOk').addEventListener('click', async () => {
+  const typed = (fbPathEl && 'value' in fbPathEl ? fbPathEl.value : '').trim();
+  const chosen = typed || fbPath;
+  const name = (fbName.value || '').trim() || (chosen.split(/[/\\]/).filter(Boolean).at(-1) || 'workspace');
+  // 同一个目录已经当过工作区：直接切过去，不重复添加
+  const same = state.workspaces.find(w => w.dir === chosen);
+  if (same) {
+    wsId = same.id; chId = chansOf(wsId)[0]?.id ?? null;
+    viewingEpoch = null; lastRev = 0; resetPagination(); onWorkspaceChanged();
+    fbClose(); sig = ''; await load(true); return;
+  }
+  const id = 'ws-' + Date.now().toString(36);
+  const next = { ...state, workspaces: [...state.workspaces, { id, name, dir: chosen }],
+    channels: [...state.channels, { id: 'ch-' + Date.now().toString(36), workspaceId: id, kind: 'group',
+      name: '全员群', roleIds: state.roles.map(r => r.id) }] };
+  await saveStore(next);
+  wsId = id; chId = next.channels.at(-1).id;
+  viewingEpoch = null; lastRev = 0; resetPagination(); onWorkspaceChanged();
+  fbClose(); sig = ''; await load(true);
+});
+
+async function saveStore(next) {
+  // 按目录去重工作区、按 id 去重频道，避免重复点保存堆积条目
+  const byDir = new Map()
+  for (const w of next.workspaces ?? []) if (w?.dir) byDir.set(w.dir, w)
+  const workspaces = [...byDir.values()]
+  const ids = new Set(workspaces.map(w => w.id))
+  const byId = new Map()
+  for (const c of next.channels ?? []) if (c?.id && ids.has(c.workspaceId)) byId.set(c.id, c)
+  try {
+    const r = await fetch('/concierge/store', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ workspaces, channels: [...byId.values()], roles: next.roles }) });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok || out?.error) {
+      showToast(out?.error || ('保存失败 (HTTP ' + r.status + ')'), 'err');
+      return false;
+    }
+    return true;
+  } catch (err) {
+    showToast('保存失败：' + (err?.message || String(err)), 'err');
+    return false;
+  }
+}
+
+// ── 搜索（默认当前代，可跨代）──
+/** 防抖，避免每敲一个字都打一次接口。 */
+let searchTimer = null;
+let searchSeq = 0;
+let searchIdx = -1;
+const isMacPlatform = /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent || '');
+const searchKbdEl = $('searchKbd');
+if (searchKbdEl) searchKbdEl.textContent = isMacPlatform ? '⌘K' : 'Ctrl K';
+
+function updateSearchHighlight() {
+  const rows = [...document.querySelectorAll('#searchHits .search-hit')];
+  if (!rows.length) { searchIdx = -1; return; }
+  if (searchIdx < 0) searchIdx = 0;
+  if (searchIdx >= rows.length) searchIdx = rows.length - 1;
+  rows.forEach((el, i) => el.classList.toggle('cur', i === searchIdx));
+  rows[searchIdx]?.scrollIntoView({ block: 'nearest' });
+}
+
+function renderSearchShortcuts() {
+  const box = document.getElementById("searchHits");
+  if (!box) return;
+  box.innerHTML = `<div class="search-sec">快捷入口（↑↓ 选择 · Enter 打开）</div>
+    <div class="search-hit" data-cmd="kb"><span class="sh-kind">知识库</span><span class="sh-text">打开个人知识库（查看留存成果、标签筛选与 AI 整理）</span></div>
+    <div class="search-hit" data-cmd="context"><span class="sh-kind">上下文</span><span class="sh-text">打开上下文资料（选择文件、项目概览、容量占用）</span></div>
+    <div class="search-hit" data-cmd="studio"><span class="sh-kind">文档</span><span class="sh-text">打开文档与 PPT 实时协作工作室</span></div>
+    <div class="search-hit" data-cmd="memory"><span class="sh-kind">记忆</span><span class="sh-text">打开长期记忆库、全局既定约束与永久工作履历</span></div>
+    <div class="search-hit" data-cmd="onboarding"><span class="sh-kind">模型</span><span class="sh-text">打开 API Key 与模型接入向导（含连通性测试与一键重启）</span></div>
+    <div class="search-hit" data-cmd="cleanup"><span class="sh-kind">维护</span><span class="sh-text">打开工作区与历史清理中心</span></div>
+    <div class="search-hit" data-cmd="report"><span class="sh-kind">办公</span><span class="sh-text">一键生成今日 Markdown 工作日报</span></div>
+    <div class="search-hit" data-cmd="typography"><span class="sh-kind">外观</span><span class="sh-text">调节字体、字号、主题与消息列布局</span></div>
+    <div class="search-hit" data-cmd="archive"><span class="sh-kind">轮次</span><span class="sh-text">归档当前轮次并携带摘要开启新一轮</span></div>`;
+  searchIdx = 0;
+  updateSearchHighlight();
+}
+
+/** 按当前输入和 scope 搜一次，聚合对话消息、任务、长期记忆、工作履历与工作区文件。 */
+async function runSearch() {
+  const panel = document.getElementById("searchPanel");
+  const inp = document.getElementById("searchInput");
+  const box = document.getElementById("searchHits");
+  const q = (inp.value || "").trim();
+  const seq = ++searchSeq;
+  if (!q) { renderSearchShortcuts(); return; }
+  const scope = document.getElementById("searchAll").checked ? "all" : "current";
+  let out = null;
+  try {
+    out = await (await fetch("/concierge/search?q=" + encodeURIComponent(q) + "&scope=" + scope + "&workspaceId=" + encodeURIComponent(wsId || ''))).json();
+  } catch (e) { if (seq === searchSeq) box.innerHTML = '<div class="search-empty">搜索失败：' + esc(e.message) + "</div>"; return; }
+  if (seq !== searchSeq) return;
+  if (!out?.hits?.length) { box.innerHTML = '<div class="search-empty">没有匹配的消息、记忆或文件</div>'; searchIdx = -1; return; }
+  const label = { message: "我说", reply: "回复", ticket: "任务", kb: "知识库", memory: "记忆", ledger: "履历", file: "文件" };
+  box.innerHTML = '<div class="search-sec">匹配结果（' + out.hits.length + ' · ↑↓ 选择 · Enter 直达）</div>' + out.hits.map(h =>
+    '<div class="search-hit" data-kind="' + esc(h.kind) + '" data-hit-id="' + esc(h.id || '') + '" data-hit-title="' + esc(h.title || '') + '" data-conv="' + esc(h.conversation || '') + '" data-epoch="' + (h.epoch || 1) + '">' +
+    '<span class="sh-kind">' + esc(label[h.kind] ?? h.kind) + "</span>" +
+    (h.kind === 'memory' || h.kind === 'kb' || h.kind === 'file' || h.kind === 'ledger' ? '' : '<span class="sh-epoch">第 ' + h.epoch + " 轮</span>") +
+    '<span class="sh-text">' + esc((h.title ? h.title + " — " : "") + h.text) + "</span></div>").join("");
+  panel.dataset.scope = scope;
+  searchIdx = 0;
+  updateSearchHighlight();
+}
+
+/** 点一条结果：支持跳转消息（并定位高亮）、任务抽屉、长期记忆库、工作履历或一键挂载文件。 */
+async function openSearchHit(node) {
+  const kind = node.dataset.kind || '';
+  const hitId = node.dataset.hitId || '';
+  const hitTitle = node.dataset.hitTitle || '';
+  const conv = node.dataset.conv;
+  const epoch = Number(node.dataset.epoch);
+  document.getElementById("searchPanel").hidden = true;
+  if (kind === 'kb') {
+    pkbSelectedId = hitId || pkbSelectedId;
+    switchView('kb');
+    return;
+  }
+  if (kind === 'memory') {
+    memTab = 'kb';
+    memKbQuery = hitTitle || '';
+    switchView('memory');
+    return;
+  }
+  if (kind === 'ledger') {
+    memTab = 'ledger';
+    memLedgerFilter = hitTitle || '';
+    switchView('memory');
+    return;
+  }
+  if (kind === 'file' && hitId) {
+    if (!attachedContextFiles.includes(hitId)) {
+      if (attachedContextFiles.length >= 6) showToast('单条消息最多挂载 6 个文件', 'err');
+      else { attachedContextFiles.push(hitId); renderCtxAttachBar(); showToast('已挂载文件 @' + hitId, 'ok'); }
+    }
+    switchView('chat');
+    input.focus();
+    return;
+  }
+  if (kind === 'ticket' && hitId && ticketOf(hitId)) {
+    switchView('chat');
+    openDrawer(hitId);
+    return;
+  }
+  if (view !== 'chat') switchView('chat');
+  if (conv) {
+    const target = state.channels.find(c => c.id === conv || (Array.isArray(state.aliases?.[c.id]) && state.aliases[c.id].includes(conv)));
+    if (target) {
+      if (wsId !== target.workspaceId) { wsId = target.workspaceId; onWorkspaceChanged(); }
+      chId = target.id;
+      markCurrent();
+    }
+  }
+  resetPagination();
+  if (Number.isInteger(epoch) && epoch !== currentEpoch()) await viewGeneration(epoch);
+  else { viewingEpoch = null; sig = ""; lastRev = 0; await load(true); }
+  if (hitId) {
+    setTimeout(() => {
+      const el = document.querySelector('[data-id="' + cssEsc(hitId) + '"]');
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+    }, 80);
+  }
+}
+
+function openSpotlight() {
+  const panel = document.getElementById("searchPanel");
+  const inp = document.getElementById("searchInput");
+  if (!panel) return;
+  panel.hidden = false;
+  if (inp) { inp.focus(); inp.select(); }
+  if (!inp?.value?.trim()) renderSearchShortcuts();
+}
+document.getElementById("searchBtn")?.addEventListener("click", () => {
+  const panel = document.getElementById("searchPanel");
+  if (panel.hidden) openSpotlight();
+  else panel.hidden = true;
+});
+document.getElementById("mobileSearchBtn")?.addEventListener("click", openSpotlight);
+document.getElementById("searchPanel")?.addEventListener("click", e => {
+  if (e.target === e.currentTarget) e.currentTarget.hidden = true;
+});
+document.getElementById("searchClose")?.addEventListener("click", () => { document.getElementById("searchPanel").hidden = true; });
+document.getElementById("searchInput")?.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { void runSearch(); }, 180);
+});
+document.getElementById("searchInput")?.addEventListener("keydown", e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  const rows = [...document.querySelectorAll('#searchHits .search-hit')];
+  if (!rows.length) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); searchIdx = (searchIdx + 1) % rows.length; updateSearchHighlight(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); searchIdx = (searchIdx - 1 + rows.length) % rows.length; updateSearchHighlight(); }
+  else if (e.key === 'Enter') { e.preventDefault(); const cur = rows[searchIdx >= 0 ? searchIdx : 0]; if (cur) cur.click(); }
+});
+document.getElementById("searchAll")?.addEventListener("change", () => { void runSearch(); });
+document.getElementById("searchHits")?.addEventListener("click", e => {
+  const cmd = e.target.closest("[data-cmd]");
+  if (cmd) {
+    document.getElementById("searchPanel").hidden = true;
+    const c = cmd.dataset.cmd;
+    if (c === 'kb') { switchView('kb'); }
+    else if (c === 'context') { void openContextWorkbench('files'); }
+    else if (c === 'onboarding') { void openOnboardingWizard(); }
+    else if (c === 'studio') { switchView('chat'); void openCanvasDrawer(undefined, false); }
+    else if (c === 'memory') switchView('memory');
+    else if (c === 'cleanup') { sysTab = 'env'; switchView('system'); }
+    else if (c === 'report') void openDailyReport();
+    else if (c === 'typography') { sysTab = 'appearance'; switchView('system'); }
+    else if (c === 'archive') void archiveGeneration();
+    return;
+  }
+  const hit = e.target.closest(".search-hit[data-kind]");
+  if (hit) void openSearchHit(hit);
+});
+
+// ── 模型（只读展示 + 成员级覆盖）──
+/** 部署默认模型与可选路由；只读，因为改全局默认会在下次部署时被覆盖。 */
+let modelCatalog = null;
+let modelsLoading = null;
+
+function paintModels() {
+  const pill = document.getElementById("modelPill");
+  if (!pill) return;
+  const def = modelCatalog?.default;
+  pill.textContent = def ? "模型 · " + def.model : "模型 · 未配置";
+  const names = (modelCatalog?.groups ?? []).flatMap(g => (g.models ?? []).map(m => m.id));
+  pill.title = def ? "部署默认：" + def.provider + "/" + def.model + (names.length ? "（可选 " + names.length + " 个；成员可单独覆盖）" : "") : "还没有配置模型";
+  // 每个成员实际生效的模型写进 title，点成员时能一眼看出差异
+  for (const node of nav.querySelectorAll("[data-ch]")) {
+    const id = node.dataset.ch;
+    const c = (state.channels ?? []).find(x => x.id === id);
+    const role = c && c.kind === "dm" ? (state.roles ?? []).find(r => r.id === c.roleIds[0]) : null;
+    if (role?.model) node.title = "模型：" + role.model.model;
+  }
+}
+
+/** 读一次模型目录，把顶栏的 pill 刷成"当前默认"。 */
+async function loadModels() {
+  if (modelsLoading) return modelsLoading;
+  modelsLoading = (async () => {
+    try { modelCatalog = await (await fetch("/concierge/models")).json(); }
+    catch { modelCatalog = null; }
+    paintModels();
+  })();
+  try { return await modelsLoading; } finally { modelsLoading = null; }
+}
+
+/** 成员编辑弹窗里可选模型：留空表示跟随部署默认。返回 undefined 表示没改。 */
+async function pickMemberModel(role) {
+  const groups = modelCatalog?.groups ?? [];
+  const flat = groups.flatMap(g => (g.models ?? []).map(m => ({ id: m.id, name: m.name ?? m.id, provider: g.id })));
+  if (!flat.length) { showToast("没有可选的模型：先在 profile 中配好 provider", "err"); return undefined; }
+  const current = role?.model ? `${role.model.provider}::${role.model.model}` : "";
+  const options = [
+    { value: "", label: "跟随部署默认" + (modelCatalog?.default ? `（${modelCatalog.default.model}）` : "") },
+    ...flat.map(m => ({ value: `${m.provider}::${m.id}`, label: `${m.name} (${m.provider}/${m.id})` })),
+  ];
+  const r = await openModal({
+    title: `为「${role.name}」选择模型`,
+    message: "仅对之后新建的工单会话生效，正在运行的任务不受影响。",
+    okText: "保存模型",
+    fields: [{ label: "模型路由", type: "select", value: current, options }],
+  });
+  if (!r) return undefined;
+  const val = String(r.f0 || "").trim();
+  if (!val) return null;
+  const idx = val.indexOf("::");
+  if (idx > 0) return { provider: val.slice(0, idx), model: val.slice(idx + 2) };
+  const hit = flat.find(m => m.id === val) ?? flat.find(m => m.name === val);
+  return { provider: hit?.provider ?? groups[0].id, model: hit?.id ?? val };
+}
+
+/** 成员编辑弹窗里可选模型：留空表示跟随部署默认。返回 null 表示清掉覆盖。 */
+async function setRoleModel(roleId) {
+  const role = (state.roles ?? []).find(r => r.id === roleId);
+  if (!role) return;
+  if (!modelCatalog) await loadModels();
+  const picked = await pickMemberModel(role);
+  if (picked === undefined) return;
+  const next = { ...state, roles: state.roles.map(r => r.id !== roleId ? r
+    : picked ? { ...r, model: picked } : (() => { const { model: _drop, ...rest } = r; return rest })()) };
+  await saveStore(next);
+  await load(true);
+  if (view === 'system') void renderSystem();
+  showToast(picked ? `已为「${role.name}」设置模型：${picked.model}` : `「${role.name}」已改回跟随部署默认`, "ok");
+}
+
+// ── 归档并新开 ──
+/** 当前工作区的代数；没有记录就是第 1 代。 */
+const currentEpoch = () => Number(ws()?.currentEpoch ?? 1);
+
+/** 把顶栏的代数标签刷成当前代，并在回看旧代时点出「只读」。 */
+function paintEpoch() {
+  const btn = document.getElementById("epochBtn");
+  if (!btn) return;
+  const e = currentEpoch();
+  const past = (ws()?.epochs ?? []).length;
+  btn.textContent = "第 " + (viewingEpoch ?? e) + " 轮 ▾";
+  btn.title = past ? "当前第 " + e + " 轮；已归档 " + past + " 代（旧记录只读可查）" : "当前第 " + e + " 轮";
+  btn.classList.toggle("on", viewingEpoch !== null);
+  const de = $('dockEpoch');
+  if (de) de.textContent = viewingEpoch !== null ? `第 ${viewingEpoch} 轮（只读）` : `第 ${e} 轮`;
+  // 回看旧代时顶部有一条明显的只读横幅，避免有人在里面等新回复
+  const banner = document.getElementById("epochBanner");
+  if (banner) {
+    banner.hidden = viewingEpoch === null;
+    if (viewingEpoch !== null) banner.textContent = "只读归档模式：正在看第 " + viewingEpoch + " 轮的历史，不可派单。";
+  }
+  // 旧代里不该有写操作入口
+  const arch = document.getElementById("archiveBtn");
+  if (arch) arch.disabled = viewingEpoch !== null;
+  const box = document.getElementById("composer");
+  if (box) box.classList.toggle("readonly", viewingEpoch !== null);
+}
+
+/** 顶栏那一颗「上下文」胶囊：占窗口多少、压缩过几次。没读数就不显示，别假装是 0。 */
+function paintContext() {
+  const pill = document.getElementById("contextPill");
+  if (!pill) return;
+  const c = state.context;
+  const dockText = $('dockCtxText');
+  const dockFill = $('dockFill');
+  if (!c || c.usedTokens === undefined) {
+    pill.hidden = true;
+    if (dockText) dockText.textContent = '上下文 —';
+    if (dockFill) { dockFill.style.width = '0%'; dockFill.classList.remove('warn', 'hot'); }
+    return;
+  }
+  pill.hidden = false;
+  const k = v => v >= 1000 ? Math.round(v / 100) / 10 + "k" : String(v);
+  const pct = typeof c.ratio === "number" ? Math.round(c.ratio * 100) : null;
+  pill.textContent = "上下文 " + (pct !== null ? pct + "%" : "~" + k(c.usedTokens) + " tok");
+  if (dockText) dockText.textContent = pct !== null ? `上下文 ${pct}%` : `~${k(c.usedTokens)} tok`;
+  if (dockFill) {
+    dockFill.style.width = (pct !== null ? Math.min(100, Math.max(4, pct)) : 12) + '%';
+    dockFill.classList.toggle('warn', pct !== null && pct >= 60 && pct < 80);
+    dockFill.classList.toggle('hot', pct !== null && pct >= 80);
+  }
+  // 三档：60% 以下中性，60~80% 琥珀，80% 以上红——红色同时也是该归档的信号。
+  pill.classList.toggle("warn", pct !== null && pct >= 60 && pct < 80);
+  pill.classList.toggle("hot", pct !== null && pct >= 80);
+  const how = c.confidence === "measured" ? "实测" : c.confidence === "post-compaction" ? "压缩后估算"
+    : c.confidence === "cold" ? "冷启动估算" : "估算";
+  const parts = [c.contextWindow !== undefined ? k(c.usedTokens) + " / " + k(c.contextWindow) + " tokens" : "~" + k(c.usedTokens) + " tokens",
+    how + "（" + (c.ratio !== undefined ? "按窗口比值" : "无窗口数据") + "）"];
+  if (c.compactions) parts.push("已压缩 " + c.compactions + " 次");
+  // 压缩过就直说：早期上下文已被摘要稀释，这时候换代比等空间更该做。
+  if (c.compactions >= 2) parts.push("建议趁空闲归档");
+  pill.title = parts.join(" · ");
+  // 软红线：只提示，不拦。宿主已开自动压缩，外层红线会抢在它生效前把系统冻死。
+  const warn = document.getElementById("contextBanner");
+  if (warn) {
+    const hot = (typeof c.ratio === "number" && c.ratio >= 0.75) || (c.compactions ?? 0) >= 2;
+    warn.hidden = !hot || viewingEpoch !== null;
+    if (!warn.hidden) {
+      warn.textContent = (typeof c.ratio === "number" && c.ratio >= 0.75
+        ? "这一代的上下文已经用了 " + Math.round(c.ratio * 100) + "%；"
+        : "这一代已经自动压缩过 " + c.compactions + " 次，早期细节已被摘要稀释；")
+        + "建议趁没有任务在跑时归档。点「归档并新开」会带上交接摘要。";
+    }
+  }
+}
+
+/** 点「第 N 轮」：在当前代和已归档的各代之间切换。 */
+function openEpochMenu(anchor) {
+  const e = currentEpoch();
+  const past = (ws()?.epochs ?? []).slice().sort((a, b) => b.epoch - a.epoch);
+  /** 一代关掉时有多大：这就是"一代能撑多久"的分布，没有它阈值只能拍脑袋。 */
+  const size = c => {
+    if (!c) return "";
+    const k = v => v >= 1000 ? Math.round(v / 100) / 10 + "k" : String(v);
+    const pct = typeof c.ratio === "number" ? Math.round(c.ratio * 100) + "%" : (c.usedTokens !== undefined ? "~" + k(c.usedTokens) : null);
+    if (pct === null) return "";
+    return " · 关掉时 " + pct + (c.compactions ? " · 压缩 " + c.compactions + " 次" : "");
+  };
+  const items = [{ epoch: e, label: "第 " + e + " 轮（当前）" },
+    ...past.filter(p => p.epoch !== e).map(p => ({ epoch: p.epoch, label: "第 " + p.epoch + " 轮 · " + String(p.archivedAt || "").slice(0, 10) + size(p.context) }))];
+  const menu = document.getElementById("epochMenu");
+  if (!menu) return;
+  menu.innerHTML = items.map(it => '<div class="epoch-item' + ((viewingEpoch ?? e) === it.epoch ? " on" : "") +
+    '" data-epoch="' + it.epoch + '">' + esc(it.label) + "</div>").join("") +
+    '<div class="menu-sep"></div>' +
+    '<div class="epoch-item" data-epoch-act="archive" style="color:var(--brand);font-weight:500">归档当前代并新开…</div>' +
+    '<div class="epoch-item" data-epoch-act="memory">查看会话记忆中心…</div>';
+  menu.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  menu.style.left = Math.min(window.innerWidth - 220, Math.max(8, r.left)) + "px";
+  menu.style.top = (r.bottom + 6) + "px";
+}
+
+/** 切到某一代：等于当前代就退出只读，否则进入只读回看。 */
+async function viewGeneration(epoch) {
+  const cur = currentEpoch();
+  viewingEpoch = epoch === cur ? null : epoch;
+  document.getElementById("epochMenu").hidden = true;
+  sig = "";
+  lastRev = 0;
+  resetPagination();
+  atBottom = true;
+  paintEpoch();
+  paintContext();
+  await load(true);
+}
+
+/**
+ * 归档当前这一代。三步：前置体检（有票在跑就拦下）→ 人确认交接摘要 → 提交。
+ * 提交由服务端保证「要么都成要么都没发生」：建新会话失败时 currentEpoch 不变。
+ */
+async function archiveGeneration() {
+  const w = ws();
+  if (!w) return;
+  const btn = document.getElementById("archiveBtn");
+  // 前置体检：把这一代有几条消息、几个任务、能不能归档先摆出来
+  let pre = null;
+  try {
+    pre = await (await fetch("/concierge/archive/preflight?workspaceId=" + encodeURIComponent(w.id))).json();
+  } catch (e) { showToast("读不到归档体检结果：" + e.message, 'err'); return; }
+  if (pre?.error) { showToast(pre.error, 'err'); return; }
+  if (pre && !pre.canArchive) {
+    const list = (pre.blocked ?? []).map(t => "· " + t.title).join("\n");
+    const loadTxt = pre.load ? "正在算 " + pre.load.running + " 个、排队 " + pre.load.queued + " 个。" : "";
+    await openModal({ title: '暂不能归档', message: "还有任务正在运行，请先等它们结束或停止：\n\n" + list + (loadTxt ? "\n\n" + loadTxt : ""), okText: '知道了' });
+    return;
+  }
+  const r = await openModal({
+    title: "归档第 " + (pre?.epoch ?? currentEpoch()) + " 轮",
+    message: "这一代有 " + (pre?.messages ?? 0) + " 条消息、" + (pre?.tickets ?? 0) + " 个已结束的任务。\n" +
+      "归档后：新消息归入下一轮，主会话换一个干净上下文；旧记录保留，可只读回看。\n" +
+      "下面这段话会作为新会话的第一条消息留下：写事实（在途的票、要守的约定），不要写推测。",
+    fields: [{ label: "留给下一轮的话（会注入新会话，可改）", multiline: true, rows: 8, value: pre?.carryOverSummary ?? "" }],
+    okText: "归档并新开",
+    danger: true,
+  });
+  if (!r) return;
+  btn.disabled = true;
+  try {
+    const res = await fetch("/concierge/archive", { method: "POST", headers: { "content-type": "application/json" },
+      // 只有真提交了输入框才带 carryOverSummary：`r` 为 true（没有字段）时若写成 `r.f0 ?? ""`，会变成空串，
+    // 后端把空串读成"这一轮从空白开始"，于是人看到的草稿被静默丢掉。`undefined` 会被 JSON.stringify 省略。
+    body: JSON.stringify({ workspaceId: w.id, carryOverSummary: typeof r === "object" ? r.f0 : undefined }) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(out?.error ?? ("HTTP " + res.status));
+    // 归档之后这一代的界面就该清空：消息区、游标、缓存一并重置，再重新拉一份 state
+    viewingEpoch = null;
+    pendingSent = [];
+    resetPagination();
+    sig = "";
+    lastRev = 0;
+    state.sent = [];
+    state.replies = [];
+    atBottom = true;
+    await load(true);
+    const card = document.createElement("div");
+    card.className = "divider";
+    // 摘要真的进了新会话才说"已同步"；这一轮空手换的房间，就明说是空的。
+    card.textContent = "已开启第 " + out.epoch + " 轮 · " + (out.handoff ? "交接摘要已注入新会话" : "这一轮没有交接摘要（新会话从空开始）") +
+      " · [回看第 " + out.archived + " 轮]";
+    stream.prepend(card);
+    stream.scrollTop = stream.scrollHeight;
+  } catch (e) {
+    showToast("归档失败：" + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+

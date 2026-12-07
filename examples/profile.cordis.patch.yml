@@ -1,0 +1,20 @@
+# Example profile configuration ($DSH_HOME/profiles/<profile>/cordis.patch.yml).
+# Replace <placeholders> before first start; see docs/006-deployment.md.
+#
+# This is the minimal layer: it starts the bundle and its panel. For a profile that also serves the chat entry
+# (its Source and the panel's own routes), copy config/cordis.patch.superagent.example.yml instead — it enables
+# dsh-superagent-chat and dsh-superagent-concierge-panel and shows a provider block.
+- id: webserver
+  config:
+    host: 127.0.0.1
+    port: 3082
+- id: dsh-superagent
+  config:
+    stateDir: <absolute path, for example /home/me/.dsh/state/superagent>
+# Feishu is optional: uncomment to enable its Source, then set the bot's lark-cli on the Feishu Source.
+# - id: dsh-superagent-feishu
+#   disabled: false
+#
+# On Windows, set DSH_SUPERAGENT_BASH=1 in the environment that starts the service if the profile provides a
+# bash (Git for Windows, or another MSYS build). The presets then enable bash and disable pwsh, because a shell
+# is one service and only one may mount. Without the switch, Windows runs pwsh and the presets leave bash off.

@@ -1,0 +1,565 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-07T04:49:46.793Z",
+  "meta": {
+    "commit": "618b3d0",
+    "dshVersion": "0.2.2-rc.5",
+    "nodeVersion": "v24.23.0",
+    "platform": "win32",
+    "arch": "x64",
+    "mode": "full",
+    "portable": false
+  },
+  "summary": {
+    "total": 34,
+    "passed": 34,
+    "failed": 0,
+    "skipped": 0
+  },
+  "metrics": {
+    "coldBootMs": 7229,
+    "warmBootMs": 6926,
+    "mainPromptCharsMax": 42989,
+    "workerPromptCharsMax": 38878,
+    "totalLlmRequests": 120
+  },
+  "contracts": {
+    "routeStatus": {
+      "GET /concierge": 200,
+      "GET /concierge/state": 200,
+      "GET /concierge/system": 200,
+      "GET /concierge/models": 200,
+      "GET /concierge/prompts": 200,
+      "GET /concierge/kb": 200,
+      "GET /concierge/memory-kb": 200,
+      "GET /concierge/schedule": 200,
+      "GET /concierge/feed": 200,
+      "GET /concierge/worktrees": 200,
+      "GET /concierge/mcp": 200,
+      "GET /concierge/directory-picker": 200,
+      "GET /orchestrator/api/state": 200,
+      "GET /orchestrator/api/settings": 200,
+      "GET /orchestrator/api/models": 200,
+      "GET /orchestrator/api/state (no-header)": 403,
+      "POST /concierge/send (cross-site)": 403
+    },
+    "mainTools": [
+      "job_kill",
+      "job_list",
+      "job_output",
+      "orchestrator_eval",
+      "orchestrator_eval_decide",
+      "orchestrator_eval_read",
+      "orchestrator_policy_sync",
+      "orchestrator_prompts_save",
+      "orchestrator_read",
+      "orchestrator_reply",
+      "orchestrator_route",
+      "orchestrator_settings_save",
+      "orchestrator_thread_unsubscribe",
+      "orchestrator_ticket_note",
+      "orchestrator_ticket_request_status",
+      "orchestrator_ticket_retry",
+      "orchestrator_trigger_requeue",
+      "pwsh",
+      "read",
+      "read_image",
+      "skill"
+    ],
+    "workerTools": [
+      "edit",
+      "glob",
+      "grep",
+      "interrupt_agent",
+      "job_kill",
+      "job_list",
+      "job_output",
+      "list_agents",
+      "list_subagent_models",
+      "orchestrator_ack",
+      "orchestrator_read",
+      "orchestrator_report",
+      "orchestrator_thread_follow",
+      "orchestrator_thread_unrelated",
+      "orchestrator_trigger_handback",
+      "pwsh",
+      "read",
+      "read_image",
+      "send_message",
+      "skill",
+      "subagent",
+      "todo_write",
+      "web_fetch",
+      "write"
+    ],
+    "mainModelsSeen": [
+      "fake-default",
+      "fake-eval"
+    ],
+    "workerModelsSeen": [
+      "fake-default",
+      "fake-worker"
+    ]
+  },
+  "cases": [
+    {
+      "id": "A1",
+      "domain": "A",
+      "p0": true,
+      "name": "冷/热启动与过期 state.lock 自愈探活",
+      "status": "pass",
+      "durationMs": 14537,
+      "llmCalls": 0,
+      "detail": {
+        "coldBootMs": 7229,
+        "warmBootMs": 6926
+      }
+    },
+    {
+      "id": "A2",
+      "domain": "A",
+      "p0": true,
+      "name": "路由可达性与安全鉴权边界矩阵（防默认 401/503）",
+      "status": "pass",
+      "durationMs": 244,
+      "llmCalls": 0,
+      "detail": {
+        "checkedRoutes": 17
+      }
+    },
+    {
+      "id": "A3",
+      "domain": "A",
+      "p0": true,
+      "name": "凭据优先级与模型目录发现（.credentials.yaml 不静默覆盖 studio.env）",
+      "status": "pass",
+      "durationMs": 7182,
+      "llmCalls": 0,
+      "detail": {
+        "providerGroups": 1
+      }
+    },
+    {
+      "id": "A4",
+      "domain": "A",
+      "p0": false,
+      "name": "便携运行时剥离全局 PATH 自包含启动冒烟",
+      "status": "pass",
+      "durationMs": 7013,
+      "llmCalls": 0,
+      "detail": {
+        "portableBootMs": 6331
+      }
+    },
+    {
+      "id": "A5",
+      "domain": "A",
+      "p0": false,
+      "name": "执行安全档位切换（workspace-write）与统一网络代理配置持久化",
+      "status": "pass",
+      "durationMs": 198,
+      "llmCalls": 0,
+      "detail": {
+        "sandboxRoundTrip": true,
+        "proxyRoundTrip": true
+      }
+    },
+    {
+      "id": "A6",
+      "domain": "A",
+      "p0": false,
+      "name": "安全本地打开白名单校验（放行工作区、拦截越界系统路径）",
+      "status": "pass",
+      "durationMs": 30,
+      "llmCalls": 0,
+      "detail": {
+        "allowedOpener": "explorer.exe",
+        "blockedStatus": 400
+      }
+    },
+    {
+      "id": "A7",
+      "domain": "A",
+      "p0": false,
+      "name": "原生文件夹选择器能力探测与 dryRun 校验（ctx.directoryPicker）",
+      "status": "pass",
+      "durationMs": 29,
+      "llmCalls": 0,
+      "detail": {
+        "kind": "native",
+        "available": true
+      }
+    },
+    {
+      "id": "B1",
+      "domain": "B",
+      "p0": true,
+      "name": "显式派活全链路闭环 + SSE 实时事件 + Outbox 回执",
+      "status": "pass",
+      "durationMs": 2510,
+      "llmCalls": 5,
+      "detail": {
+        "ticketId": "d8de95eaea4de953b71ff79c88ddaef5",
+        "stage": "ended",
+        "sseBytes": 440
+      }
+    },
+    {
+      "id": "B2",
+      "domain": "B",
+      "p0": false,
+      "name": "协调者拒单显式请求必先回复再 ignore（不静默）",
+      "status": "pass",
+      "durationMs": 1694,
+      "llmCalls": 4,
+      "detail": {
+        "repliesAdded": 1
+      }
+    },
+    {
+      "id": "B3",
+      "domain": "B",
+      "p0": false,
+      "name": "Worker 阻塞提问 + 建议选项回答 + 过期 attentionId 防重放",
+      "status": "pass",
+      "durationMs": 4056,
+      "llmCalls": 10,
+      "detail": {
+        "ticketId": "dfff9aaed28ca916a3a867a9e1cf1e62",
+        "finalStage": "ended"
+      }
+    },
+    {
+      "id": "B4",
+      "domain": "B",
+      "p0": false,
+      "name": "@4 名成员并发派票与 maxWorkers 槽位排队不丢单",
+      "status": "pass",
+      "durationMs": 4902,
+      "llmCalls": 15,
+      "detail": {
+        "completed": 4
+      }
+    },
+    {
+      "id": "B5",
+      "domain": "B",
+      "p0": true,
+      "name": "中止执行中任务与子代理树回收（专防 subagents API 静默崩溃）",
+      "status": "pass",
+      "durationMs": 2041,
+      "llmCalls": 5,
+      "detail": {
+        "ticketId": "c8931b0714dcee538066a8b45b874441",
+        "stage": "ended",
+        "subagentSpawned": true
+      }
+    },
+    {
+      "id": "C1",
+      "domain": "C",
+      "p0": false,
+      "name": "开启 Worktree 隔离 + Diff 对比 + 主库 git bundle 备份",
+      "status": "pass",
+      "durationMs": 3352,
+      "llmCalls": 9,
+      "detail": {
+        "ticketId": "e682c872ac9c17dfebe5a26e05284937",
+        "backups": 1
+      }
+    },
+    {
+      "id": "C2",
+      "domain": "C",
+      "p0": true,
+      "name": "最小回归闸（绿灯合并 / 红灯拦截 / 未验自动补跑）",
+      "status": "pass",
+      "durationMs": 6920,
+      "llmCalls": 8,
+      "detail": {
+        "greenTicket": "e682c872ac9c17dfebe5a26e05284937",
+        "redTicket": "5788bdfc02908396e57821f8100b86c3",
+        "redBlockedStatus": 400
+      }
+    },
+    {
+      "id": "C3",
+      "domain": "C",
+      "p0": false,
+      "name": "Worktree 丢弃与清理无残留",
+      "status": "pass",
+      "durationMs": 439,
+      "llmCalls": 0,
+      "detail": {
+        "cleaned": "5788bdfc02908396e57821f8100b86c3"
+      }
+    },
+    {
+      "id": "C4",
+      "domain": "C",
+      "p0": false,
+      "name": "非 Git 目录逐轮文件 Diff（dsh-workspace-changes 验收闭环）",
+      "status": "pass",
+      "durationMs": 964,
+      "llmCalls": 7,
+      "detail": {
+        "ticketId": "f0c1b2d9e6e8ee6200915559cc463988",
+        "source": "workspace-changes",
+        "hasWcDiff": true,
+        "fileCount": 1
+      }
+    },
+    {
+      "id": "C5",
+      "domain": "C",
+      "p0": false,
+      "name": "可选持久 PowerShell 开关持久化、重启激活与跨命令状态保持（dsh-tool-pwsh-persistent）",
+      "status": "pass",
+      "durationMs": 17023,
+      "llmCalls": 8,
+      "detail": {
+        "ticketId": "c07225724639af0a9307a42272bc410f",
+        "persistentToolMounted": true,
+        "statePreserved": true
+      }
+    },
+    {
+      "id": "D1",
+      "domain": "D",
+      "p0": true,
+      "name": "角色独立模型路由隔离（Eval vs Executor Wiretap 校验）",
+      "status": "pass",
+      "durationMs": 3230,
+      "llmCalls": 6,
+      "detail": {
+        "mainModels": [
+          "fake-eval"
+        ],
+        "workerModels": [
+          "fake-worker"
+        ]
+      }
+    },
+    {
+      "id": "D2",
+      "domain": "D",
+      "p0": true,
+      "name": "主/从 Session 工具面与 Prompt 字符预算契约审计",
+      "status": "pass",
+      "durationMs": 0,
+      "llmCalls": 0,
+      "detail": {
+        "mainToolCount": 21,
+        "workerToolCount": 24,
+        "mainPromptCharsMax": 42959,
+        "workerPromptCharsMax": 38727
+      }
+    },
+    {
+      "id": "D3",
+      "domain": "D",
+      "p0": false,
+      "name": "上下文预检、归档换代、旧代只读保护与 JSONL 追加不变量",
+      "status": "pass",
+      "durationMs": 156,
+      "llmCalls": 0,
+      "detail": {
+        "beforeEpoch": 2,
+        "afterEpoch": 3
+      }
+    },
+    {
+      "id": "D4",
+      "domain": "D",
+      "p0": false,
+      "name": "模型瞬断 429 自动退避重试并成功完单",
+      "status": "pass",
+      "durationMs": 2816,
+      "llmCalls": 6,
+      "detail": {
+        "ticketId": "1d654188dde537ff226d207a7e0864a2",
+        "recoveredAfter429": true
+      }
+    },
+    {
+      "id": "D5",
+      "domain": "D",
+      "p0": false,
+      "name": "工单会话统计（dsh-session-stats）与复盘日志导出（MD / JSON）",
+      "status": "pass",
+      "durationMs": 38,
+      "llmCalls": 1,
+      "detail": {
+        "ticketId": "1d654188dde537ff226d207a7e0864a2",
+        "turns": 1,
+        "steps": 2,
+        "eventCount": 30,
+        "statsSource": "projection"
+      }
+    },
+    {
+      "id": "D6",
+      "domain": "D",
+      "p0": false,
+      "name": "Office 工具按需条件激活（默认零开销，加载 office-docx 后解锁三件套）",
+      "status": "pass",
+      "durationMs": 1699,
+      "llmCalls": 7,
+      "detail": {
+        "ticketId": "5761f34f60bc62c2faeb7f42350beb14",
+        "beforeHadOffice": false,
+        "afterAdmitted": [
+          "office_render",
+          "office_convert",
+          "office_recalculate"
+        ]
+      }
+    },
+    {
+      "id": "E1",
+      "domain": "E",
+      "p0": false,
+      "name": "个人知识库 CRUD + 多标签 + 导出/导入往返 + 对话引用",
+      "status": "pass",
+      "durationMs": 1841,
+      "llmCalls": 3,
+      "detail": {
+        "exported": 1,
+        "imported": 1,
+        "referencedTicket": "dd0b945fcd0b648074eedc6601ddc9a6"
+      }
+    },
+    {
+      "id": "E2",
+      "domain": "E",
+      "p0": false,
+      "name": "SQLite FTS5 长时记忆写入、检索与跨重启持久化",
+      "status": "pass",
+      "durationMs": 7276,
+      "llmCalls": 1,
+      "detail": {
+        "persistedId": "mem-mxcsjdjb-ec364d"
+      }
+    },
+    {
+      "id": "E3",
+      "domain": "E",
+      "p0": false,
+      "name": "Repomix 上下文工作台（文件列举、预算估算与打包）",
+      "status": "pass",
+      "durationMs": 50,
+      "llmCalls": 0,
+      "detail": {
+        "fileCount": 4
+      }
+    },
+    {
+      "id": "E4",
+      "domain": "E",
+      "p0": false,
+      "name": "MCP 外部工具服务器注册、持久化与卸载（ctx.mcpManager）",
+      "status": "pass",
+      "durationMs": 104,
+      "llmCalls": 0,
+      "detail": {
+        "managerAvailable": true,
+        "liveMounted": true,
+        "removed": true
+      }
+    },
+    {
+      "id": "E5",
+      "domain": "E",
+      "p0": false,
+      "name": "真实 stdio MCP 工具端到端挂载、Worker 自动放行并成功调用",
+      "status": "pass",
+      "durationMs": 1914,
+      "llmCalls": 7,
+      "detail": {
+        "ticketId": "4fb4f3f55b7063b2b0a82fcac59ea7f3",
+        "toolAdmitted": "mcp__bizstdio__ping",
+        "pongReceived": true
+      }
+    },
+    {
+      "id": "F1",
+      "domain": "F",
+      "p0": false,
+      "name": "定时任务创建、手动触发派活与删除",
+      "status": "pass",
+      "durationMs": 1752,
+      "llmCalls": 6,
+      "detail": {
+        "scheduleId": "sch-mxcsjkr3",
+        "ticketId": "2dc2c7221121af31a0c26d4a30a16419"
+      }
+    },
+    {
+      "id": "F2",
+      "domain": "F",
+      "p0": false,
+      "name": "RSS 订阅源拉取 + 期号与归一化链接双层去重",
+      "status": "pass",
+      "durationMs": 1825,
+      "llmCalls": 3,
+      "detail": {
+        "feedId": "fd-mxcsjm3s",
+        "initialDispatched": 1,
+        "dupSkipped": true
+      }
+    },
+    {
+      "id": "F3",
+      "domain": "F",
+      "p0": false,
+      "name": "CVE 依赖盘点与硬匹配过滤（命中 lodash、静默丢弃无关 php）",
+      "status": "pass",
+      "durationMs": 1818,
+      "llmCalls": 3,
+      "detail": {
+        "feedId": "fd-mxcsjni6",
+        "detectedLodash": true
+      }
+    },
+    {
+      "id": "F4",
+      "domain": "F",
+      "p0": false,
+      "name": "巡检探针全状态机（UP 零票 → DOWN 开 1 票 → 持续抑制 → 恢复补回执）",
+      "status": "pass",
+      "durationMs": 2154,
+      "llmCalls": 3,
+      "detail": {
+        "feedId": "fd-mxcsjowz",
+        "alertTickets": 1,
+        "recoveryReceiptSent": true
+      }
+    },
+    {
+      "id": "G1",
+      "domain": "G",
+      "p0": false,
+      "name": "提示词版本化保存、乐观锁冲突拦截与回滚恢复默认",
+      "status": "pass",
+      "durationMs": 107,
+      "llmCalls": 2,
+      "detail": {
+        "initialRev": 0,
+        "conflictStatus": 409,
+        "finalRev": 2
+      }
+    },
+    {
+      "id": "G2",
+      "domain": "G",
+      "p0": true,
+      "name": "既有持久化 SQLite 状态库克隆重启与迁移完整性验证",
+      "status": "pass",
+      "durationMs": 14871,
+      "llmCalls": 1,
+      "detail": {
+        "preservedTickets": 19
+      }
+    }
+  ]
+}

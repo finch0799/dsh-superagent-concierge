@@ -1,0 +1,503 @@
+<nav class="rail" aria-label="主导航">
+  <button class="rail-brand" id="railBrand" title="Superagent Studio · 返回对话">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 4.3v9.4L12 21l-7.5-4.3V7.3L12 3z"/><path d="M12 12l7.5-4.7M12 12v9M12 12L4.5 7.3"/></svg>
+    <span class="rail-dot" id="railDot"></span>
+  </button>
+  <div class="rail-nav">
+    <button class="rail-btn on" data-nav="chat" title="对话工作台">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H9.5L5 20.5V16.5H4.5A1.5 1.5 0 0 1 3 15V7a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M8 10.5h8M8 13.5h5"/></svg>
+      <span class="rail-lbl">对话</span>
+    </button>
+    <button class="rail-btn" data-nav="lanes" title="工作记录与待办队列">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4.5" rx="1.5"/><rect x="3" y="10.2" width="13" height="4.5" rx="1.5"/><rect x="3" y="16.4" width="16" height="4" rx="1.5"/></svg>
+      <span class="rail-lbl">记录</span>
+      <span class="rail-badge" id="railLanesBadge"></span>
+    </button>
+    <button class="rail-btn" data-nav="kb" title="个人知识库：按需打标签留存成果、AI 整理与按需引用">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h6M9 11h6"/></svg>
+      <span class="rail-lbl">知识库</span>
+    </button>
+    <button class="rail-btn" data-nav="memory" title="记忆中心：常用偏好、全局规则与任务履历">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4a3.5 3.5 0 0 0-3.5 3.5c0 .7.2 1.3.5 1.8A3.2 3.2 0 0 0 4 12.4c0 1.4.9 2.6 2.1 3a3.3 3.3 0 0 0 3.4 4.6c1 0 1.9-.4 2.5-1.1.6.7 1.5 1.1 2.5 1.1a3.3 3.3 0 0 0 3.4-4.6c1.2-.4 2.1-1.6 2.1-3a3.2 3.2 0 0 0-2.5-3.1c.3-.5.5-1.1.5-1.8A3.5 3.5 0 0 0 14.5 4c-1 0-1.9.4-2.5 1.1C11.4 4.4 10.5 4 9.5 4z"/><path d="M12 5.1V19"/></svg>
+      <span class="rail-lbl">记忆</span>
+    </button>
+    <button class="rail-btn" data-nav="automation" title="自动化（定时任务 / 订阅源 / 巡检探针 / 仓库分支）">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span class="rail-lbl">自动化</span>
+      <span class="rail-badge err" id="railAutoBadge"></span>
+    </button>
+    <button class="rail-btn" data-nav="system" title="系统设置（健康状态 / 外观排版 / 模型 / 清理维护）">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h4l2.5-6 3 12 2.5-6H20"/></svg>
+      <span class="rail-lbl">系统</span>
+      <span class="rail-badge err" id="railSysBadge"></span>
+    </button>
+  </div>
+  <div class="rail-foot">
+    <button class="rail-btn" id="railType" title="字体与字号设置">
+      <span style="font-size:14px;font-weight:700;line-height:1;letter-spacing:-.02em">Aa</span>
+      <span class="rail-lbl">排版</span>
+    </button>
+    <button class="rail-btn" id="railTheme" title="切换明暗主题（自动 / 浅色 / 深色）">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <span class="rail-lbl">主题</span>
+    </button>
+  </div>
+</nav>
+<aside class="side">
+  <div class="wsbar">
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="wspick" id="wsPick">
+        <span class="ws-ico" id="wsIco">M</span>
+        <span class="ws-txt"><b id="wsName">main</b><small id="wsDir">—</small></span>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" style="color:var(--text-3)"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button class="ws-plus" id="wsAdd" title="选择新文件夹作为工作区（右键上方名称可重命名）">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="ws-menu" id="wsMenu"></div>
+  </div>
+  <div class="nav" id="nav"></div>
+  <div class="side-dock" id="sideDock" title="查看当前对话容量与归档记录">
+    <div class="dock-row">
+      <strong><span class="livedot" id="dockDot"></span><span id="dockEpoch">第 1 轮</span></strong>
+      <span id="dockCtxText" class="mono">上下文 —</span>
+    </div>
+    <div class="dock-bar"><div class="dock-fill" id="dockFill"></div></div>
+  </div>
+</aside>
+
+<button class="mnav" id="mnav" aria-label="菜单">☰</button>
+<div class="side-grip" id="sideGrip" title="拖动改变侧栏宽度，双击恢复默认"></div>
+<main class="main">
+  <header class="top">
+    <div class="top-title">
+      <span class="top-hash" id="topHash">#</span>
+      <span class="top-name" id="topName">全员群</span>
+      <span class="top-sub" id="topSub"></span>
+    </div>
+    <button class="search-pill" id="searchBtn" title="全局搜索消息、记忆、履历与文件" aria-label="搜索">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <span class="sp-txt">搜索消息、记忆、任务与文件…</span>
+      <span class="kbd" id="searchKbd">Ctrl K</span>
+    </button>
+    <div class="tabs">
+      <button class="tab on" data-view="chat">对话</button>
+      <button class="tab" data-view="lanes">记录</button>
+      <button class="tab" data-view="kb">知识库</button>
+      <button class="tab" data-view="memory">记忆</button>
+      <button class="tab" data-view="automation">自动</button>
+      <button class="tab" data-view="system">系统</button>
+    </div>
+    <div class="top-meta">
+      <span class="running hidden" id="running"><span class="pulse"></span><span id="runningText"></span></span>
+      <span class="stat" title="与面板的连接状态"><span class="livedot" id="dot"></span><span id="conn">连接中</span></span>
+      <button class="js-err" id="jsErr" title="页面脚本报错了，点开看详情"></button>
+      <span class="sch bar-proxy hidden" id="sch" title="定时任务与订阅源"><span class="sch-ico"></span><span id="schText"></span></span>
+      <div class="sch-pop" id="schPop" hidden></div>
+      <button class="mini bar-proxy" id="modelPill" title="当前部署默认模型；每个成员可单独覆盖">模型 · —</button>
+      <button class="mini m-search" id="mobileSearchBtn" title="全局搜索">🔍</button>
+      <button class="mini" id="ctxWorkbenchBtn" title="选择参考文件、生成项目概览或查看当前对话容量">🧠 上下文</button>
+      <button class="mini" id="canvasToggleBtn" title="在会话右侧打开文档 / PPT 实时预览画布（支持全屏）">📄 画布</button>
+      <button class="mini" id="epochBtn" title="切换轮次或归档本轮开启新对话">第 1 轮 ▾</button>
+      <button class="mini bar-proxy" id="contextPill" title="主会话的上下文占用" hidden>上下文 —</button>
+      <button class="mini bar-proxy" id="archiveBtn" title="归档当前这一代并新开会话，旧记录只读可查">归档</button>
+      <button class="bar-btn bar-proxy" id="moreBtn" title="更多操作" aria-label="更多操作">⋯</button>
+      <button class="mini bar-proxy" id="autoOpen">⚙ 自动化</button>
+      <button class="mini bar-proxy" id="skinToggle" title="切换视觉风格">风格</button>
+    </div>
+  </header>
+
+  <!-- 回看旧代时的只读横幅：位置固定在 header 下方，不挤动消息流 -->
+  <div class="epoch-banner" id="epochBanner" hidden></div>
+  <!-- 上下文偏高时的建议条：只说、不拦。宿主自己会压缩，外层抢先拦会把系统锁死 -->
+  <div class="epoch-banner" id="contextBanner" hidden></div>
+  <!-- 离线历史任务待确认条：历史绝不自动挤压当前队列，由人决定执行或忽略 -->
+  <div class="hist-banner" id="historyBanner" hidden></div>
+  <div class="epoch-menu" id="epochMenu" hidden></div>
+
+  <!-- Spotlight 风格全局搜索弹窗：居中浮层，绝不往下挤动聊天框 -->
+  <div class="search-panel" id="searchPanel" hidden>
+    <div class="search-box" role="dialog" aria-modal="true" aria-label="全局搜索">
+      <div class="search-row">
+        <svg class="sp-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="searchInput" placeholder="搜索消息、回执、任务，或直接点下方快捷入口…" />
+        <label class="search-scope"><input type="checkbox" id="searchAll" /> 含归档</label>
+        <span class="search-close" id="searchClose" title="关闭 (Esc)">ESC</span>
+      </div>
+      <div class="search-hits" id="searchHits"></div>
+    </div>
+  </div>
+
+  <section class="stream" id="stream"></section>
+  <div class="selbar" id="selBtn">
+    <button id="selQuoteBtn">引用</button>
+    <button id="selKbBtn" class="sec">🏷 留存</button>
+    <button id="selMemBtn" class="sec">📌 存为记忆</button>
+  </div>
+<div class="composer" id="composer">
+    <div class="at-menu" id="atMenu"></div>
+    <div class="ob-banner" id="onboardingBanner" hidden></div>
+    <div id="errBox"></div>
+    <div class="quotebar" id="quoteBar"></div>
+    <div class="quotebar" id="ctxAttachBar"></div>
+    <div class="att-preview-bar" id="attachPreviewBar"></div>
+    <div class="canvas-link-bar" id="canvasLinkBar"></div>
+    <div class="quick-bar" id="quickBar">
+      <button class="quick-chip" data-tpl="ctx-attach">📎 挂载文件</button>
+      <button class="quick-chip" data-tpl="roundtable">🪑 发起圆桌</button>
+      <button class="quick-chip" data-tpl="standup">📋 今日汇总</button>
+      <button class="quick-chip" data-tpl="fix">🐛 提修复单</button>
+      <button class="quick-chip" data-tpl="review">🔍 代码审查</button>
+      <button class="quick-chip" data-tpl="ops">🛠 只读排查</button>
+      <button class="quick-chip" data-tpl="canvas-ppt">📊 边聊边做 PPT</button>
+      <button class="quick-chip" data-tpl="canvas-doc">📄 边聊边改文档</button>
+    </div>
+<div class="composer-inner" id="composerInner">
+      <div class="replybar" id="replybar"><span>回复</span><b id="replyTo"></b><span class="x" id="replyCancel">✕</span></div>
+      <button type="button" class="att-pick-btn" id="attachFileBtn" aria-label="添加截图、图片或文本文件" title="添加截图、图片或文本文件（也支持直接 Ctrl+V 粘贴截图或拖拽）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
+      <input type="file" id="attachFileInput" accept="image/png,image/jpeg,image/webp,image/gif,.md,.txt,.json,.log,.csv,.ts,.tsx,.js,.py,.yml,.yaml" multiple hidden />
+      <textarea id="input" rows="1" placeholder="直接说你想做什么…（@ 成员/知识库/文件 · Ctrl+V 贴截图）"></textarea>
+      <button class="send" id="send" disabled>发送</button>
+    </div>
+    <div class="tip"><span>Enter 发送 · Shift+Enter 换行 · @ 成员或文件 · /remember 记偏好</span><span id="counter"></span></div>
+  </div>
+
+  <section class="lanes-wrap hidden" id="lanesWrap">
+    <div class="lanes-head">
+      <span class="lanes-title" id="lanesTitle">工作记录</span>
+      <div class="sys-actions">
+        <div class="legend">
+          <span><i style="background:var(--info)"></i>启动</span>
+          <span><i style="background:#22c55e"></i>就绪/结束</span>
+          <span><i style="background:var(--warn)"></i>等回答</span>
+          <span><i style="background:var(--err)"></i>受阻/失败</span>
+        </div>
+        <button class="mini" id="dailyReportBtn" title="汇总今天完成与进行中的工单为 Markdown 日报">生成今日日报</button>
+      </div>
+    </div>
+    <div class="lanes-filter" id="lanesFilter">
+      <button class="lf" data-win="today">今天</button>
+      <button class="lf" data-win="3d">3 天</button>
+      <button class="lf on" data-win="all">全部</button>
+    </div>
+    <div class="lanes" id="lanes"></div>
+  </section>
+
+  <section class="page-wrap hidden" id="kbWrap">
+    <div class="page-head">
+      <div>
+        <h2>个人知识库</h2>
+        <p class="page-sub">按需打标签留存的重要成果、方案与文档快照，支持 AI 整理与对话按需引用，归档和清理不会影响这里</p>
+      </div>
+      <div class="sys-actions">
+        <button class="mini" id="pkbSelectToggle" title="开启勾选模式，精准挑选多条笔记做合并整理或导出">☑ 批量选择</button>
+        <button class="mini" id="pkbExportBtn" title="导出为 Markdown 文档或可恢复备份包（不含密钥）">导出 / 备份</button>
+        <button class="mini" id="pkbImportBtn" title="从 JSON 备份包恢复知识库笔记">导入备份</button>
+        <input type="file" id="pkbImportFile" accept=".json,application/json" hidden />
+        <button class="mini" id="pkbBatchOrganize" title="让 AI 把勾选的条目（或当前列表）汇总成一篇结构化笔记">✨ AI 汇总整理</button>
+        <button class="mini brand" id="pkbAddBtn">+ 新建笔记</button>
+      </div>
+    </div>
+    <div class="sys-body pkb-body">
+      <div class="kb-toolbar">
+        <input id="pkbSearch" type="search" placeholder="搜索标题、标签或内容…" />
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2);cursor:pointer;white-space:nowrap;flex:none;padding:0 2px">
+          <input type="checkbox" id="pkbWsOnly" /> 仅当前目录
+        </label>
+        <button class="mini" id="pkbRefresh" title="刷新列表">刷新</button>
+      </div>
+      <div class="pkb-batch-bar" id="pkbBatchBar" hidden></div>
+      <div class="pkb-filters" id="pkbTagBar"></div>
+      <div class="pkb-layout">
+        <div class="pkb-list" id="pkbList"><div class="pkb-list-empty">读取知识库…</div></div>
+        <div class="pkb-reader" id="pkbReader"><div class="auto-empty">在左侧选择一条笔记查看，或点击「+ 新建笔记」开始沉淀。</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-wrap hidden" id="memWrap">
+    <div class="page-head">
+      <div>
+        <h2>记忆中心</h2>
+        <p class="page-sub">管理常用偏好、全局规则与历史任务，让助手越用越懂你</p>
+      </div>
+      <div class="sys-actions">
+        <button class="mini" id="memRefresh">刷新</button>
+        <button class="mini brand" id="memArchiveBtn">归档本轮并新开</button>
+      </div>
+    </div>
+    <div class="auto-tabs" id="memTabs">
+      <button class="auto-tab on" data-memtab="kb">长期记忆</button>
+      <button class="auto-tab" data-memtab="intent">全局规则</button>
+      <button class="auto-tab" data-memtab="channels">频道记录</button>
+      <button class="auto-tab" data-memtab="ledger">任务履历与归档</button>
+    </div>
+    <div class="sys-body" id="memBody"><div class="auto-empty">读取记忆数据…</div></div>
+  </section>
+
+  <section class="page-wrap hidden" id="autoWrap">
+    <div class="page-head">
+      <div>
+        <h2>自动化中心</h2>
+        <p class="page-sub">定时提醒、信息订阅、服务巡检与分支管理</p>
+      </div>
+      <span id="autoHint" class="auto-meta"></span>
+    </div>
+    <div class="auto-tabs" id="autoTabs">
+      <button class="auto-tab on" data-tab="schedule">定时任务</button>
+      <button class="auto-tab" data-tab="feed">订阅源</button>
+      <button class="auto-tab" data-tab="probe">巡检探针</button>
+      <button class="auto-tab" data-tab="branch">仓库分支</button>
+    </div>
+    <div class="auto-body" id="autoBody"></div>
+  </section>
+
+  <section class="page-wrap hidden" id="sysWrap">
+    <div class="page-head">
+      <div>
+        <h2>系统与设置</h2>
+        <p class="page-sub">运行状态、外观排版、模型与成员、提示词及环境清理</p>
+      </div>
+      <div class="sys-actions">
+        <button class="mini" id="sysRefresh">刷新状态</button>
+        <button class="mini" id="openDshConsole">DSH 底层管理台 ↗</button>
+      </div>
+    </div>
+    <div class="auto-tabs" id="sysTabs">
+      <button class="auto-tab on" data-systab="overview">概览与健康</button>
+      <button class="auto-tab" data-systab="appearance">外观与排版</button>
+      <button class="auto-tab" data-systab="models">模型与成员</button>
+      <button class="auto-tab" data-systab="prompts">系统提示词</button>
+      <button class="auto-tab" data-systab="env">清理与环境</button>
+    </div>
+    <div class="sys-body" id="sysBody"><div class="auto-empty">读取系统状态…</div></div>
+  </section>
+
+  <aside class="drawer" id="drawer">
+    <div class="drawer-head"><h3 id="drawerTitle">任务详情</h3><button class="drawer-close" id="drawerWide" title="全屏 / 退出全屏（Esc）">⛶</button><button class="drawer-close" id="drawerClose">✕</button></div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <!-- 融合进会话的文档 / PPT 实时画布侧面板（与任务详情抽屉同款交互：支持侧栏联动画布 + 一键全屏 + Esc 退出） -->
+  <aside class="drawer canvas-drawer" id="canvasDrawer">
+    <div class="drawer-head">
+      <h3 id="canvasTitle">文档 / PPT 实时画布</h3>
+      <span class="sys-pill ok" id="studioLivePill" style="font-size:10.5px">实时监听</span>
+      <button class="drawer-close" id="canvasWide" title="全屏 / 退出全屏（Esc）">⛶</button>
+      <button class="drawer-close" id="canvasClose" title="关闭画布">✕</button>
+    </div>
+    <div class="studio-bar">
+      <select class="studio-sel" id="studioFileSel" aria-label="选择文档或 PPT" style="flex:1 1 150px;min-width:130px"></select>
+      <button class="mini" id="studioNewDoc">+ 文档</button>
+      <button class="mini brand" id="studioNewDeck">+ PPT</button>
+      <div class="seg" id="studioModeSeg">
+        <button class="on" data-smode="doc">文档</button>
+        <button data-smode="deck">PPT</button>
+      </div>
+      <div class="seg" id="studioEditSeg">
+        <button class="on" data-sedit="preview">预览</button>
+        <button data-sedit="source">源码</button>
+      </div>
+      <div class="sys-actions" id="studioRightActs"></div>
+    </div>
+    <div class="studio-stage" id="studioStage">
+      <div class="auto-empty">选择一个文档，或点「+ PPT / + 文档」，之后直接在左侧聊天框里说修改要求，这里就会实时更新预览。</div>
+    </div>
+  </aside>
+</main>
+
+<!-- 文件夹选择器（支持 Windows 盘符切换 + 手动粘贴路径直达） -->
+<div class="mask" id="fbMask">
+  <div class="modal fb-modal">
+    <div class="modal-head">
+      <h2 id="fbTitle">选择工作区文件夹</h2>
+      <button class="modal-x" id="fbClose">✕</button>
+    </div>
+    <div class="fb-drives" id="fbDrives"></div>
+    <div class="crumbs" id="fbCrumbs"></div>
+    <div class="pathline">
+      <input id="fbPath" class="fb-path-input" placeholder="粘贴或输入文件夹绝对路径，回车跳转…" />
+      <button class="ghost" id="fbNative" style="display:none" title="调起系统原生文件夹选择框">系统选择…</button>
+      <button class="ghost" id="fbHidden">显示隐藏</button>
+      <button class="ghost" id="fbNew">新建文件夹</button>
+    </div>
+    <div class="fb-list" id="fbList"></div>
+    <div class="modal-foot">
+      <div class="name-in"><input id="fbName" placeholder="工作区名称（默认取文件夹名）"></div>
+      <button class="btn ghost2" id="fbCancel">取消</button>
+      <button class="btn primary" id="fbOk">用这个文件夹</button>
+    </div>
+  </div>
+</div>
+
+<!-- 首次启动 & 模型 API 配置向导（三大标准协议 + 紧凑双栏布局 + 连通性测试 + 一键重启引擎） -->
+<div class="mask" id="obMask">
+  <div class="modal ob-modal" role="dialog" aria-modal="true" aria-label="模型与 API 配置向导">
+    <div class="modal-head" style="margin-bottom:0">
+      <div>
+        <h2>模型配置</h2>
+        <div class="dnote" id="obSub">支持 OpenAI、Anthropic、Google Gemini 三大标准协议，保存重启后生效</div>
+      </div>
+      <button class="modal-x" id="obClose" aria-label="关闭">✕</button>
+    </div>
+
+    <div class="ob-grid">
+      <label class="modal-field">
+        <span class="ob-field-head"><span>模型服务商</span></span>
+        <select id="obProvider">
+          <option value="deepseek">DeepSeek 官方（推荐）</option>
+          <option value="openai">OpenAI 官方</option>
+          <option value="anthropic">Anthropic Claude</option>
+          <option value="google">Google Gemini</option>
+          <option value="openrouter">OpenRouter 聚合网关</option>
+          <option value="siliconflow">硅基流动 SiliconFlow</option>
+          <option value="ollama">Ollama 本地模型（免 Key）</option>
+          <option value="custom">自定义兼容网关（OneAPI / NewAPI 等）</option>
+        </select>
+      </label>
+      <label class="modal-field">
+        <span class="ob-field-head"><span>接口协议</span><small class="ob-hint">可按网关覆盖</small></span>
+        <select id="obApi">
+          <option value="openai-completions">OpenAI 兼容（Chat Completions）</option>
+          <option value="openai-responses">OpenAI Responses</option>
+          <option value="anthropic-messages">Anthropic Messages</option>
+          <option value="google-generative-ai">Google Gemini</option>
+        </select>
+      </label>
+    </div>
+
+    <label class="modal-field">
+      <span class="ob-field-head"><span>API Base URL</span><small class="ob-hint">留空使用默认地址</small></span>
+      <input id="obBaseUrl" class="mono" type="text" placeholder="https://api.deepseek.com/v1" />
+    </label>
+
+    <label class="modal-field">
+      <span class="ob-field-head"><span>API Key</span><small class="ob-hint">仅保存于本地，留空保持不变</small></span>
+      <div class="ob-pw-row">
+        <input id="obApiKey" class="mono" type="password" autocomplete="off" placeholder="sk-..." />
+        <button type="button" class="mini ob-icon-btn" id="obEyeBtn" aria-label="显示或隐藏密钥" title="显示或隐藏密钥"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      </div>
+    </label>
+
+    <div class="modal-field">
+      <span class="ob-field-head"><span>默认模型</span><small class="ob-hint" id="obModelsHint">支持手动输入或拉取后下拉选择</small></span>
+      <div class="ob-model-row">
+        <input id="obModel" class="mono" type="text" list="obModelList" placeholder="deepseek-chat" />
+        <select id="obModelSelect" hidden aria-label="选择已拉取的模型"></select>
+        <button type="button" class="mini ob-icon-btn" id="obFetchModelsBtn" title="拉取可用模型列表"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>拉取</span></button>
+      </div>
+      <datalist id="obModelList"></datalist>
+    </div>
+
+    <details class="ob-adv" id="obAdvDetails">
+      <summary>
+        <span>高级设置：网络代理</span>
+        <span class="ob-adv-badge" id="obProxyBadge" hidden>已配置</span>
+      </summary>
+      <div class="ob-grid" style="margin-top:8px">
+        <label class="modal-field">
+          <span class="ob-field-head"><span>HTTP / SOCKS 代理</span><small class="ob-hint">留空直连</small></span>
+          <input id="obHttpProxy" class="mono" type="text" placeholder="http://127.0.0.1:7890" />
+        </label>
+        <label class="modal-field">
+          <span class="ob-field-head"><span>免代理地址（NO_PROXY）</span><small class="ob-hint">逗号分隔</small></span>
+          <input id="obNoProxy" class="mono" type="text" placeholder="internal.corp,10.0.0.0/8" />
+        </label>
+      </div>
+    </details>
+
+    <div class="ob-test-res" id="obTestRes"></div>
+    <div class="modal-foot ob-foot">
+      <button type="button" class="ghost2 ob-icon-btn" id="obPickWs" style="margin-right:auto" title="切换或添加项目工作区目录"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg><span>项目文件夹</span></button>
+      <button type="button" id="obTestBtn">测试连通</button>
+      <button type="button" id="obSaveBtn" class="primary">保存配置</button>
+      <button type="button" id="obRestartBtn" class="primary" style="display:none;background:var(--ok);border-color:var(--ok)">立即重启生效</button>
+    </div>
+  </div>
+</div>
+
+<!-- 上下文资料弹窗（选择文件 / 项目概览 / 容量占用） -->
+<div class="mask" id="ctxMask">
+  <div class="modal ctx-modal" role="dialog" aria-modal="true" aria-label="上下文资料">
+    <div class="modal-head" style="margin-bottom:0">
+      <div>
+        <h2>上下文资料</h2>
+        <div class="dnote" id="ctxWsSub">挑选要附带给助手的文件或项目概览，敏感密钥会自动隐藏</div>
+      </div>
+      <button class="modal-x" id="ctxClose">✕</button>
+    </div>
+    <div class="ctx-tabs" id="ctxTabs">
+      <button class="auto-tab on" data-ctxtab="files">选择文件</button>
+      <button class="auto-tab" data-ctxtab="kb">📚 知识库</button>
+      <button class="auto-tab" data-ctxtab="pack">📦 项目概览</button>
+      <button class="auto-tab" data-ctxtab="budget">📊 容量占用</button>
+    </div>
+    <div class="ctx-body" id="ctxBody"><div class="auto-empty">正在读取资料…</div></div>
+    <div class="modal-foot" style="margin-top:4px">
+      <span class="dnote" id="ctxFootInfo" style="margin-right:auto"></span>
+      <button id="ctxClearAttach">清空已选</button>
+      <button id="ctxDone" class="primary">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 留存到个人知识库弹窗（多标签 + 按需留存 + 可选立即 AI 整理） -->
+<div class="mask" id="kbSaveMask">
+  <div class="modal kb-save-modal" role="dialog" aria-modal="true" aria-label="留存到个人知识库">
+    <div class="modal-head" style="margin-bottom:0">
+      <div>
+        <h2 id="kbSaveHeading">留存到个人知识库</h2>
+        <div class="dnote">打上标签按需留存，后续可随时回看、让 AI 整理或在对话中按需引用</div>
+      </div>
+      <button class="modal-x" id="kbSaveClose">✕</button>
+    </div>
+    <label class="modal-field">
+      <span>标题</span>
+      <input id="kbSaveTitle" type="text" placeholder="起一个方便以后一眼找到的标题" />
+    </label>
+    <div class="modal-field">
+      <span>标签（可多选，或输入新标签回车添加）</span>
+      <div class="pkb-filters" id="kbSavePresetTags" style="margin-bottom:6px"></div>
+      <div style="display:flex;gap:6px">
+        <input id="kbSaveTagInput" type="text" placeholder="输入自定义标签后按 Enter 或点添加…" style="flex:1 1 auto" />
+        <button type="button" class="mini" id="kbSaveTagAddBtn">+ 添加</button>
+      </div>
+    </div>
+    <label class="modal-field">
+      <span>核心摘要 / 备注（可选）</span>
+      <input id="kbSaveSummary" type="text" placeholder="一句话记住为什么留存这条结果" />
+    </label>
+    <label class="modal-field" id="kbSaveContentWrap">
+      <span>留存正文（支持 Markdown）</span>
+      <textarea id="kbSaveContent" rows="7" placeholder="留存的详细内容或方案快照…"></textarea>
+    </label>
+    <div class="kb-check-row">
+      <label><input type="checkbox" id="kbSaveKeepFull" checked /> 保留完整正文快照</label>
+      <label><input type="checkbox" id="kbSaveAllowRef" checked /> 允许在对话中按需引用</label>
+      <label id="kbSaveAiRow"><input type="checkbox" id="kbSaveAiNow" /> 保存后立即让 AI 整理</label>
+    </div>
+    <div class="modal-foot" style="margin-top:4px">
+      <button type="button" id="kbSaveCancel">取消</button>
+      <button type="button" id="kbSaveOk" class="primary">保存留存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="modalMask"><div class="modal" role="dialog" aria-modal="true">
+  <div class="modal-title" id="modalTitle"></div>
+  <div class="modal-msg" id="modalMsg"></div>
+  <div id="modalFields"></div>
+  <div class="modal-foot"><button id="modalCancel">取消</button><button id="modalOk" class="primary">确定</button></div>
+</div></div>
+
+<div class="mask" id="lightboxMask" style="z-index:350">
+  <div class="lightbox-box" role="dialog" aria-modal="true" aria-label="图片预览">
+    <button type="button" class="lightbox-close" id="lightboxClose" title="关闭 (Esc)">✕</button>
+    <img id="lightboxImg" src="" alt="" />
+    <div class="lightbox-cap" id="lightboxCap"></div>
+  </div>
+</div>
+
+<div class="toast-host" id="toastHost" aria-live="polite"></div>
+

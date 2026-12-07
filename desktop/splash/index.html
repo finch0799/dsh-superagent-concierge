@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Superagent Studio · 启动中</title>
+<style>
+  :root {
+    --bg: #0c0e13; --panel: #141821; --line: rgba(255,255,255,.09);
+    --text: #eef1f7; --sub: #8f9bb3; --brand: #6366f1; --err: #f87171;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f6fa; --panel: #ffffff; --line: rgba(15,23,42,.09);
+      --text: #111827; --sub: #64748b; --brand: #4f46e5; --err: #dc2626;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; display: grid; place-items: center;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .card {
+    width: min(440px, 90vw); padding: 28px 26px; border-radius: 16px;
+    background: var(--panel); border: 1px solid var(--line);
+    box-shadow: 0 20px 50px rgba(0,0,0,.22); text-align: center;
+  }
+  .logo {
+    width: 48px; height: 48px; margin: 0 auto 14px; border-radius: 14px;
+    display: grid; place-items: center; background: rgba(99,102,241,.14); color: var(--brand);
+  }
+  h1 { margin: 0 0 6px; font-size: 18px; font-weight: 650; }
+  p { margin: 0; font-size: 13px; color: var(--sub); line-height: 1.6; }
+  .bar {
+    margin: 20px auto 12px; height: 4px; width: 100%; border-radius: 999px;
+    background: var(--line); overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; width: 42%; border-radius: 999px; background: var(--brand);
+    animation: slide 1.2s ease-in-out infinite;
+  }
+  @keyframes slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(300%); }
+  }
+  .err {
+    display: none; margin-top: 14px; padding: 10px 12px; border-radius: 10px;
+    background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3);
+    color: var(--err); font-size: 12px; text-align: left; white-space: pre-wrap;
+    max-height: 220px; overflow: auto; word-break: break-all;
+  }
+  .err-acts {
+    display: none; margin-top: 12px; gap: 8px; justify-content: center; flex-wrap: wrap;
+  }
+  .err-acts button {
+    border: 1px solid var(--line); background: transparent; color: var(--text);
+    padding: 6px 12px; border-radius: 8px; font-size: 12px; cursor: pointer;
+  }
+  .err-acts button:hover { border-color: var(--brand); color: var(--brand); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 4.3v9.4L12 21l-7.5-4.3V7.3L12 3z"/><path d="M12 12l7.5-4.7M12 12v9M12 12L4.5 7.3"/></svg>
+    </div>
+    <h1>Superagent Studio</h1>
+    <p id="status">正在启动本地智能体引擎与工作台…</p>
+    <div class="bar" id="bar"><div class="bar-fill"></div></div>
+    <div class="err" id="err"></div>
+    <div class="err-acts" id="errActs">
+      <button id="copyErrBtn">复制错误详情</button>
+    </div>
+  </div>
+  <script>
+    window.__setBootStatus = function (msg) {
+      var el = document.getElementById('status');
+      if (el) el.textContent = msg;
+    };
+    window.__setBootError = function (msg) {
+      var bar = document.getElementById('bar');
+      var err = document.getElementById('err');
+      var acts = document.getElementById('errActs');
+      if (bar) bar.style.display = 'none';
+      if (err) { err.style.display = 'block'; err.textContent = msg; }
+      if (acts) acts.style.display = 'flex';
+      window.__setBootStatus('引擎启动受阻，可右键托盘打开数据目录查看 logs/engine.log 或重启引擎：');
+    };
+    document.getElementById('copyErrBtn')?.addEventListener('click', function () {
+      var text = document.getElementById('err')?.textContent || '';
+      if (text && navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function () {
+          document.getElementById('copyErrBtn').textContent = '已复制 ✓';
+        }).catch(function () {});
+      }
+    });
+    // Apply initial status or error passed via URL query string (prevents async WebView2 navigation eval races).
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search || '');
+        var initStatus = params.get('status');
+        var initErr = params.get('err');
+        if (initStatus) window.__setBootStatus(initStatus);
+        if (initErr) window.__setBootError(initErr);
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>

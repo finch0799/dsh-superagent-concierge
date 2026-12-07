@@ -1,0 +1,47 @@
+# 一个能跑起 Concierge 面板的最小 profile。复制到 ~/.dsh/profiles/<名字>/cordis.patch.yml，
+# 然后把下面三处绝对路径和模型换成你自己的。说明见 docs/009-concierge.md。
+- id: webserver
+  config:
+    host: 127.0.0.1
+    port: 3082
+
+- id: dsh-superagent
+  config:
+    # 必填，绝对路径。它的同级目录里会出现 concierge-store.json、concierge-bin/、backups/、work/
+    stateDir: /home/YOUR_USER/.dsh/state/superagent
+
+- id: dsh-superagent-chat
+  disabled: false
+
+- id: dsh-superagent-concierge-panel
+  disabled: false
+  config:
+    # 放 inbox.jsonl / outbox.jsonl 的目录；页面发出的每条消息都追加到这里
+    dropDir: /home/YOUR_USER/.dsh/state/chat-drop
+    # 派活人的标识，会写进 Trigger 的 actor
+    sender: operator
+    conversation: main
+
+# 一个 OpenAI 兼容网关的例子。换成你自己的 provider 即可；
+# 注意 settings.eval.model / settings.executor.model 要的是对象 { provider, model, reasoningEffort }。
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      gateway:
+        displayName: Gateway
+        apiKeyEnv: GATEWAY_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:3425/v1
+        models:
+          - id: your-model-id
+            name: Your Model
+            contextWindow: 200000
+            maxTokens: 64000
+            input: [ text ]
+
+- id: agent-default-model
+  config:
+    provider: gateway
+    model: your-model-id
+    reasoningEffort: high
