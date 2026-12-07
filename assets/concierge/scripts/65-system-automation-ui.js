@@ -151,6 +151,18 @@ function paintSystemTab() {
         <div class="set-list">
           <div class="set-row">
             <div class="set-info">
+              <b>界面模式</b>
+              <small>简洁模式只保留对话、知识库与设置；专业工作台额外展示工作记录、记忆中心与自动化</small>
+            </div>
+            <div class="set-ctrl">
+              <div class="seg">
+                <button class="${document.documentElement.getAttribute('data-ui-mode') !== 'pro' ? 'on' : ''}" data-sys="uimode" data-val="simple">简洁模式</button>
+                <button class="${document.documentElement.getAttribute('data-ui-mode') === 'pro' ? 'on' : ''}" data-sys="uimode" data-val="pro">专业工作台</button>
+              </div>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-info">
               <b>明暗模式</b>
               <small>可跟随操作系统自动切换，或手动锁定浅色 / 深色</small>
             </div>
@@ -267,24 +279,57 @@ function paintSystemTab() {
   }
 
   if (sysTab === 'models') {
-    const ob = lastOnboardingData || { configured: false, provider: 'deepseek', baseUrl: '', model: '', apiKeyMasked: '', envFile: '', hasGit: true }
+    const ob = lastOnboardingData || { configured: false, provider: 'deepseek', baseUrl: '', model: '', reasoningEffort: '', apiKeyMasked: '', envFile: '', hasGit: true }
+    const effVal = ob.reasoningEffort || defModel?.reasoningEffort || ''
+    const evalOv = modelCatalog?.overrides?.evalModel || null
+    const execOv = modelCatalog?.overrides?.executorModel || null
+    const fmtOv = ov => ov ? (ov.model + (ov.reasoningEffort ? ' · ' + effortLabel(ov.reasoningEffort) : '')) : '跟随部署默认'
     body.innerHTML = `<div class="sys-stack">
       <div class="sys-card">
         <div class="sys-card-head">
           <h3>部署默认模型与 API 接入向导</h3>
           <span class="sys-pill ${ob.configured ? 'ok' : 'warn'}">${defModel ? esc(defModel.provider + ' / ' + defModel.model) : (ob.configured ? '已配置密钥' : '待配置 API Key')}</span>
         </div>
-        <div class="dnote">首次使用桌面版或更换模型网关时，可直接在此配置 API Key、测试连通性并一键重启引擎生效（安全保存在本地 <span class="mono">${esc(ob.envFile || (ob.desktopMode ? 'data/.env' : '~/.dsh/.env'))}</span>${ob.desktopMode ? (ob.hasGit ? ' · 桌面便携模式 · Git 已就绪' : ' · 桌面便携模式 · 未检测到 Git') : ''}）。</div>
+        <div class="dnote">首次使用桌面版或更换模型网关时，可直接在此配置 API Key、思考强度、测试连通性并一键重启引擎生效（安全保存在本地 <span class="mono">${esc(ob.envFile || (ob.desktopMode ? 'data/studio.env' : '~/.dsh/.env'))}</span>${ob.desktopMode ? (ob.hasGit ? ' · 桌面便携模式 · Git 已就绪' : ' · 桌面便携模式 · 未检测到 Git') : ''}）。</div>
         <div class="sys-actions">
-          <button class="mini brand" data-sys="onboarding-edit">${ob.configured ? '修改 API Key / 测试连通性' : '⚡ 立即配置 API Key'}</button>
+          <button class="mini brand" data-sys="onboarding-edit">${ob.configured ? '修改模型 / 思考强度 / 密钥' : '⚡ 立即配置 API Key'}</button>
           ${ob.desktopMode ? `<button class="mini" data-sys="restart-engine">🔄 重启后台引擎</button>` : ''}
+          <span class="sys-pill">思考强度：${esc(effVal ? effortLabel(effVal) : '默认（跟随模型）')}</span>
           ${ob.apiKeyMasked ? `<span class="sys-pill">当前密钥：${esc(ob.apiKeyMasked)}</span>` : ''}
           ${ob.baseUrl ? `<span class="sys-pill mono">${esc(ob.baseUrl)}</span>` : ''}
         </div>
       </div>
       <div class="sys-card">
         <div class="sys-card-head">
-          <h3>成员级模型覆盖</h3>
+          <h3>协调者与执行器思考强度分配</h3>
+          <span class="sys-pill">保存即生效</span>
+        </div>
+        <div class="set-list">
+          <div class="set-row">
+            <div class="set-info">
+              <b>主协调者（对话回复与派单）</b>
+              <small>建议设为「关闭」或「轻量思考」，大幅缩短等待首字时间</small>
+            </div>
+            <div class="set-ctrl">
+              <span class="sys-pill">${esc(fmtOv(evalOv))}</span>
+              <button class="mini" data-sys="role-override" data-target="eval">配置</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-info">
+              <b>默认执行器（写代码与任务执行）</b>
+              <small>负责实际开发、调试与排查，可按需选择「适中」或「深度思考」</small>
+            </div>
+            <div class="set-ctrl">
+              <span class="sys-pill">${esc(fmtOv(execOv))}</span>
+              <button class="mini" data-sys="role-override" data-target="executor">配置</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sys-card">
+        <div class="sys-card-head">
+          <h3>成员级模型与思考强度覆盖</h3>
           <span class="sys-pill">${(state.roles || []).length} 位成员</span>
         </div>
         <div class="set-list">
@@ -297,7 +342,7 @@ function paintSystemTab() {
               </div>
             </div>
             <div class="set-ctrl">
-              <span class="sys-pill">${esc(role.model ? role.model.model : '跟随默认')}</span>
+              <span class="sys-pill">${esc(role.model ? (role.model.model + (role.model.reasoningEffort ? ' · ' + effortLabel(role.model.reasoningEffort) : '')) : '跟随默认')}</span>
               <button class="mini" data-sys="role-prompt" data-role="${esc(role.id)}">改职责</button>
               <button class="mini" data-sys="role-model" data-role="${esc(role.id)}">改模型</button>
             </div>
@@ -964,10 +1009,12 @@ $('sysBody')?.addEventListener('click', async e => {
     }
     paintSystemTab(); return
   }
+  if (act === 'uimode') { window.__setUiMode?.(btn.dataset.val, true); paintSystemTab(); return }
   if (act === 'theme') { window.__setThemePref(btn.dataset.val); paintSystemTab(); return }
   if (act === 'skin') { window.__setSkin(btn.dataset.val); paintSystemTab(); return }
   if (act === 'font') { window.__setFont(btn.dataset.val); paintSystemTab(); return }
   if (act === 'fontsize') { window.__setFontSize(Number(btn.dataset.val)); paintSystemTab(); return }
+  if (act === 'role-override') { void setSystemModelOverride(btn.dataset.target); return }
   if (act === 'role-model') { void setRoleModel(btn.dataset.role); return }
   if (act === 'onboarding-edit') { void openOnboardingWizard(); return }
   if (act === 'restart-engine') { void triggerEngineRestart(btn); return }

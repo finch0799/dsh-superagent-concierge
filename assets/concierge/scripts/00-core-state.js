@@ -66,12 +66,57 @@ function durText(ms) {
   const h = Math.floor(m / 60), mm = m % 60;
   return mm ? `${h} 小时 ${mm} 分` : `${h} 小时`;
 }
-/** 一张票从接单到现在（或结束）花了多久；执行中的票每次轮询都会重新算，所以它是活的。 */
+/** 与服务端的时钟偏移（ms），避免本地与服务端时间略差导致计时跳变或为负。 */
+let serverClockOffsetMs = 0;
+function syncServerClock(serverNow) {
+  const n = Number(serverNow);
+  if (!Number.isFinite(n) || n <= 0) return;
+  const diff = n - Date.now();
+  // 只在合理范围内平滑同步（避免异常时间把客户端时间拉偏）
+  if (Math.abs(diff) < 3_600_000) serverClockOffsetMs = diff;
+}
+function syncedNow() { return Date.now() + serverClockOffsetMs; }
+/** 思考强度枚举的中文标签与下拉选项。 */
+const EFFORT_LABELS = {
+  '': '默认（跟随模型）',
+  off: '关闭（最快响应）',
+  minimal: '极简（minimal）',
+  low: '轻量（low）',
+  medium: '适中（medium）',
+  high: '深度（high）',
+  xhigh: '超深（xhigh）',
+  max: '极致（max）',
+};
+const EFFORT_SHORT = {
+  off: '关闭思考',
+  minimal: '极简思考',
+  low: '轻量思考',
+  medium: '适中思考',
+  high: '深度思考',
+  xhigh: '超深思考',
+  max: '极致思考',
+};
+function effortLabel(effort) {
+  const k = String(effort || '').trim().toLowerCase();
+  return EFFORT_SHORT[k] || k || '';
+}
+function effortSelectOptions(defaultText) {
+  return [
+    { value: '', label: defaultText || EFFORT_LABELS[''] },
+    { value: 'off', label: EFFORT_LABELS.off },
+    { value: 'minimal', label: EFFORT_LABELS.minimal },
+    { value: 'low', label: EFFORT_LABELS.low },
+    { value: 'medium', label: EFFORT_LABELS.medium },
+    { value: 'high', label: EFFORT_LABELS.high },
+    { value: 'xhigh', label: EFFORT_LABELS.xhigh },
+  ];
+}
+/** 一张票从接单到现在（或结束）花了多久；执行中的票每次轮询与秒级计时器都会重算，所以它是活的。 */
 function durOf(t) {
   const from = Date.parse(t.createdAt);
   if (isNaN(from)) return '';
   const live = tone(t.stage) === 'active';
-  const to = live ? Date.now() : Date.parse(t.updatedAt ?? t.createdAt);
+  const to = live ? syncedNow() : Date.parse(t.updatedAt ?? t.createdAt);
   if (isNaN(to) || to < from) return '';
   return durText(to - from);
 }
@@ -107,12 +152,12 @@ function durSplit(t) {
   const starts = (t.steps ?? []).filter(s => s.kind === 'started').map(s => Date.parse(s.at)).filter(n => !isNaN(n));
   if (isNaN(created) || !starts.length) return {};
   const live = tone(t.stage) === 'active';
-  const end = live ? Date.now() : Date.parse(t.updatedAt ?? t.createdAt);
+  const end = live ? syncedNow() : Date.parse(t.updatedAt ?? t.createdAt);
   return { wait: durText(starts[0] - created), work: isNaN(end) ? '' : durText(end - starts[starts.length - 1]) };
 }
 const dayKey = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
-/** 从某个时间点到现在等了多少秒（评估中的消息用）。 */
-const waitSec = iso => { const t = Date.parse(iso); return isNaN(t) ? 0 : Math.max(0, Math.round((Date.now() - t) / 1000)); };
+/** 从某个时间点到现在等了多少秒（评估中的消息用，按服务端时钟校准）。 */
+const waitSec = iso => { const t = Date.parse(iso); return isNaN(t) ? 0 : Math.max(0, Math.floor((syncedNow() - t) / 1000)); };
 function dayLabel(iso) {
   const d = new Date(iso); if (isNaN(d.getTime())) return '';
   const now = new Date();
@@ -148,9 +193,9 @@ function hasStreamSelection() {
 
 function renderChatMd(text) {
   let html = renderRichMd(text);
-  // Protect <pre>...</pre>, <code>...</code>, and <a>...</a> subtrees from @mention chips and bare-URL auto-linking.
+  // Protect <pre>...</pre>, <code>...</code>, <a>...</a>, and <button>...</button> subtrees from @mention chips and bare-URL auto-linking.
   const kept = [];
-  html = html.replace(/<(pre|code|a)\b[\s\S]*?<\/\1>/gi, m => {
+  html = html.replace(/<(pre|code|a|button)\b[\s\S]*?<\/\1>/gi, m => {
     const idx = kept.push(m) - 1;
     return `\u0000HTMLKEEP${idx}\u0000`;
   });
@@ -162,6 +207,75 @@ function renderChatMd(text) {
   html = html.replace(/\u0000HTMLKEEP(\d+)\u0000/g, (_, i) => kept[Number(i)] || '');
   html = html.replace(/<pre><code>/g, '<pre><button class="code-copy" type="button">复制</button><code>');
   return html;
+}
+
+const DOC_ARTIFACT_EXT_RE = /\.(?:md|markdown|html|htm|docx|pptx|xlsx|pdf|txt|csv)$/i;
+const DOC_PREVIEWABLE_EXT_RE = /\.(?:md|markdown|html|htm|txt|csv|json)$/i;
+function isPreviewableDocPath(p) { return DOC_PREVIEWABLE_EXT_RE.test(String(p || '').trim()); }
+function docIconOf(p) {
+  const s = String(p || '').toLowerCase();
+  if (s.endsWith('.deck.md') || s.endsWith('.pptx')) return '📊';
+  if (s.endsWith('.html') || s.endsWith('.htm')) return '🌐';
+  if (s.endsWith('.xlsx') || s.endsWith('.csv')) return '📈';
+  if (s.endsWith('.pdf') || s.endsWith('.docx')) return '📑';
+  return '📄';
+}
+function cleanCandidateDocPath(raw) {
+  let p = String(raw || '').trim();
+  p = p.replace(/^['"`(（【《\[]+/, '').replace(/['"`）)】》\].,;!?，。；！？]+$/, '').trim();
+  if (!p || p.length > 260) return '';
+  if (/^(?:https?|mailto|data|javascript|file):/i.test(p) || p.startsWith('#')) return '';
+  if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(p)) return '';
+  if (!DOC_ARTIFACT_EXT_RE.test(p)) return '';
+  if (/[\r\n<>|?*]/.test(p)) return '';
+  return p.replace(/^\.[\\/]/, '');
+}
+/** 从助手回复文本中提取产出或引用的本地文档路径（如 `docs/report.md` / `G:\...\summary.md`），去重最多 6 条。 */
+function extractDocArtifacts(text) {
+  const src = String(text || '');
+  if (!src || !/\.(?:md|markdown|html|htm|docx|pptx|xlsx|pdf|txt|csv)\b/i.test(src)) return [];
+  const seen = new Set();
+  const out = [];
+  const push = (raw, label) => {
+    const clean = cleanCandidateDocPath(raw);
+    if (!clean) return;
+    const key = clean.replace(/\\/g, '/').toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    const parts = clean.replace(/\\/g, '/').split('/').filter(Boolean);
+    const base = parts.at(-1) || clean;
+    out.push({ path: clean, name: base, label: (label && label.trim() && label.trim() !== clean) ? label.trim() : base });
+  };
+  for (const m of src.matchAll(/\[([^\]]{1,80})\]\(([^)\s]+)\)/g)) push(m[2], m[1]);
+  for (const m of src.matchAll(/`([^`\r\n]{2,260})`/g)) {
+    const inner = m[1].trim();
+    if (!/\s{2,}/.test(inner)) push(inner, '');
+  }
+  for (const m of src.matchAll(/(?:^|[\s:：,，(（"'\[])((?:[A-Za-z]:[\\/]|[A-Za-z0-9_\u4e00-\u9fa5.-]+[\\/])?[^\s`"'<>|?*()（）\[\]【】]+\.(?:md|markdown|html|htm|docx|pptx|xlsx|pdf|txt|csv))(?=$|[\s,，。；;!?！？)）"'\]])/gim)) {
+    push(m[1], '');
+  }
+  return out.slice(0, 6);
+}
+function renderDocArtifactsBar(text, ticketId) {
+  const docs = extractDocArtifacts(text);
+  if (!docs.length) return '';
+  const tkAttr = ticketId ? ` data-doc-ticket="${esc(ticketId)}"` : '';
+  return `<div class="doc-artifacts">${docs.map(d => {
+    const previewable = isPreviewableDocPath(d.path);
+    const showSub = d.path.replace(/\\/g, '/') !== d.name;
+    return `<div class="doc-art-card">
+      <div class="doc-art-info" title="${esc(d.path)}">
+        <span class="doc-art-ic">${docIconOf(d.path)}</span>
+        <span class="doc-art-name">${esc(d.name)}</span>
+        ${showSub ? `<span class="doc-art-path mono">${esc(d.path)}</span>` : ''}
+      </div>
+      <div class="doc-art-acts">
+        ${previewable ? `<button type="button" class="mini brand" data-doc-preview="${esc(d.path)}"${tkAttr}>预览</button>` : ''}
+        <button type="button" class="mini" data-doc-open="${esc(d.path)}"${tkAttr}>系统打开</button>
+        <button type="button" class="mini" data-doc-reveal="${esc(d.path)}"${tkAttr} title="在系统文件管理器中定位该文件">所在目录</button>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
 }
 
 function renderMetaBar(meta, anchorId) {
@@ -233,6 +347,7 @@ function syncPrefsFromServer(prefs) {
   if (prefs.themePref && window.__setThemePref) window.__setThemePref(prefs.themePref, true);
   if (prefs.font && window.__setFont) window.__setFont(prefs.font, true);
   if (prefs.fontSize && window.__setFontSize) window.__setFontSize(prefs.fontSize, true);
+  if (prefs.uiMode && window.__setUiMode) window.__setUiMode(prefs.uiMode, false);
   if (prefs.align) {
     const v = prefs.align === 'left' ? 'left' : 'center';
     document.documentElement.setAttribute('data-align', v);

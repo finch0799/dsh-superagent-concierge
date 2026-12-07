@@ -29,6 +29,46 @@
     const now = document.documentElement.getAttribute('data-width') === 'full' ? 'fixed' : 'full'
     setWidth(now, true)
   }
+
+  // 界面模式：默认简洁模式（对话 / 知识库 / 设置），一键展开专业工作台（记录 / 记忆 / 自动化 / 高级指令）
+  const UI_MODE_KEY = 'concierge-ui-mode'
+  const applyUiMode = (mode, save) => {
+    const value = mode === 'pro' ? 'pro' : 'simple'
+    document.documentElement.setAttribute('data-ui-mode', value)
+    const toggleBtn = $('railModeToggle')
+    const lbl = $('railModeLbl')
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('on', value === 'pro')
+      toggleBtn.title = value === 'pro' ? '当前：专业工作台（点击切回简洁模式）' : '当前：简洁模式（点击展开专业工作台：记录、记忆与自动化）'
+    }
+    if (lbl) lbl.textContent = value === 'pro' ? '简洁版' : '专业版'
+    if (value === 'simple' && typeof view !== 'undefined' && ['lanes', 'memory', 'automation'].includes(view) && typeof switchView === 'function') {
+      switchView('chat')
+    }
+    if (typeof paintEpoch === 'function') paintEpoch()
+    if (typeof renderChat === 'function' && typeof view !== 'undefined' && view === 'chat') renderChat(true)
+    if (save) {
+      try { localStorage.setItem(UI_MODE_KEY, value) } catch (e) {}
+      if (typeof savePrefsToServer === 'function') savePrefsToServer({ uiMode: value })
+    }
+  }
+  let savedUiMode = 'simple'
+  try { savedUiMode = localStorage.getItem(UI_MODE_KEY) || 'simple' } catch (e) {}
+  applyUiMode(savedUiMode, false)
+  window.__setUiMode = applyUiMode
+  $('railModeToggle')?.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-ui-mode') === 'pro' ? 'pro' : 'simple'
+    const next = cur === 'pro' ? 'simple' : 'pro'
+    applyUiMode(next, true)
+    if (typeof showToast === 'function') showToast(next === 'pro' ? '已展开专业工作台（工作记录 / 记忆 / 自动化）' : '已切回简洁模式', 'ok')
+  })
+  $('quickMoreBtn')?.addEventListener('click', () => {
+    const bar = $('quickBar')
+    if (!bar) return
+    const expanded = bar.classList.toggle('expanded')
+    const btn = $('quickMoreBtn')
+    if (btn) btn.textContent = expanded ? '收起指令' : '⋯ 更多指令'
+  })
 })();
 
 // ── 侧栏宽度：拖动改变，双击复位，记在本地 ──
@@ -88,14 +128,14 @@ $('autoOpen') && $('autoOpen').addEventListener('click', () => openAutomation())
 
 // ── 首次启动与模型接入向导（预设下拉 + 密码框 + 连通性测试 + 一键热重启引擎）──
 const OB_PRESET_HINTS = {
-  deepseek: { url: 'https://api.deepseek.com/v1', model: 'deepseek-chat', keyPh: 'sk-...', api: 'openai-completions' },
-  openai: { url: 'https://api.openai.com/v1', model: 'gpt-4o', keyPh: 'sk-...', api: 'openai-completions' },
-  anthropic: { url: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514', keyPh: 'sk-ant-...', api: 'anthropic-messages' },
-  google: { url: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-pro', keyPh: 'AIza...', api: 'google-generative-ai' },
-  openrouter: { url: 'https://openrouter.ai/api/v1', model: 'deepseek/deepseek-chat-v3-0324', keyPh: 'sk-or-v1-...', api: 'openai-completions' },
-  siliconflow: { url: 'https://api.siliconflow.cn/v1', model: 'deepseek-ai/DeepSeek-V3', keyPh: 'sk-...', api: 'openai-completions' },
-  ollama: { url: 'http://127.0.0.1:11434/v1', model: 'qwen2.5-coder:14b', keyPh: '本地 Ollama 可留空（自动填 ollama）', api: 'openai-completions' },
-  custom: { url: 'https://your-gateway/v1', model: 'gpt-4o', keyPh: 'sk-...', api: 'openai-completions' },
+  deepseek: { url: 'https://api.deepseek.com/v1', model: 'deepseek-chat', keyPh: 'sk-...', api: 'openai-completions', keyUrl: 'https://platform.deepseek.com/api_keys' },
+  openai: { url: 'https://api.openai.com/v1', model: 'gpt-4o', keyPh: 'sk-...', api: 'openai-completions', keyUrl: 'https://platform.openai.com/api-keys' },
+  anthropic: { url: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514', keyPh: 'sk-ant-...', api: 'anthropic-messages', keyUrl: 'https://console.anthropic.com/settings/keys' },
+  google: { url: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-pro', keyPh: 'AIza...', api: 'google-generative-ai', keyUrl: 'https://aistudio.google.com/app/apikey' },
+  openrouter: { url: 'https://openrouter.ai/api/v1', model: 'deepseek/deepseek-chat-v3-0324', keyPh: 'sk-or-v1-...', api: 'openai-completions', keyUrl: 'https://openrouter.ai/keys' },
+  siliconflow: { url: 'https://api.siliconflow.cn/v1', model: 'deepseek-ai/DeepSeek-V3', keyPh: 'sk-...', api: 'openai-completions', keyUrl: 'https://cloud.siliconflow.cn/account/ak' },
+  ollama: { url: 'http://127.0.0.1:11434/v1', model: 'qwen2.5-coder:14b', keyPh: '本地 Ollama 可留空（自动填 ollama）', api: 'openai-completions', keyUrl: 'https://ollama.com/download' },
+  custom: { url: 'https://your-gateway/v1', model: 'gpt-4o', keyPh: 'sk-...', api: 'openai-completions', keyUrl: '' },
 }
 const OB_EYE_SVG_SHOW = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>'
 const OB_EYE_SVG_HIDE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>'
@@ -115,11 +155,27 @@ function syncObPlaceholders() {
     const masked = lastOnboardingData && lastOnboardingData.provider === prov ? lastOnboardingData.apiKeyMasked : ''
     $('obApiKey').placeholder = masked ? `已保存密钥：${masked}（留空保持不变）` : h.keyPh
   }
+  const helpLink = $('obKeyHelpLink')
+  if (helpLink) {
+    if (h.keyUrl) { helpLink.href = h.keyUrl; helpLink.style.display = 'inline' }
+    else { helpLink.style.display = 'none' }
+  }
 }
 function syncObProxyBadge() {
+  const prov = $('obProvider')?.value || 'deepseek'
+  const h = OB_PRESET_HINTS[prov] || OB_PRESET_HINTS.custom
+  const hasUrl = Boolean(($('obBaseUrl')?.value || '').trim())
+  const hasApiOverride = Boolean(($('obApi')?.value || '') && $('obApi').value !== h.api)
   const hasProxy = Boolean(($('obHttpProxy')?.value || '').trim() || ($('obNoProxy')?.value || '').trim())
   const badge = $('obProxyBadge')
-  if (badge) badge.hidden = !hasProxy
+  if (badge) {
+    const tags = []
+    if (hasUrl || prov === 'custom') tags.push('自定义地址')
+    if (hasApiOverride) tags.push('自定义协议')
+    if (hasProxy) tags.push('代理')
+    badge.textContent = tags.length ? tags.join(' · ') : '已自定义'
+    badge.hidden = !tags.length
+  }
 }
 let obFetchSeq = 0
 function closeOnboardingWizard() { obFetchSeq++; $('obMask')?.classList.remove('on') }
@@ -256,16 +312,28 @@ async function openOnboardingWizard() {
   if ($('obEyeBtn')) $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW
   if ($('obBaseUrl')) $('obBaseUrl').value = ob.baseUrl || ''
   if ($('obModel')) $('obModel').value = ob.model || ''
+  if ($('obReasoningEffort')) $('obReasoningEffort').value = ob.reasoningEffort || ''
   if ($('obHttpProxy')) $('obHttpProxy').value = ob.httpProxy || ''
   if ($('obNoProxy')) $('obNoProxy').value = ob.noProxy || ''
   const adv = $('obAdvDetails')
-  if (adv) adv.open = Boolean((ob.httpProxy || '').trim() || (ob.noProxy || '').trim())
+  const hInit = OB_PRESET_HINTS[provKey] || OB_PRESET_HINTS.custom
+  const hasAdv = provKey === 'custom'
+    || Boolean((ob.baseUrl || '').trim())
+    || Boolean(ob.api && ob.api !== hInit.api)
+    || Boolean((ob.httpProxy || '').trim() || (ob.noProxy || '').trim())
+  if (adv) adv.open = hasAdv
   syncObProxyBadge()
   renderObModelPicker([], '')
   const testRes = $('obTestRes')
   if (testRes) { testRes.className = 'ob-test-res'; testRes.textContent = '' }
   const reBtn = $('obRestartBtn')
   if (reBtn) reBtn.style.display = 'none'
+  const autoRow = $('obAutoRestartRow')
+  if (autoRow) autoRow.hidden = !ob.desktopMode
+  const step1 = $('obStep1')
+  const step3 = $('obStep3')
+  if (step1) { step1.classList.toggle('done', Boolean(ob.configured)); step1.classList.toggle('on', !ob.configured) }
+  if (step3) { step3.classList.toggle('on', Boolean(ob.configured)) }
   syncObPlaceholders()
   mask.classList.add('on')
   setTimeout(() => $('obApiKey')?.focus(), 40)
@@ -283,6 +351,9 @@ $('obProvider')?.addEventListener('change', () => {
   if ($('obModel')) $('obModel').value = ''
   renderObModelPicker([], '')
   syncObPlaceholders()
+  syncObProxyBadge()
+  const adv = $('obAdvDetails')
+  if (adv && prov === 'custom') adv.open = true
   if (prov === 'ollama') {
     void fetchObModels({ silent: true })
   }
@@ -291,7 +362,9 @@ $('obApi')?.addEventListener('change', () => {
   obFetchSeq++
   renderObModelPicker([], '')
   syncObPlaceholders()
+  syncObProxyBadge()
 })
+$('obBaseUrl')?.addEventListener('input', syncObProxyBadge)
 $('obHttpProxy')?.addEventListener('input', syncObProxyBadge)
 $('obNoProxy')?.addEventListener('input', syncObProxyBadge)
 $('obModelSelect')?.addEventListener('change', e => {
@@ -328,6 +401,7 @@ $('obSaveBtn')?.addEventListener('click', async e => {
     baseUrl: ($('obBaseUrl')?.value || '').trim(),
     apiKey: ($('obApiKey')?.value || '').trim(),
     model: ($('obModel')?.value || '').trim(),
+    reasoningEffort: ($('obReasoningEffort')?.value || '').trim(),
     httpProxy: ($('obHttpProxy')?.value || '').trim(),
     noProxy: ($('obNoProxy')?.value || '').trim(),
   }))
@@ -341,6 +415,9 @@ $('obSaveBtn')?.addEventListener('click', async e => {
   lastOnboardingData = null
   void load(true)
   if (view === 'system') void renderSystem()
+  if (out.desktopMode && $('obAutoRestart')?.checked) {
+    await triggerEngineRestart(btn)
+  }
 })
 $('obRestartBtn')?.addEventListener('click', e => void triggerEngineRestart(e.currentTarget))
 

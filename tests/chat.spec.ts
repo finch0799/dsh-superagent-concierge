@@ -1,7 +1,7 @@
 /** Chat Source: Trigger shape, idempotence, the Channel, and intake through the Engine. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Engine, type Assessor, type Executor, type Trigger } from '../src/core/index.ts'
-import { chatKind, chatTrigger, SOURCE } from '../src/sources/chat.ts'
+import { apply as applyChat, chatKind, chatTrigger, notifyChatInboxWritten, SOURCE } from '../src/sources/chat.ts'
 import { SourceRegistry } from '../src/sources/registry.ts'
 import { Store } from '../src/app/store.ts'
 import { Commands } from '../src/infra/commands.ts'
@@ -9,7 +9,7 @@ import { HealthBoard } from '../src/infra/health.ts'
 import { testDeployment } from './fixtures/deployment.ts'
 import { SettingsSchema, settingsPolicy } from '../src/policy.ts'
 import { sourceContextOf, type SourceContextDeps } from '../src/app/source-context.ts'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -190,5 +190,43 @@ describe('a follow-up on the same thread', () => {
     expect(tickets).toHaveLength(1)
     expect(tickets[0]!.id).toBe(ticketId)
     expect(tickets[0]!.inputs.some(input => input.kind === 'trigger' && (input as { triggerId?: string }).triggerId === second.id)).toBe(true)
+  })
+})
+
+describe('chat instant wakeup', () => {
+  it('picks up a new inbox line immediately when notifyChatInboxWritten() fires even under a 60s pollSeconds', async () => {
+    const h = host()
+    const slowSettings = SettingsSchema.parse({
+      policy: { sources: { chat: { allowed: [{ id: 'finch' }] } } },
+      eval: { mode: 'auto' },
+      sources: { chat: { enabled: true, config: { dropDir: dir, pollSeconds: 60 } } },
+    })
+    h.store.saveSettings(slowSettings)
+    const disposers: (() => void)[] = []
+    const fakeCtx = {
+      effect(fn: () => (() => void) | void) {
+        const off = fn()
+        if (typeof off === 'function') disposers.push(off)
+      },
+      orchestrator: {
+        sources: { register: () => () => {} },
+        context: () => h,
+      },
+    }
+    applyChat(fakeCtx as never)
+    try {
+      // Allow the initial cold poll to finish and enter the 60s sleep.
+      await sleep(40)
+      const started = Date.now()
+      appendFileSync(join(dir, 'inbox.jsonl'), JSON.stringify({
+        id: 'wake-1', conversation: 'main', thread: 'fast', from: 'finch', text: 'instant wakeup test',
+      }) + '\n')
+      notifyChatInboxWritten()
+      for (let i = 0; i < 30 && h.receive.mock.calls.length === 0; i++) await sleep(15)
+      expect(h.receive).toHaveBeenCalledTimes(1)
+      expect(Date.now() - started).toBeLessThan(1500)
+    } finally {
+      for (const off of disposers) off()
+    }
   })
 })

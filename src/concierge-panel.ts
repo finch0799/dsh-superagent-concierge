@@ -8,6 +8,7 @@ import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, 
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process'
 import { zstdDecompressSync } from 'node:zlib'
 import { homedir } from 'node:os'
+import { pathToFileURL } from 'node:url'
 import { parseEnv } from 'node:util'
 import { judgeProbes, runProbe, type Probe, type ProbeGuards, type ProbeResult, type ProbeState } from './concierge-probe.ts'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -28,6 +29,326 @@ import type { Sessions } from './app/sessions.ts'
 import type { Store as AppStore } from './app/store.ts'
 import { ConciergeMemory, type MemoryCategory, type SavedItemSourceKind } from './concierge-memory.ts'
 import { estimateTokens, listContextFiles, packWorkspace, readContextAttachments, scrubSecrets } from './concierge-context.ts'
+import { notifyChatInboxWritten } from './sources/chat.ts'
+import { resolveRoleModel } from './app/role-models.ts'
+
+/**
+ * Encodes a Windows path for `explorer.exe` so commas, equals signs, spaces, and non-ASCII characters survive
+ * Explorer's own command-line parser (same contract as `@deepseek-ai/dsh-native-command`).
+ */
+export function windowsExplorerTarget(windowsPath: string): string {
+  return pathToFileURL(windowsPath, { windows: true }).href
+    .replace(/(?:%[89A-F][0-9A-F])+/gi, escaped => decodeURIComponent(escaped))
+    .replaceAll(',', '%2C')
+    .replaceAll('=', '%3D')
+}
+
+/** Builds the platform-specific native opener command + args + Windows GUI visibility flag. */
+export function nativeOpenSpec(
+  canonicalPath: string,
+  options: { reveal?: boolean; isDir?: boolean; platform?: NodeJS.Platform } = {},
+): { cmd: string; args: string[]; windowsHide: boolean } {
+  const plat = options.platform ?? process.platform
+  const reveal = Boolean(options.reveal && !options.isDir)
+  if (plat === 'win32') {
+    const target = windowsExplorerTarget(canonicalPath)
+    return { cmd: 'explorer.exe', args: reveal ? ['/select,', target] : [target], windowsHide: false }
+  }
+  if (plat === 'darwin') {
+    return { cmd: 'open', args: reveal ? ['-R', canonicalPath] : [canonicalPath], windowsHide: true }
+  }
+  return { cmd: 'xdg-open', args: [reveal ? dirname(canonicalPath) : canonicalPath], windowsHide: true }
+}
+
+/** One unified diff hunk as returned by `@deepseek-ai/dsh-workspace-changes`. */
+export interface UnifiedHunk {
+  oldStart: number
+  oldLines: number
+  newStart: number
+  newLines: number
+  lines: readonly string[]
+}
+
+/**
+ * Reverse-applies unified diff hunks to restore a text file to its pre-edit content.
+ * Verifies every context (` `) and added (`+`) line against `currentText` so manual edits made after the
+ * agent finished are never silently overwritten.
+ */
+export function reverseApplyUnifiedHunks(
+  currentText: string,
+  hunks: readonly UnifiedHunk[],
+): { ok: true; restored: string } | { ok: false; reason: string } {
+  if (!hunks.length) return { ok: true, restored: currentText }
+  const useCrlf = currentText.includes('\r\n')
+  const normalized = currentText.replace(/\r\n/g, '\n')
+  const hadTrailingNl = normalized.endsWith('\n')
+  const srcLines = normalized === '' ? [] : (hadTrailingNl ? normalized.slice(0, -1).split('\n') : normalized.split('\n'))
+
+  // Sort hunks by newStart descending so splicing from bottom to top keeps earlier line indices exact.
+  const ordered = [...hunks].sort((a, b) => (b.newStart ?? 0) - (a.newStart ?? 0))
+  const out = [...srcLines]
+  for (const hunk of ordered) {
+    const rawLines = Array.isArray(hunk.lines) ? hunk.lines : []
+    const expectedNew: string[] = []
+    const restoredOld: string[] = []
+    let noNewlineOnNew = false
+    let noNewlineOnOld = false
+    let lastKind: ' ' | '+' | '-' | '' = ''
+    for (const line of rawLines) {
+      if (line.startsWith('\\')) {
+        if (lastKind === '+') noNewlineOnNew = true
+        else if (lastKind === '-') noNewlineOnOld = true
+        continue
+      }
+      const tag = line[0]
+      const body = line.slice(1)
+      if (tag === ' ') {
+        expectedNew.push(body)
+        restoredOld.push(body)
+        lastKind = ' '
+      } else if (tag === '+') {
+        expectedNew.push(body)
+        lastKind = '+'
+      } else if (tag === '-') {
+        restoredOld.push(body)
+        lastKind = '-'
+      }
+    }
+    const startIdx = hunk.newLines === 0
+      ? Math.max(0, Math.min(out.length, hunk.newStart))
+      : Math.max(0, hunk.newStart - 1)
+    if (startIdx + expectedNew.length > out.length) {
+      return { ok: false, reason: '文件内容在任务结束后已被手动修改，已跳过覆盖以防丢失你的改动' }
+    }
+    for (let i = 0; i < expectedNew.length; i++) {
+      if (out[startIdx + i] !== expectedNew[i]) {
+        return { ok: false, reason: '文件内容在任务结束后已被手动修改，已跳过覆盖以防丢失你的改动' }
+      }
+    }
+    out.splice(startIdx, expectedNew.length, ...restoredOld)
+    void noNewlineOnNew
+    void noNewlineOnOld
+  }
+
+  let joined = out.join('\n')
+  if (out.length > 0 && (hadTrailingNl || currentText === '')) joined += '\n'
+  if (useCrlf) joined = joined.replace(/\n/g, '\r\n')
+  return { ok: true, restored: joined }
+}
+
+/** Valid reasoning effort levels accepted by DSH `llm-pi-ai` and `agent-default-model`. */
+export const VALID_REASONING_EFFORTS = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
+
+/** One live tool call step shown inside the streaming thinking/activity card. */
+export interface LiveToolStep {
+  id?: string
+  name: string
+  label: string
+  detail?: string
+  done?: boolean
+}
+
+/** Real-time activity state streamed over SSE `event: live` for the orchestrator or a worker session. */
+export interface LivePulse {
+  scope: 'master' | 'worker'
+  ticketId?: string
+  status: 'idle' | 'running'
+  phase?: 'queued' | 'thinking' | 'tool' | 'answering' | 'idle'
+  action: string
+  snippet: string
+  thinking?: string
+  draft?: string
+  tools?: LiveToolStep[]
+  startedAt?: number
+  updatedAt: number
+}
+
+/** Snapshot of the most recent completed orchestrator thinking turn, shown collapsed on the reply bubble. */
+export interface CompletedLiveTrace {
+  at: number
+  elapsedMs: number
+  thinking?: string
+  tools?: LiveToolStep[]
+}
+
+const LIVE_THINKING_MAX = 2400
+const LIVE_DRAFT_MAX = 1200
+const LIVE_TOOLS_MAX = 8
+
+function tailClamp(text: string, max: number): string {
+  if (text.length <= max) return text
+  const sliced = text.slice(-max)
+  const nl = sliced.indexOf('\n')
+  return nl > 0 && nl < 120 ? sliced.slice(nl + 1) : sliced
+}
+
+function latestLineSnippet(text: string, max = 140): string {
+  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+  const last = lines.at(-1) ?? ''
+  return last.replace(/\s+/g, ' ').slice(0, max)
+}
+
+function toolDetailFromArgs(args: unknown): string {
+  if (!args || typeof args !== 'object') return ''
+  const o = args as Record<string, unknown>
+  const raw = o.path ?? o.file_path ?? o.pattern ?? o.command ?? o.url ?? o.query ?? o.title ?? o.resource ?? o.kind ?? ''
+  return String(raw ?? '').trim().replace(/\s+/g, ' ').slice(0, 56)
+}
+
+/**
+ * Folds one DSH `agent/assistant-stream` frame (`start` | `chunk` | `end`) into a bounded `LivePulse` snapshot.
+ * Pure helper so streaming accumulation and truncation can be unit-tested deterministically.
+ */
+export function applyAssistantStreamFrame(
+  prev: LivePulse | undefined,
+  target: { scope: 'master' | 'worker'; ticketId?: string },
+  frame: Record<string, unknown>,
+  toolLabels: Record<string, string>,
+  nowMs = Date.now(),
+): LivePulse | null {
+  const ftype = String(frame?.type ?? '')
+  const isMaster = target.scope === 'master'
+  const baseStartedAt = prev?.status === 'running' && prev.startedAt ? prev.startedAt : nowMs
+  const prevTools = prev?.status === 'running' && Array.isArray(prev.tools) ? prev.tools.map(t => ({ ...t })) : []
+
+  if (ftype === 'start') {
+    const carriedThinking = prev?.status === 'running' && prev.thinking ? prev.thinking : ''
+    return {
+      scope: target.scope,
+      ...(target.ticketId ? { ticketId: target.ticketId } : {}),
+      status: 'running',
+      phase: 'thinking',
+      action: isMaster ? '协调者正在思考…' : '模型思考中…',
+      snippet: prev?.status === 'running' ? (prev.snippet ?? '') : '',
+      thinking: carriedThinking,
+      draft: '',
+      tools: prevTools.map(t => ({ ...t, done: true })),
+      startedAt: baseStartedAt,
+      updatedAt: nowMs,
+    }
+  }
+
+  if (ftype === 'end') {
+    if (!prev || prev.status !== 'running') return null
+    return {
+      ...prev,
+      updatedAt: nowMs,
+    }
+  }
+
+  if (ftype !== 'chunk') return null
+  const chunk = (frame.chunk && typeof frame.chunk === 'object' ? frame.chunk : null) as Record<string, unknown> | null
+  if (!chunk) return null
+  const ctype = String(chunk.type ?? '')
+
+  const next: LivePulse = {
+    scope: target.scope,
+    ...(target.ticketId ? { ticketId: target.ticketId } : {}),
+    status: 'running',
+    phase: prev?.phase ?? 'thinking',
+    action: prev?.action || (isMaster ? '协调者正在思考…' : '模型思考中…'),
+    snippet: prev?.snippet ?? '',
+    thinking: prev?.status === 'running' ? (prev.thinking ?? '') : '',
+    draft: prev?.status === 'running' ? (prev.draft ?? '') : '',
+    tools: prevTools,
+    startedAt: baseStartedAt,
+    updatedAt: nowMs,
+  }
+
+  if (ctype === 'block-start') {
+    const bt = String(chunk.blockType ?? '')
+    if (bt === 'reasoning') {
+      next.phase = 'thinking'
+      next.action = isMaster ? '协调者正在思考…' : '正在深度思考…'
+      if (next.thinking && !next.thinking.endsWith('\n\n')) next.thinking = tailClamp(next.thinking + '\n\n', LIVE_THINKING_MAX)
+      return next
+    }
+    if (bt === 'text') {
+      next.phase = 'answering'
+      next.action = isMaster ? '协调者正在组织回复…' : '正在输出回复…'
+      return next
+    }
+    if (bt === 'tool-call') {
+      next.phase = 'tool'
+      next.action = isMaster ? '协调者正在调用工具…' : '正在准备调用工具…'
+      return next
+    }
+    return null
+  }
+
+  if (ctype === 'reasoning-delta') {
+    const delta = typeof chunk.text === 'string' ? chunk.text : ''
+    if (!delta) return null
+    next.thinking = tailClamp((next.thinking ?? '') + delta, LIVE_THINKING_MAX)
+    next.phase = 'thinking'
+    next.action = isMaster ? '协调者正在深度思考…' : '正在深度思考…'
+    const line = latestLineSnippet(next.thinking)
+    if (line) next.snippet = line
+    return next
+  }
+
+  if (ctype === 'text-delta') {
+    const delta = typeof chunk.text === 'string' ? chunk.text : ''
+    if (!delta) return null
+    next.draft = tailClamp((next.draft ?? '') + delta, LIVE_DRAFT_MAX)
+    next.phase = 'answering'
+    next.action = isMaster ? '协调者正在组织回复…' : '正在输出回复…'
+    const line = latestLineSnippet(next.draft)
+    if (line) next.snippet = line
+    return next
+  }
+
+  if (ctype === 'tool-call-delta') {
+    const name = typeof chunk.name === 'string' ? chunk.name.trim() : ''
+    const id = typeof chunk.id === 'string' ? chunk.id : ''
+    if (!name && !id) return null
+    next.phase = 'tool'
+    const tools = next.tools ?? []
+    let hit = id ? tools.find(t => t.id === id) : undefined
+    if (!hit && name) {
+      const label = toolLabels[name] || `正在调用 ${name}`
+      hit = { ...(id ? { id } : {}), name, label, done: false }
+      tools.push(hit)
+      while (tools.length > LIVE_TOOLS_MAX) tools.shift()
+      next.action = label
+    } else if (hit && name && !hit.name) {
+      hit.name = name
+      hit.label = toolLabels[name] || `正在调用 ${name}`
+      next.action = hit.label
+    } else if (hit) {
+      next.action = hit.detail ? `${hit.label}：${hit.detail}` : hit.label
+    }
+    next.tools = tools
+    return next
+  }
+
+  if (ctype === 'block-end') {
+    const block = (chunk.block && typeof chunk.block === 'object' ? chunk.block : null) as Record<string, unknown> | null
+    if (block && (block.type === 'tool-call' || block.type === 'toolCall' || block.type === 'tool_use')) {
+      const name = String(block.name ?? '').trim()
+      const id = typeof block.id === 'string' ? block.id : ''
+      const detail = toolDetailFromArgs(block.input ?? block.arguments)
+      const label = toolLabels[name] || (name ? `正在调用 ${name}` : '正在调用工具')
+      const tools = next.tools ?? []
+      let hit = id ? tools.find(t => t.id === id) : tools.findLast(t => t.name === name && !t.done)
+      if (!hit && name) {
+        hit = { ...(id ? { id } : {}), name, label, done: false }
+        tools.push(hit)
+        while (tools.length > LIVE_TOOLS_MAX) tools.shift()
+      }
+      if (hit) {
+        if (detail) hit.detail = detail
+        next.action = detail ? `${hit.label}：${detail}` : hit.label
+      }
+      next.tools = tools
+      next.phase = 'tool'
+      return next
+    }
+    return null
+  }
+
+  return null
+}
 
 export interface ConciergeHostConfig extends ConciergeConfig {
   conversation: string
@@ -674,7 +995,7 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
   }
   const maskSecret = (val: string): string => !val ? '' : val.length <= 8 ? '••••' : `${val.slice(0, 4)}••••${val.slice(-4)}`
   const readOnboardingSummary = (): {
-    configured: boolean; provider: string; api: string; baseUrl: string; model: string; apiKey: string; apiKeyMasked: string; envFile: string
+    configured: boolean; provider: string; api: string; baseUrl: string; model: string; reasoningEffort: string; apiKey: string; apiKeyMasked: string; envFile: string
     httpProxy: string; noProxy: string
   } => {
     const file = envFilePath()
@@ -706,11 +1027,13 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
       || process.env[spec.envKey]
       || ''
     const model = envMap.get('SUPERAGENT_DEFAULT_MODEL') || envMap.get('DSH_DEFAULT_MODEL') || ''
+    const rawEffort = (envMap.get('SUPERAGENT_REASONING_EFFORT') || envMap.get('DSH_REASONING_EFFORT') || '').trim().toLowerCase()
+    const reasoningEffort = VALID_REASONING_EFFORTS.has(rawEffort) ? rawEffort : ''
     const httpProxy = (envMap.get('SUPERAGENT_HTTP_PROXY') || '').trim()
     const noProxy = (envMap.get('SUPERAGENT_NO_PROXY') || '').trim()
     const activeProv = envMap.get('SUPERAGENT_PROVIDER') || envMap.get('DSH_PROVIDER') || ''
     const configured = Boolean(apiKey) || Boolean(spec.keyOptional && (activeProv === 'ollama' || envMap.get('OLLAMA_BASE_URL')))
-    return { configured, provider, api, baseUrl, model, apiKey, apiKeyMasked: maskSecret(apiKey), envFile: file, httpProxy, noProxy }
+    return { configured, provider, api, baseUrl, model, reasoningEffort, apiKey, apiKeyMasked: maskSecret(apiKey), envFile: file, httpProxy, noProxy }
   }
   // SQLite + FTS5 结构化长期记忆引擎（融合 Letta 核心记忆 + Mem0 自动召回/迭代 + claude-mem 本地零依赖检索）
   const memoryKb = new ConciergeMemory(join(stateDir, 'concierge-memory.sqlite'))
@@ -778,12 +1101,35 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
   }, 'concierge: bootstrap chat source')
 
   /**
-   * The default workspace: `~/work`, created when it is missing. A service account such as Windows' SYSTEM has a home with no
-   * `work` in it, and a workspace that points at an absent folder cannot dispatch or browse.
+   * The default workspace: in desktop portable mode uses `<dataDir>/workspace` (self-contained), otherwise `~/work`.
+   * Seeds a tiny welcome Markdown file only when creating a brand-new empty workspace so first-time users can test right away.
    */
   const defaultWorkspaceDir = (): string => {
-    const dir = join(homedir(), 'work')
-    try { mkdirSync(dir, { recursive: true }) } catch { /* A read-only home keeps the path as it is; browsing then shows it empty. */ }
+    const explicit = process.env.DSH_SUPERAGENT_DEFAULT_WORKSPACE?.trim()
+    const dir = explicit
+      ? resolve(explicit)
+      : process.env.DSH_SUPERAGENT_DESKTOP === '1'
+        ? join(dirname(stateDir), 'workspace')
+        : join(homedir(), 'work')
+    try {
+      const existed = existsSync(dir)
+      mkdirSync(dir, { recursive: true })
+      if (!existed || readdirSync(dir).length === 0) {
+        const welcome = join(dir, '欢迎使用.md')
+        if (!existsSync(welcome)) {
+          writeFileSync(welcome, [
+            '# 欢迎来到我的工作空间',
+            '',
+            '这是 Superagent Studio 为你准备的默认沙盒目录，你可以直接在这里体验：',
+            '',
+            '- 让助手帮你起草 Markdown 方案、周报或 PPT 演示稿（完成后可一键预览）',
+            '- 拖拽或粘贴文件到这里让助手整理分析',
+            '- 随时点击左上角工作区下拉框，切换为你电脑上的任意项目文件夹',
+            '',
+          ].join('\n'), 'utf8')
+        }
+      }
+    } catch { /* A read-only home keeps the path as it is; browsing then shows it empty. */ }
     return dir
   }
 
@@ -792,7 +1138,7 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
     return process.platform === 'win32' ? abs.toLowerCase() : abs
   }
   const emptyStore = (): Store => ({
-    workspaces: [{ id: 'ws-main', name: 'main', dir: defaultWorkspaceDir(), currentEpoch: orchestrator.epoch ?? 1 }],
+    workspaces: [{ id: 'ws-main', name: '我的工作空间', dir: defaultWorkspaceDir(), currentEpoch: orchestrator.epoch ?? 1 }],
     channels: [{ id: 'ch-main', workspaceId: 'ws-main', kind: 'group', name: '全员群', roleIds: DEFAULT_ROLES.map(r => r.id) }],
     roles: DEFAULT_ROLES,
   })
@@ -1008,6 +1354,7 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
    * directly, so a message cannot land in the wrong generation: the Chat Source reads what the panel wrote, and archiving
    * only changes which generation that is.
    */
+  let onDispatchedInbox: (() => void) | null = null
   const dispatchIn = (request: InboxRequest, workspaceDir?: string): void => {
     if (orchestrator.archiving) throw new Error('正在归档并开启新一轮，请几秒后再试')
     const current = readStore()
@@ -1022,6 +1369,9 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
       ...roleModel ? { roleModel } : {},
       ...wsDir ? { workspaceDir: wsDir } : {},
     } as InboxRequest)
+    // Wake the Chat Source poll loop immediately so the message reaches the orchestrator in <50ms instead of waiting up to `pollSeconds`.
+    notifyChatInboxWritten()
+    onDispatchedInbox?.()
     lastStateSig = ''
     stateRev += 1
   }
@@ -1603,6 +1953,7 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
         }
         walk(dir, '', 0)
         const wcDiff = await readWorkspaceChangesDiff(ticket.id)
+        const rb = readRollback(ticket.id)
         if (wcDiff) {
           return {
             ...out,
@@ -1615,10 +1966,14 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
             added: wcDiff.added,
             deleted: wcDiff.deleted,
             clean: wcDiff.changes.length === 0,
+            canRollback: !rb && wcDiff.changes.length > 0,
+            rolledBack: Boolean(rb),
+            ...(rb ? { rollbackInfo: rb } : {}),
           }
         }
-        return { ...out, git: false, source: 'listing', files }
+        return { ...out, git: false, source: 'listing', files, canRollback: false, rolledBack: Boolean(rb), ...(rb ? { rollbackInfo: rb } : {}) }
       }
+      const rb = readRollback(ticket.id)
       const branch = git(['branch', '--show-current'])
       const status = git(['status', '--porcelain'])
       const changes = status ? status.split('\n').filter(Boolean).map(line => ({
@@ -1646,10 +2001,186 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
         changes, stat, range,
         diff: diff.length > 200_000 ? diff.slice(0, 200_000) + '\n…（diff 过长，已截断）' : diff,
         clean: changes.length === 0,
+        canRollback: !rb && (changes.length > 0 || Boolean(log) && !merged),
+        rolledBack: Boolean(rb),
+        ...(rb ? { rollbackInfo: rb } : {}),
       }
     } catch (error) {
       return { ...out, error: String(error) }
     }
+  }
+
+  // ── 一键撤回任务改动（Git 走 worktree discard；非 Git 基于 dsh-workspace-changes 逐轮安全反向补丁还原）──
+  interface RollbackRecord {
+    ticket: string
+    at: string
+    git: boolean
+    restored: string[]
+    deleted: string[]
+    skipped?: { path: string; reason: string }[]
+  }
+  const rollbackDir = join(stateDir, 'concierge-rollbacks')
+  const rollbackPath = (id: string): string => join(rollbackDir, `${id}.json`)
+  const rollbackCache = new Map<string, RollbackRecord | undefined>()
+  const readRollback = (id: string): RollbackRecord | undefined => {
+    if (rollbackCache.has(id)) return rollbackCache.get(id)
+    const file = rollbackPath(id)
+    let rec: RollbackRecord | undefined
+    if (existsSync(file)) {
+      try { rec = JSON.parse(readFileSync(file, 'utf8')) as RollbackRecord } catch { rec = undefined }
+    }
+    if (rollbackCache.size >= 300) {
+      const oldest = rollbackCache.keys().next().value
+      if (oldest) rollbackCache.delete(oldest)
+    }
+    rollbackCache.set(id, rec)
+    return rec
+  }
+  const saveRollback = (rec: RollbackRecord): void => {
+    writeJsonAtomic(rollbackPath(rec.ticket), rec)
+    rollbackCache.set(rec.ticket, rec)
+  }
+
+  const planOrExecuteNonGitRollback = async (
+    ticket: Ticket,
+    dir: string,
+    dryRun: boolean,
+  ): Promise<{
+    ok: true
+    dryRun: boolean
+    git: false
+    ticket: string
+    restored: string[]
+    deleted: string[]
+    skipped: { path: string; reason: string }[]
+  }> => {
+    const ctxAny = ctx as unknown as { get?: (k: string) => unknown }
+    const wc = ctxAny.get?.('workspaceChanges') as {
+      summary?: (sessionId: string, seq: number) => {
+        files: { path: string; display: string; added: number; deleted: number; binary?: boolean; oversized?: boolean }[]
+      } | undefined
+      diff?: (sessionId: string, seq: number, index: number, signal: AbortSignal) => Promise<{
+        kind: 'text' | 'binary' | 'oversized'; path: string; display: string; before?: boolean; after?: boolean
+        hunks?: UnifiedHunk[]
+      } | undefined>
+    } | undefined
+    if (!wc?.summary || typeof wc.diff !== 'function') {
+      throw new Error('当前运行时未启用文件改动追踪，无法自动撤回非 Git 目录的改动')
+    }
+    const sessionId = `worker-${ticket.id}`
+    const events = await readTicketSessionEvents(ticket.id)
+    const changeSeqs = events
+      .filter(ev => ev.type === 'workspace/changes' && typeof ev.seq === 'number')
+      .map(ev => ev.seq as number)
+    if (!changeSeqs.length) throw new Error('该任务没有可撤回的文件改动记录')
+
+    const realRoot = realpathSync(dir)
+    const normRoot = normalizePathKey(realRoot)
+    const rootPrefix = normRoot.endsWith(sep) ? normRoot : `${normRoot}${sep}`
+    const resolveSafeInRoot = (relOrAbs: string): string | null => {
+      const full = isAbsolute(relOrAbs) ? resolve(relOrAbs) : resolve(realRoot, relOrAbs)
+      let check = full
+      while (!existsSync(check)) {
+        const parent = dirname(check)
+        if (parent === check) break
+        check = parent
+      }
+      const realCheck = existsSync(check) ? realpathSync(check) : check
+      const normCheck = normalizePathKey(realCheck)
+      if (normCheck !== normRoot && !normCheck.startsWith(rootPrefix)) return null
+      const normFull = normalizePathKey(full)
+      if (normFull === normRoot || !normFull.startsWith(rootPrefix)) return null
+      return full
+    }
+
+    // Simulate reverse-applying all turns in reverse chronological order so multi-turn edits unwind cleanly.
+    const signal = AbortSignal.timeout(10_000)
+    const virtualState = new Map<string, { full: string; display: string; exists: boolean; content: string; action: 'restore' | 'delete' }>()
+    const skipped: { path: string; reason: string }[] = []
+    const skippedSet = new Set<string>()
+    const markSkip = (display: string, reason: string) => {
+      if (skippedSet.has(display)) return
+      skippedSet.add(display)
+      skipped.push({ path: display, reason })
+    }
+
+    for (let sIdx = changeSeqs.length - 1; sIdx >= 0; sIdx--) {
+      const seq = changeSeqs[sIdx]!
+      const sum = wc.summary(sessionId, seq)
+      if (!sum?.files?.length) continue
+      for (let i = 0; i < sum.files.length; i++) {
+        const f = sum.files[i]!
+        const display = f.display || f.path
+        if (skippedSet.has(display)) continue
+        const full = resolveSafeInRoot(f.path || display)
+        if (!full) { markSkip(display, '路径超出任务工作目录，已安全跳过'); continue }
+        const d = await wc.diff(sessionId, seq, i, signal)
+        if (!d) { markSkip(display, '缺少变更详情'); continue }
+        if (d.kind === 'binary' || d.kind === 'oversized') {
+          markSkip(display, d.kind === 'binary' ? '二进制文件暂不支持自动撤回' : '超大文件暂不支持自动撤回')
+          continue
+        }
+        let state = virtualState.get(full)
+        if (!state) {
+          const existsNow = existsSync(full)
+          const contentNow = existsNow ? readFileSync(full, 'utf8') : ''
+          state = { full, display, exists: existsNow, content: contentNow, action: 'restore' }
+        }
+        if (d.before === false && d.after === true) {
+          // File was newly created in this turn: verify it still matches or remove it on rollback.
+          if (!state.exists) {
+            state.action = 'delete'
+            virtualState.set(full, state)
+            continue
+          }
+          const check = reverseApplyUnifiedHunks(state.content, d.hunks ?? [])
+          if (!check.ok) { markSkip(display, check.reason); virtualState.delete(full); continue }
+          state.exists = false
+          state.content = ''
+          state.action = 'delete'
+          virtualState.set(full, state)
+        } else {
+          const rev = reverseApplyUnifiedHunks(state.exists ? state.content : '', d.hunks ?? [])
+          if (!rev.ok) { markSkip(display, rev.reason); virtualState.delete(full); continue }
+          state.exists = true
+          state.content = rev.restored
+          state.action = 'restore'
+          virtualState.set(full, state)
+        }
+      }
+    }
+
+    const restored: string[] = []
+    const deleted: string[] = []
+    for (const item of virtualState.values()) {
+      if (item.action === 'delete') deleted.push(item.display)
+      else restored.push(item.display)
+    }
+    if (!restored.length && !deleted.length) {
+      const reason = skipped.length ? skipped.map(s => `${s.path}（${s.reason}）`).join('；') : '没有可撤回的文件改动'
+      throw new Error(`无法自动撤回：${reason}`)
+    }
+    if (!dryRun) {
+      for (const item of virtualState.values()) {
+        if (item.action === 'delete') {
+          if (existsSync(item.full)) rmSync(item.full, { force: true })
+        } else {
+          mkdirSync(dirname(item.full), { recursive: true })
+          writeFileSync(item.full, item.content, 'utf8')
+        }
+      }
+      saveRollback({
+        ticket: ticket.id,
+        at: new Date().toISOString(),
+        git: false,
+        restored,
+        deleted,
+        ...(skipped.length ? { skipped } : {}),
+      })
+      lastStateSig = ''
+      stateRev += 1
+    }
+    return { ok: true, dryRun, git: false, ticket: ticket.id, restored, deleted, skipped }
   }
 
   // ── 最小回归 ──
@@ -2853,32 +3384,38 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
   const feedResetVersions = new Map<string, number>()
   const sseClosers = new Set<() => void>()
   const sseBroadcasters = new Set<(chunk: string) => void>()
-  interface LivePulse {
-    scope: 'master' | 'worker'
-    ticketId?: string
-    status: 'idle' | 'running'
-    action: string
-    snippet: string
-    updatedAt: number
-  }
   const TOOL_ZH: Record<string, string> = {
     read: '正在读取文件',
     read_image: '正在查看图片',
     write: '正在写入文件',
     edit: '正在修改代码',
+    str_replace_editor: '正在修改代码',
     glob: '正在查找文件',
     grep: '正在检索代码',
     bash: '正在执行命令',
     pwsh: '正在执行命令',
     web_search: '正在搜索资料',
+    web_fetch: '正在抓取网页',
     skill: '正在调用技能',
+    todo_write: '正在整理计划',
+    subagent: '正在调用子代理',
+    job_output: '正在读取任务输出',
+    job_list: '正在查看后台任务',
+    job_kill: '正在停止后台任务',
+    office_render: '正在渲染文档预览',
+    office_convert: '正在转换文档格式',
+    office_recalculate: '正在重算表格公式',
+    orchestrator_route: '正在决策派单',
+    orchestrator_reply: '正在回复消息',
+    orchestrator_read: '正在查询状态',
     orchestrator_dispatch: '正在分派任务',
     orchestrator_answer: '正在组织回复',
     orchestrator_report: '正在整理结果',
   }
   const livePulses = new Map<string, LivePulse>()
+  let lastMasterTrace: CompletedLiveTrace | null = null
   let liveBroadcastTimer: ReturnType<typeof setTimeout> | null = null
-  const currentLiveSnapshot = (): { master: LivePulse | null; workers: LivePulse[] } => {
+  const currentLiveSnapshot = (): { master: LivePulse | null; workers: LivePulse[]; lastMaster: CompletedLiveTrace | null; serverNow: number } => {
     const nowMs = Date.now()
     let master: LivePulse | null = null
     const workers: LivePulse[] = []
@@ -2887,7 +3424,8 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
       if (p.scope === 'master') master = p
       else workers.push(p)
     }
-    return { master, workers }
+    if (lastMasterTrace && nowMs - lastMasterTrace.at > 5 * 60_000) lastMasterTrace = null
+    return { master, workers, lastMaster: lastMasterTrace, serverNow: nowMs }
   }
   const scheduleLiveBroadcast = (): void => {
     if (!sseBroadcasters.size || liveBroadcastTimer) return
@@ -2896,8 +3434,27 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
       if (!sseBroadcasters.size) return
       const payload = `event: live\ndata: ${JSON.stringify(currentLiveSnapshot())}\n\n`
       for (const emit of [...sseBroadcasters]) emit(payload)
-    }, 220)
+    }, 120)
     liveBroadcastTimer.unref?.()
+  }
+  onDispatchedInbox = () => {
+    const prevMaster = livePulses.get('master')
+    if (!prevMaster || prevMaster.status !== 'running') {
+      const nowMs = Date.now()
+      livePulses.set('master', {
+        scope: 'master',
+        status: 'running',
+        phase: 'queued',
+        action: '消息已送达，协调者正在接手…',
+        snippet: '',
+        thinking: '',
+        draft: '',
+        tools: [],
+        startedAt: nowMs,
+        updatedAt: nowMs,
+      })
+      scheduleLiveBroadcast()
+    }
   }
   const describeSessionTarget = (sessionId: string): { scope: 'master' | 'worker'; ticketId?: string } | null => {
     const id = String(sessionId || '')
@@ -2907,7 +3464,7 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
     if (id.includes('master') || id === (orchestrator as { masterId?: string }).masterId) return { scope: 'master' }
     return null
   }
-  const extractPulseFromEvent = (event: Record<string, unknown>): { action?: string; snippet?: string } | null => {
+  const extractPulseFromEvent = (event: Record<string, unknown>): { action?: string; snippet?: string; thinking?: string; phase?: LivePulse['phase']; toolDone?: string } | null => {
     const type = String(event?.type ?? '')
     const data = (event?.data && typeof event.data === 'object' ? event.data : {}) as Record<string, unknown>
     if (type === 'assistant/message') {
@@ -2915,36 +3472,41 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
       const content = Array.isArray(msg.content) ? msg.content : []
       let action = ''
       let snippet = ''
+      let thinking = ''
+      let phase: LivePulse['phase'] | undefined
       for (const block of content) {
         if (!block || typeof block !== 'object') continue
         const part = block as Record<string, unknown>
-        if (part.type === 'tool_use' || part.type === 'toolCall' || typeof part.name === 'string') {
+        if (part.type === 'tool_use' || part.type === 'toolCall' || part.type === 'tool-call' || typeof part.name === 'string') {
           const name = String(part.name ?? '')
           const label = TOOL_ZH[name] || (name ? `正在调用 ${name}` : '')
           if (label) {
-            const inputObj = (part.input ?? part.arguments) as Record<string, unknown> | string | undefined
-            let detail = ''
-            if (inputObj && typeof inputObj === 'object') {
-              detail = String(inputObj.path ?? inputObj.file_path ?? inputObj.pattern ?? inputObj.command ?? '').trim().slice(0, 48)
-            }
+            const detail = toolDetailFromArgs(part.input ?? part.arguments)
             action = detail ? `${label}：${detail}` : label
+            phase = 'tool'
           }
         } else if (part.type === 'text' && typeof part.text === 'string' && part.text.trim()) {
           snippet = part.text.trim().replace(/\s+/g, ' ').slice(0, 140)
-        } else if (part.type === 'thinking' && typeof part.thinking === 'string' && part.thinking.trim() && !action) {
-          action = '正在深度思考…'
-          if (!snippet) snippet = part.thinking.trim().replace(/\s+/g, ' ').slice(0, 100)
+          if (!phase) phase = 'answering'
+        } else if ((part.type === 'thinking' || part.type === 'reasoning') && (typeof part.thinking === 'string' || typeof part.text === 'string')) {
+          const t = String(part.thinking ?? part.text ?? '').trim()
+          if (t) {
+            thinking = tailClamp(t, LIVE_THINKING_MAX)
+            if (!action) action = '正在深度思考…'
+            if (!snippet) snippet = latestLineSnippet(t, 140)
+            if (!phase) phase = 'thinking'
+          }
         }
       }
-      if (action || snippet) return { action: action || '正在组织回复…', snippet }
+      if (action || snippet || thinking) return { action: action || '正在组织回复…', snippet, ...(thinking ? { thinking } : {}), ...(phase ? { phase } : {}) }
     }
     if (type === 'tool/call' || type === 'tool/start') {
       const name = String(data.name ?? data.tool ?? '')
-      if (name) return { action: TOOL_ZH[name] || `正在调用 ${name}` }
+      if (name) return { action: TOOL_ZH[name] || `正在调用 ${name}`, phase: 'tool' }
     }
     if (type === 'tool/result') {
       const name = String(data.name ?? data.tool ?? '')
-      return { action: name ? `${(TOOL_ZH[name] || name).replace(/^正在/, '已完成')}，继续分析中…` : '工具返回结果，继续分析中…' }
+      return { action: name ? `${(TOOL_ZH[name] || name).replace(/^正在/, '已完成')}，继续分析中…` : '工具返回结果，继续分析中…', phase: 'thinking', ...(name ? { toolDone: name } : {}) }
     }
     return null
   }
@@ -2970,20 +3532,58 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
     const offStatus = typeof onEvent === 'function'
       ? onEvent.call(ctx, 'agent/status', (payload: unknown) => {
         lastStateSig = ''; stateRev += 1
-        const p = (payload && typeof payload === 'object' ? payload : {}) as { agent?: { id?: string }; status?: string }
-        const target = describeSessionTarget(String(p.agent?.id ?? ''))
+        const p = (payload && typeof payload === 'object' ? payload : {}) as { agent?: { id?: string; session?: { id?: string } }; status?: string }
+        const target = describeSessionTarget(String(p.agent?.session?.id ?? p.agent?.id ?? ''))
         if (!target) return
         const key = target.ticketId ? `worker:${target.ticketId}` : 'master'
         const status = p.status === 'running' ? 'running' : 'idle'
         const prev = livePulses.get(key)
+        const nowMs = Date.now()
+        if (target.scope === 'master' && status === 'idle' && prev?.status === 'running') {
+          if ((prev.thinking && prev.thinking.trim()) || (prev.tools && prev.tools.length)) {
+            lastMasterTrace = {
+              at: nowMs,
+              elapsedMs: Math.max(0, nowMs - (prev.startedAt ?? prev.updatedAt)),
+              ...(prev.thinking?.trim() ? { thinking: prev.thinking.trim() } : {}),
+              ...(prev.tools?.length ? { tools: prev.tools.map(t => ({ ...t, done: true })) } : {}),
+            }
+          }
+        }
         livePulses.set(key, {
           scope: target.scope,
           ...(target.ticketId ? { ticketId: target.ticketId } : {}),
           status,
-          action: status === 'running' ? (prev?.status === 'running' && prev.action ? prev.action : (target.scope === 'master' ? '协调者正在思考…' : '执行中…')) : '',
+          phase: status === 'running' ? (prev?.status === 'running' && prev.phase && prev.phase !== 'queued' ? prev.phase : 'thinking') : 'idle',
+          action: status === 'running' ? (prev?.status === 'running' && prev.phase !== 'queued' && prev.action ? prev.action : (target.scope === 'master' ? '协调者正在思考…' : '执行中…')) : '',
           snippet: status === 'running' ? (prev?.snippet ?? '') : '',
-          updatedAt: Date.now(),
+          thinking: status === 'running' ? (prev?.thinking ?? '') : '',
+          draft: status === 'running' ? (prev?.draft ?? '') : '',
+          tools: status === 'running' ? (prev?.tools ?? []) : [],
+          startedAt: status === 'running' ? (prev?.status === 'running' && prev.startedAt ? prev.startedAt : nowMs) : undefined,
+          updatedAt: nowMs,
         })
+        scheduleLiveBroadcast()
+      })
+      : () => {}
+    const offStream = typeof onEvent === 'function'
+      ? onEvent.call(ctx, 'agent/assistant-stream', (payload: unknown) => {
+        const p = (payload && typeof payload === 'object' ? payload : {}) as {
+          agent?: { id?: string; session?: { id?: string } }
+          frame?: Record<string, unknown>
+        }
+        const frame = p.frame
+        if (!frame || typeof frame !== 'object') return
+        let sid = String(p.agent?.session?.id ?? p.agent?.id ?? '')
+        if (!sid && typeof frame.attemptId === 'string') {
+          const sepIdx = frame.attemptId.lastIndexOf(':')
+          if (sepIdx > 0) sid = frame.attemptId.slice(0, sepIdx)
+        }
+        const target = describeSessionTarget(sid)
+        if (!target) return
+        const key = target.ticketId ? `worker:${target.ticketId}` : 'master'
+        const updated = applyAssistantStreamFrame(livePulses.get(key), target, frame, TOOL_ZH)
+        if (!updated) return
+        livePulses.set(key, updated)
         scheduleLiveBroadcast()
       })
       : () => {}
@@ -2996,19 +3596,30 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
         if (!parsed) return
         const key = target.ticketId ? `worker:${target.ticketId}` : 'master'
         const prev = livePulses.get(key)
+        const nowMs = Date.now()
+        const tools = prev?.tools ? prev.tools.map(t => ({ ...t })) : []
+        if (parsed.toolDone) {
+          for (const t of tools) if (t.name === parsed.toolDone) t.done = true
+        }
         livePulses.set(key, {
           scope: target.scope,
           ...(target.ticketId ? { ticketId: target.ticketId } : {}),
           status: 'running',
+          phase: parsed.phase ?? prev?.phase ?? 'thinking',
           action: parsed.action || prev?.action || '处理中…',
           snippet: parsed.snippet ?? prev?.snippet ?? '',
-          updatedAt: Date.now(),
+          thinking: parsed.thinking ? (prev?.thinking && prev.thinking.includes(parsed.thinking.slice(0, 40)) ? prev.thinking : parsed.thinking) : (prev?.thinking ?? ''),
+          draft: prev?.draft ?? '',
+          tools,
+          startedAt: prev?.startedAt ?? nowMs,
+          updatedAt: nowMs,
         })
         scheduleLiveBroadcast()
       })
       : () => {}
     return () => {
       offStatus()
+      offStream()
       offSession()
       if (liveBroadcastTimer) { clearTimeout(liveBroadcastTimer); liveBroadcastTimer = null }
       for (const close of [...sseClosers]) close()
@@ -3150,6 +3761,7 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
         })(),
         prefs: readUiPrefs(),
         liveActivity: currentLiveSnapshot(),
+        serverNow: Date.now(),
       } as Record<string, unknown>
       // 只读回看旧代不碰全局 lastStateSig / stateRev，避免双标签看不同代互相触发 SSE 刷新风暴。
       if (viewingPast) {
@@ -4354,6 +4966,78 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
     },
   }), 'concierge: models')
 
+  // ── 角色级（主协调者 / 默认执行器）模型与思考强度覆盖，保存即生效 ──
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact', path: '/concierge/model-overrides',
+    handler: async (req, res) => {
+      if (req.method !== 'POST') { res.writeHead(405); res.end(); return }
+      await send(req, res, async raw => {
+        const body = (raw && typeof raw === 'object' ? raw : {}) as { target?: unknown; model?: unknown }
+        const target = body.target === 'eval' || body.target === 'executor' ? body.target : ''
+        if (!target) throw new Error('无效的目标角色，仅支持 eval（协调者）或 executor（执行器）')
+        if (!orchestrator.settings?.block || !orchestrator.settings?.save) {
+          throw new Error('当前运行时不支持在线修改角色模型覆盖')
+        }
+        let nextModel: { provider: string; model: string; reasoningEffort?: string } | null = null
+        let note = ''
+        if (body.model !== null && body.model !== undefined) {
+          const m = body.model as { provider?: unknown; model?: unknown; reasoningEffort?: unknown }
+          const provider = String(m.provider ?? '').trim()
+          const model = String(m.model ?? '').trim()
+          const rawEffort = String(m.reasoningEffort ?? '').trim().toLowerCase()
+          if (rawEffort && !VALID_REASONING_EFFORTS.has(rawEffort)) {
+            throw new Error(`不支持的思考强度 "${rawEffort}"`)
+          }
+          if (!provider || !model) {
+            throw new Error('选择思考强度覆盖时请同时指定模型路由（或留空以跟随部署默认）')
+          }
+          nextModel = RoleModelSchema.parse({ provider, model, ...(rawEffort ? { reasoningEffort: rawEffort } : {}) })
+        }
+        const block = orchestrator.settings.block(target)
+        const cur = (block.value && typeof block.value === 'object' ? block.value : {}) as Record<string, unknown>
+        try {
+          await orchestrator.settings.save(target, { ...cur, model: nextModel }, block.revision, 'panel')
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          if (nextModel?.reasoningEffort === 'off' && /does not support reasoning effort/i.test(msg)) {
+            // Non-reasoning models already run without thinking; omit `reasoningEffort` so saving "off" succeeds cleanly.
+            nextModel = RoleModelSchema.parse({ provider: nextModel.provider, model: nextModel.model })
+            const freshBlock = orchestrator.settings.block(target)
+            const freshCur = (freshBlock.value && typeof freshBlock.value === 'object' ? freshBlock.value : {}) as Record<string, unknown>
+            await orchestrator.settings.save(target, { ...freshCur, model: nextModel }, freshBlock.revision, 'panel')
+            note = '该模型本身不启用思考链，已按关闭思考模式应用'
+          } else if (nextModel?.reasoningEffort && /does not support reasoning effort/i.test(msg)) {
+            throw new Error(`当前模型「${nextModel.model}」未在运行时声明支持思考强度「${nextModel.reasoningEffort}」。如需强制开启，请先在「模型配置向导」中设置默认思考强度并重启引擎生效。`)
+          } else {
+            throw err
+          }
+        }
+        // For the orchestrator (`eval`), also apply immediately to the live master session if loaded so it takes effect on the next turn.
+        let appliedLive = false
+        if (target === 'eval') {
+          try {
+            const agents = (ctx as unknown as { agents?: { get?: (id: string) => { model?: { select?: (sel: unknown) => void } } | undefined } }).agents
+            const masterId = (orchestrator as { masterId?: string }).masterId
+            const agent = masterId && agents?.get ? agents.get(masterId) : undefined
+            if (agent?.model?.select) {
+              if (nextModel) {
+                const resolved = await resolveRoleModel(ctx, nextModel)
+                agent.model.select(resolved)
+                appliedLive = true
+              } else {
+                const defMod = (ctx as unknown as { agentDefaultModel?: { currentSelection?: () => unknown } }).agentDefaultModel?.currentSelection?.()
+                if (defMod) { agent.model.select(defMod); appliedLive = true }
+              }
+            }
+          } catch { /* non-fatal: new/next session will still apply settings.eval.model */ }
+        }
+        lastStateSig = ''
+        stateRev += 1
+        return { ok: true, target, model: nextModel, appliedLive, ...(note ? { note } : {}) }
+      })
+    },
+  }), 'concierge: model overrides')
+
   // ── worktree 管理（合回 / 丢弃 / 清理）──
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact', path: '/concierge/worktrees',
@@ -4531,6 +5215,48 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
       json(res, await inspect(store.tickets.list().find(t => t.id === id)))
     },
   }), 'concierge: diff')
+
+  // ── 一键撤回任务文件改动（Git worktree 走 discard；非 Git 目录通过 dsh-workspace-changes 反向补丁安全还原）──
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact', path: '/concierge/rollback',
+    handler: async (req, res) => {
+      if (req.method !== 'POST') { res.writeHead(405); res.end(); return }
+      await send(req, res, async raw => {
+        const body = (raw && typeof raw === 'object' ? raw : {}) as { ticket?: unknown; dryRun?: unknown }
+        const id = String(body.ticket ?? '').trim()
+        const dryRun = body.dryRun === true
+        const ticket = store.tickets.list().find(t => t.id === id)
+        if (!ticket) throw new Error('任务不存在')
+        const active = orchestrator.inFlight?.() ?? inFlight(store.tickets.list())
+        if (active.some(t => t.id === ticket.id)) {
+          throw new Error('任务仍在执行中，请先等待完成或停止后再撤回改动')
+        }
+        const prevRb = readRollback(ticket.id)
+        if (prevRb) throw new Error('该任务的文件改动已撤回过，无需重复操作')
+        const dir = ticket.execution?.directory ?? ''
+        if (!dir || !existsSync(dir)) throw new Error('任务工作目录不存在')
+        if (isRepo(dir)) {
+          const info = await inspect(ticket) as { changes?: { path: string }[]; commits?: string[]; merged?: boolean; error?: string }
+          if (info.error) throw new Error(info.error)
+          const files = (info.changes ?? []).map(c => c.path)
+          const hasCommits = Boolean((info.commits ?? []).length && !info.merged)
+          if (!files.length && !hasCommits) throw new Error('该任务没有待撤回的代码改动')
+          if (dryRun) {
+            return {
+              ok: true, dryRun: true, git: true, ticket: ticket.id,
+              restored: files, deleted: [], skipped: [], commitsCount: hasCommits ? (info.commits ?? []).length : 0,
+            }
+          }
+          const out = integrate(ticket.id, 'discard', true)
+          saveRollback({ ticket: ticket.id, at: new Date().toISOString(), git: true, restored: files, deleted: [] })
+          lastStateSig = ''
+          stateRev += 1
+          return { ok: true, dryRun: false, git: true, ticket: ticket.id, restored: files, deleted: [], skipped: [], integrate: out }
+        }
+        return await planOrExecuteNonGitRollback(ticket, dir, dryRun)
+      })
+    },
+  }), 'concierge: rollback')
 
   // ── 停止一个任务 ──
   ctx.effect(() => ctx.webServer.register({
@@ -5042,18 +5768,76 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
         if (!guard(req, res, false)) return
         try {
           const u = new URL(req.url ?? '/concierge/studio/file', 'http://localhost')
-          const { full, rel } = resolveStudioFile(u.searchParams.get('workspaceId') ?? '', u.searchParams.get('path') ?? '')
+          const wsParam = u.searchParams.get('workspaceId') ?? ''
+          const ticketParam = (u.searchParams.get('ticket') ?? '').trim()
+          const rawPath = (u.searchParams.get('path') ?? '').trim()
+          let full = ''
+          let rel = ''
+          let resolvedTicketId = ''
+          // Support workspace-relative paths, ticket worktree paths, and allowlisted absolute paths for 1-click doc preview.
+          if (isAbsolute(rawPath) || ticketParam) {
+            const storeVal = readStore()
+            const tk = ticketParam ? store.tickets.list().find(item => item.id === ticketParam) : undefined
+            const targetWs = storeVal.workspaces.find(w => w.id === wsParam) ?? storeVal.workspaces[0]
+            const candidates: { root: string; full: string; ticketId?: string }[] = []
+            if (isAbsolute(rawPath)) {
+              const allowedRoots = [
+                ...storeVal.workspaces.map(w => w.dir).filter(Boolean),
+                ...store.tickets.list().map(t => t.execution?.directory ?? '').filter(Boolean),
+                join(stateDir, 'work'),
+              ]
+              for (const r of allowedRoots) candidates.push({ root: r, full: rawPath })
+            } else {
+              const cleaned = rawPath.replace(/\\/g, '/').replace(/^\.\//, '')
+              const segs = cleaned.split('/').filter(Boolean)
+              if (!segs.length || segs.some(seg => seg === '..' || seg === '.') || cleaned.includes('\0')) {
+                throw new Error('文件路径不合法')
+              }
+              if (tk?.execution?.directory) candidates.push({ root: tk.execution.directory, full: resolve(tk.execution.directory, segs.join('/')), ticketId: tk.id })
+              if (targetWs?.dir) candidates.push({ root: targetWs.dir, full: resolve(targetWs.dir, segs.join('/')) })
+            }
+            let matched: { full: string; rel: string; ticketId?: string } | null = null
+            for (const cand of candidates) {
+              if (!existsSync(cand.root) || !existsSync(cand.full)) continue
+              const realRoot = realpathSync(cand.root)
+              const realFull = realpathSync(cand.full)
+              const nr = normalizePathKey(realRoot)
+              const nf = normalizePathKey(realFull)
+              const prefix = nr.endsWith(sep) ? nr : `${nr}${sep}`
+              if (nf !== nr && nf.startsWith(prefix)) {
+                matched = { full: realFull, rel: relative(realRoot, realFull).replace(/\\/g, '/'), ...(cand.ticketId ? { ticketId: cand.ticketId } : {}) }
+                break
+              }
+            }
+            if (!matched) {
+              // If relative without absolute match, fall back to standard workspace validation so invalid paths still return 400/404 cleanly.
+              if (!isAbsolute(rawPath)) {
+                const std = resolveStudioFile(wsParam, rawPath)
+                full = std.full; rel = std.rel
+              } else {
+                res.writeHead(existsSync(rawPath) ? 403 : 404, { 'content-type': 'application/json; charset=utf-8' })
+                res.end(JSON.stringify({ error: existsSync(rawPath) ? '安全拦截：禁止预览工作区之外的文件' : '文件不存在' }))
+                return
+              }
+            } else {
+              full = matched.full; rel = matched.rel; resolvedTicketId = matched.ticketId ?? ''
+            }
+          } else {
+            const std = resolveStudioFile(wsParam, rawPath)
+            full = std.full; rel = std.rel
+          }
           if (!existsSync(full)) { res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: '文件不存在' })); return }
           const st = statSync(full)
+          if (st.isDirectory()) { res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: '目标是目录，请点击「打开目录」查看' })); return }
           const clientMtime = Number(u.searchParams.get('mtime') ?? '')
           if (Number.isFinite(clientMtime) && clientMtime > 0 && Math.abs(st.mtimeMs - clientMtime) < 1) {
             res.writeHead(204, { 'cache-control': 'no-store' })
             res.end()
             return
           }
-          if (st.size > 512 * 1024) { res.writeHead(413, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: '文件超过 512KB，暂不支持在线预览' })); return }
+          if (st.size > 512 * 1024) { res.writeHead(413, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: '文件超过 512KB，暂不支持在线预览，请使用「系统打开」' })); return }
           const content = readFileSync(full, 'utf8')
-          json(res, { path: rel, kind: studioKindOf(rel), mtimeMs: st.mtimeMs, size: st.size, content })
+          json(res, { path: rel, fullPath: full, ...(resolvedTicketId ? { ticketId: resolvedTicketId } : {}), kind: studioKindOf(rel), mtimeMs: st.mtimeMs, size: st.size, content })
         } catch (error) {
           res.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' })
           res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
@@ -5917,12 +6701,14 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
           api: ob.api,
           baseUrl: ob.baseUrl,
           model: ob.model,
+          reasoningEffort: ob.reasoningEffort,
           httpProxy: ob.httpProxy,
           noProxy: ob.noProxy,
           apiKeyMasked: ob.apiKeyMasked,
           envFile: ob.envFile,
           presets: PROVIDER_PRESETS,
           supportedApis: [...VALID_PROVIDER_APIS],
+          supportedReasoningEfforts: [...VALID_REASONING_EFFORTS],
           platform: process.platform,
           hasGit: hasGit(),
           desktopMode: process.env.DSH_SUPERAGENT_DESKTOP === '1',
@@ -5935,7 +6721,7 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
       await send(req, res, raw => {
         const body = (raw && typeof raw === 'object' ? raw : {}) as {
           provider?: unknown; api?: unknown; baseUrl?: unknown; apiKey?: unknown; model?: unknown
-          httpProxy?: unknown; noProxy?: unknown
+          reasoningEffort?: unknown; httpProxy?: unknown; noProxy?: unknown
         }
         const rawProv = String(body.provider ?? '').trim().toLowerCase()
         const provider = PROVIDER_PRESETS[rawProv] ? rawProv : 'custom'
@@ -5945,6 +6731,10 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
           throw new Error('不支持的接口协议，仅支持 openai-completions、openai-responses、anthropic-messages 或 google-generative-ai')
         }
         const api = rawApi || spec.api
+        const rawEffort = body.reasoningEffort !== undefined ? String(body.reasoningEffort ?? '').trim().toLowerCase() : undefined
+        if (rawEffort && !VALID_REASONING_EFFORTS.has(rawEffort)) {
+          throw new Error('不支持的思考强度，仅支持 off、minimal、low、medium、high、xhigh 或 max')
+        }
         let baseUrl = String(body.baseUrl ?? '').trim()
         if (baseUrl) {
           let parsedUrl: URL
@@ -5999,6 +6789,10 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
         }
         if (model) envMap.set('SUPERAGENT_DEFAULT_MODEL', model)
         else envMap.delete('SUPERAGENT_DEFAULT_MODEL')
+        if (rawEffort !== undefined) {
+          if (rawEffort) envMap.set('SUPERAGENT_REASONING_EFFORT', rawEffort)
+          else envMap.delete('SUPERAGENT_REASONING_EFFORT')
+        }
         if (httpProxy !== undefined) {
           if (httpProxy) envMap.set('SUPERAGENT_HTTP_PROXY', httpProxy)
           else envMap.delete('SUPERAGENT_HTTP_PROXY')
@@ -6018,6 +6812,7 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
         stateRev += 1
         return {
           ok: true, envFile: file, provider, api: updated.api,
+          reasoningEffort: updated.reasoningEffort,
           configured: updated.configured,
           apiKeyMasked: updated.apiKeyMasked,
           desktopMode: process.env.DSH_SUPERAGENT_DESKTOP === '1',
@@ -6462,21 +7257,49 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
     kind: 'exact', path: '/concierge/open',
     handler: async (req, res) => {
       if (req.method !== 'POST') { res.writeHead(405); res.end(); return }
-      await send(req, res, raw => {
-        const body = (raw && typeof raw === 'object' ? raw : {}) as { path?: unknown; ticket?: unknown; dryRun?: unknown }
+      await send(req, res, async raw => {
+        const body = (raw && typeof raw === 'object' ? raw : {}) as {
+          path?: unknown; ticket?: unknown; workspaceId?: unknown; reveal?: unknown; dryRun?: unknown
+        }
         const rawPath = String(body.path ?? '').trim()
         const ticketId = String(body.ticket ?? '').trim()
-        let target = rawPath
-        if (!target && ticketId) {
-          const tk = store.tickets.list().find(item => item.id === ticketId)
+        const wsParam = String(body.workspaceId ?? '').trim()
+        const reveal = body.reveal === true
+        const storeVal = readStore()
+        const tk = ticketId ? store.tickets.list().find(item => item.id === ticketId) : undefined
+        const targetWs = wsParam
+          ? storeVal.workspaces.find(w => w.id === wsParam)
+          : storeVal.workspaces[0]
+
+        let target = ''
+        if (!rawPath && ticketId) {
           if (!tk) throw new Error('任务不存在')
           target = tk.execution?.directory ?? ''
+        } else if (rawPath && isAbsolute(rawPath)) {
+          target = rawPath
+        } else if (rawPath) {
+          // Resolve relative file path (e.g. `docs/report.md`) safely against ticket directory or workspace root.
+          const cleaned = rawPath.replace(/\\/g, '/').replace(/^\.\//, '')
+          const segs = cleaned.split('/').filter(Boolean)
+          if (!segs.length || segs.some(seg => seg === '..' || seg === '.') || cleaned.includes('\0')) {
+            throw new Error('请提供合法的绝对路径或工作区相对路径')
+          }
+          const roots = [
+            ...(tk?.execution?.directory ? [tk.execution.directory] : []),
+            ...(targetWs?.dir ? [targetWs.dir] : []),
+            ...storeVal.workspaces.map(w => w.dir).filter(Boolean),
+          ]
+          for (const r of roots) {
+            const cand = resolve(r, segs.join('/'))
+            if (existsSync(cand)) { target = cand; break }
+          }
+          if (!target && roots[0]) target = resolve(roots[0], segs.join('/'))
         }
-        if (!target || !isAbsolute(target)) throw new Error('请提供绝对路径或有效的工单 ID')
-        if (!existsSync(target)) throw new Error('目标路径不存在')
+        if (!target || !isAbsolute(target)) throw new Error('请提供绝对路径、工作区相对路径或有效的工单 ID')
+        if (!existsSync(target)) throw new Error('目标路径不存在：' + target)
         const canonical = realpathSync(target)
         const allowedRoots = [
-          ...readStore().workspaces.map(w => w.dir).filter(Boolean),
+          ...storeVal.workspaces.map(w => w.dir).filter(Boolean),
           ...store.tickets.list().map(t => t.execution?.directory ?? '').filter(Boolean),
           join(stateDir, 'work'),
           ATTACH_DIR,
@@ -6492,17 +7315,45 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
         if (!allowedRoots.some(root => isInside(canonical, root))) {
           throw new Error('安全拦截：仅允许打开已登记的工作区、工单工作目录或附件目录内的路径')
         }
-        const opener = process.platform === 'win32'
-          ? { cmd: 'explorer.exe', args: [canonical] }
-          : process.platform === 'darwin'
-            ? { cmd: 'open', args: [canonical] }
-            : { cmd: 'xdg-open', args: [canonical] }
+        const isDir = statSync(canonical).isDirectory()
+        const opener = nativeOpenSpec(canonical, { reveal, isDir })
         if (body.dryRun === true) {
-          return { ok: true, dryRun: true, path: canonical, opener: opener.cmd }
+          return { ok: true, dryRun: true, path: canonical, isDir, reveal: Boolean(reveal && !isDir), opener: opener.cmd, args: opener.args, windowsHide: opener.windowsHide }
         }
-        const child = spawn(opener.cmd, opener.args, { detached: true, stdio: 'ignore', windowsHide: true })
-        child.unref()
-        return { ok: true, opened: canonical, opener: opener.cmd }
+        // Use visible GUI startup on Windows (`windowsHide: false`) and verify the shell handoff instead of silently ignoring failures.
+        // Explorer exits with code 1 after handing the target to the running desktop shell, so exit 0 or 1 both mean success on Windows.
+        if (process.platform === 'linux') {
+          await new Promise<void>((resolveOpen, rejectOpen) => {
+            const child = spawn(opener.cmd, opener.args, { detached: true, stdio: 'ignore' })
+            let settled = false
+            const done = (err?: Error) => {
+              if (settled) return
+              settled = true
+              clearTimeout(timer)
+              if (err) rejectOpen(err)
+              else { child.unref(); resolveOpen() }
+            }
+            const timer = setTimeout(() => done(), 250)
+            child.once('error', err => done(new Error(`系统打开失败（${opener.cmd}）：${err.message}`)))
+            child.once('exit', code => {
+              if (code && code !== 0) done(new Error(`系统打开失败（${opener.cmd} 退出码 ${code}）`))
+              else done()
+            })
+          })
+        } else {
+          await new Promise<void>((resolveOpen, rejectOpen) => {
+            execFile(opener.cmd, opener.args, { windowsHide: opener.windowsHide, timeout: 8000 }, error => {
+              if (!error) { resolveOpen(); return }
+              const code = (error as { code?: unknown }).code
+              if (process.platform === 'win32' && opener.cmd === 'explorer.exe' && code === 1) {
+                resolveOpen()
+                return
+              }
+              rejectOpen(new Error(`系统打开失败（${opener.cmd}）：${error.message}`))
+            })
+          })
+        }
+        return { ok: true, opened: canonical, isDir, reveal: Boolean(reveal && !isDir), opener: opener.cmd }
       })
     },
   }), 'concierge: open')

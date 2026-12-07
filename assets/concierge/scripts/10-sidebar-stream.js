@@ -90,18 +90,23 @@ function renderChat(forceRedraw = false) {
   const mergedSent = [...sent, ...localPending];
 
   if (!mergedSent.length && !replies.length) {
-    const gitOk = state.ready?.hasGit !== false;
+    const wsName = ws()?.name || '当前文件夹';
+    const starters = [
+      { ic: '📂', title: '读懂这个文件夹', desc: '梳理目录结构与核心文件内容，快速上手', prompt: '请先浏览当前工作目录的结构，用通俗清晰的语言帮我总结里面有哪些主要文件和核心内容。' },
+      { ic: '📝', title: '帮我写一份方案文档', desc: '生成结构化 Markdown 文档，并在右侧直接预览', prompt: '请帮我在当前目录起草一份清晰的项目方案文档（保存为 Markdown 文件），完成后给出核心要点。' },
+      { ic: '📊', title: '制作一份汇报 PPT', desc: '生成分页演示稿大纲，支持在线放映与导出', prompt: '请帮我制作一份结构清晰的主题汇报演示稿（保存为 .deck.md 幻灯片文件），包含封面、核心观点和行动计划。' },
+      { ic: '🔍', title: '排查问题 / 整理资料', desc: '检查当前目录中的待办、报错或待整理事项', prompt: '请帮我检查当前目录中是否存在明显的问题、遗漏或待整理事项，并按优先级列出建议清单。' },
+    ];
     stream.innerHTML = earlier + `<div class="hero">
       <div class="hero-mark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-4 4v-4H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/></svg></div>
-      <h1>${c.kind === 'group' ? '#' + esc(c.name) : esc(c.name)}</h1>
+      <h1>你好，今天想一起完成什么？</h1>
       <p>${c.kind === 'group'
-        ? '直接说出目标，助手会自动安排处理；输入 @ 可指定成员或选择文件；点「发起圆桌」可让多位成员一起讨论。'
-        : '单聊模式，消息会直接发给该成员处理。'}</p>
-      <ul>
-        <li>${gitOk ? '修改代码时支持自动在独立分支完成，不影响主分支' : '将在所选目录中直接协助你处理文件与任务'}</li>
-        <li>输入 <code>/remember 内容</code>，随时记下常用偏好</li>
-        <li>点击任务卡片可查看完整过程与结果</li>
-      </ul>
+        ? `当前工作目录：<b>${esc(wsName)}</b>。直接用自然语言说出目标，或点击下方任一示例快速体验。`
+        : `正在与「${esc(c.name)}」单独对话，消息会直接交由它处理。`}</p>
+      <div class="starter-grid">${starters.map(s => `<button type="button" class="starter-card" data-starter-prompt="${esc(s.prompt)}">
+        <span class="starter-title"><span>${s.ic}</span><span>${esc(s.title)}</span></span>
+        <span class="starter-desc">${esc(s.desc)}</span>
+      </button>`).join('')}</div>
     </div>`;
     return;
   }
@@ -125,12 +130,10 @@ function renderChat(forceRedraw = false) {
       const names = (it.roles ?? []).filter(Boolean);
       const who = it.o.scheduled ? `⏱ 定时任务 · ${it.o.scheduled}` : (names.length ? `我 → ${names.join('、')}` : '我');
       parts.push(row('me', it.o.display ?? stripHeader(it.o.text), it.at, null, prev, who, it.o.scheduled ? 'sched' : '', it.o.id, it.o.meta));
-      if (it.o.sending) parts.push(`<div class="orphan-wrap"><div class="judging"><span class="pulse-s"></span>正在发送并排队派单…</div></div>`);
+      if (it.o.sending) parts.push(`<div class="orphan-wrap"><div class="judging" data-since="${esc(it.at)}"><div class="live-head"><span class="pulse-s"></span><span class="live-phase">发送中</span><span class="live-action">正在送达助手…</span><span class="live-elapsed">已用 0 秒</span></div></div></div>`);
       else if (it.o.judging) {
         const wsSec = waitSec(it.at);
-        const hint = wsSec > 20 ? '（正在等待模型响应或前方任务出队）' : '';
-        parts.push(`<div class="orphan-wrap"><div class="judging" data-since="${esc(it.at)}">
-          <span class="pulse-s"></span>协调者评估中 · 已等 ${wsSec} 秒${hint}</div></div>`);
+        parts.push(`<div class="orphan-wrap"><div class="judging" data-since="${esc(it.at)}"><div class="live-head"><span class="pulse-s"></span><span class="live-phase">处理中</span><span class="live-action">正在理解你的需求…</span><span class="live-elapsed">已用 ${esc(durText(wsSec * 1000))}</span></div></div></div>`);
       }
       if (it.o.orphan) {
         const noApi = state.ready && state.ready.apiConfigured === false && !modelCatalog?.default;
@@ -148,17 +151,22 @@ function renderChat(forceRedraw = false) {
 
     if (t && !shownCard.has(t.id)) {
       shownCard.add(t.id);
-      parts.push(row('bot', it.o.text, it.at, quote, prev, senderOf(t), '', it.o.id));
-      parts.push(`<div class="row bot"><div class="av" style="--role:${esc(senderColor(t))}">${esc(senderOf(t)[0])}</div><div class="stack">${card(t)}</div></div>`);
+      const isSimple = document.documentElement.getAttribute('data-ui-mode') !== 'pro';
+      // 简洁模式下已完成的单任务收敛为紧凑 1 行任务摘要条，避免在回复流里再插一张大卡片造成割裂；进行中/待确认/异常及专业模式下保持完整任务卡（并与回复共用同一头像堆叠）。
+      const inlineTaskHtml = (isSimple && t.stage === 'ended')
+        ? `<div class="inline-task-done" data-detail="${esc(t.id)}"><span class="itd-dot"></span><b>${esc(t.title)}</b><span class="itd-meta">已完成${durOf(t) ? ' · ' + esc(durOf(t)) : ''}</span><span class="itd-acts"><button type="button" class="mini" data-view-diff="${esc(t.id)}">查看改动</button><button type="button" class="mini" data-rollback-ticket="${esc(t.id)}">一键撤回</button><span class="itd-act">详情 ▸</span></span></div>`
+        : card(t);
+      parts.push(row('bot', it.o.text, it.at, quote, prev, senderOf(t), '', it.o.id, null, t.id, inlineTaskHtml));
       prev = 'card';
       if (t.stage === 'ended' && !endedShown.has(t.id)) {
         endedShown.add(t.id);
-        parts.push(doneBar(t, false)); prev = '';
+        if (!isSimple) parts.push(doneBar(t, false));
+        prev = '';
       }
       continue;
     }
     const bad = t && ['person/blocked','person/failed','person/delivery'].includes(t.stage);
-    parts.push(row('bot', it.o.text, it.at, quote, prev, t ? senderOf(t) : '协调者', it.o.ignored ? 'ignored' : '', it.o.id));
+    parts.push(row('bot', it.o.text, it.at, quote, prev, t ? senderOf(t) : '协调者', it.o.ignored ? 'ignored' : '', it.o.id, null, t ? t.id : ''));
     prev = 'bot';
     if (t && t.stage === 'ended' && !endedShown.has(t.id)) {
       endedShown.add(t.id);
@@ -170,6 +178,7 @@ function renderChat(forceRedraw = false) {
     }
   }
   stream.innerHTML = earlier + parts.join('');
+  if (typeof paintLiveFeedback === 'function') paintLiveFeedback();
 }
 
 /** 消息头是我们自己加的元信息，气泡里不显示。 */
@@ -214,7 +223,7 @@ function senderColor(ticket) {
   return safeColor(roleOfTicket(ticket)?.color, 'var(--brand)');
 }
 
-function row(side, text, at, quote, prev, who, cls, msgId, meta) {
+function row(side, text, at, quote, prev, who, cls, msgId, meta, ticketId, extraHtml) {
   const dq = quote ? `<div style="display:flex;justify-content:${side === 'me' ? 'flex-end' : 'flex-start'}">${quote}</div>` : '';
   const nm = who && (side === 'bot' || who !== '我') ? `<span class="sender">${esc(who)}</span>` : '';
   const anchorId = msgId ? String(msgId) : String(at ?? '') + '|' + side;
@@ -223,9 +232,11 @@ function row(side, text, at, quote, prev, who, cls, msgId, meta) {
   const badge = /\bignored\b/.test(cls || '') ? `<span class="nodispatch" title="没派单 · 理由就是它上面那句">!</span>` : '';
   const bodyHtml = side === 'bot' ? renderChatMd(text) : atChips(esc(text));
   const metaHtml = side === 'me' && meta ? renderMetaBar(meta, anchorId) : '';
+  const docsHtml = side === 'bot' && typeof renderDocArtifactsBar === 'function' ? renderDocArtifactsBar(text, ticketId || '') : '';
+  const traceHtml = side === 'bot' && typeof renderCompletedTraceHtml === 'function' ? renderCompletedTraceHtml(anchorId) : '';
   return `<div class="row ${side}${cls ? ' ' + cls : ''}" data-id="${esc(anchorId)}">
     <div class="av ${side}" style="${side === 'me' ? '' : '--role:' + colorOf(who ?? 'bot')}">${side === 'me' ? '我' : esc((who ?? 'B')[0])}</div>
-    <div class="stack">${nm}${dq}<div class="bubble${side === 'bot' ? ' md' : ''}">${badge}${bodyHtml}</div>${metaHtml}<div class="msg-foot"><span class="stamp">${hhmm(at)}</span><span class="msg-acts"><button class="msg-act" data-copy-msg="${esc(anchorId)}">复制</button><button class="msg-act" data-quote-msg="${esc(anchorId)}">引用</button><button class="msg-act" data-kb-msg="${esc(anchorId)}">🏷 留存</button><button class="msg-act" data-mem-msg="${esc(anchorId)}">📌 存为记忆</button></span></div></div>
+    <div class="stack">${nm}${dq}${traceHtml}<div class="bubble${side === 'bot' ? ' md' : ''}">${badge}${bodyHtml}</div>${docsHtml}${extraHtml || ''}${metaHtml}<div class="msg-foot"><span class="stamp">${hhmm(at)}</span><span class="msg-acts"><button class="msg-act" data-copy-msg="${esc(anchorId)}">复制</button><button class="msg-act" data-quote-msg="${esc(anchorId)}">引用</button><button class="msg-act" data-kb-msg="${esc(anchorId)}">🏷 留存</button><button class="msg-act" data-mem-msg="${esc(anchorId)}">📌 存为记忆</button></span></div></div>
   </div>`;
 }
 
@@ -262,13 +273,14 @@ function card(t) {
       <div class="card-line">
         ${wait ? `<span class="waiting">${esc(wait)}</span>`
           : t.stage === 'working/queued' ? `<span class="dur q">排队中${aheadOf(t) ? `（前面 ${aheadOf(t)} 个）` : ''}</span>`
-          : dur ? `<span class="dur ${tn === 'active' ? 'on' : 'done'}">⏱ ${esc(dur)}${tn === 'active' ? '…' : ''}</span>` : ''}
+          : dur ? `<span class="dur ${tn === 'active' ? 'on' : 'done'}"${tn === 'active' ? ` data-since="${esc(t.createdAt)}"` : ''}>⏱ ${esc(dur)}${tn === 'active' ? '…' : ''}</span>` : ''}
         ${t.name ? `<span>${esc(t.name)}</span>` : ''}
         <span>${hhmm(t.updatedAt ?? t.createdAt)}</span>
       </div>
     </div>
     <div class="card-foot"><button class="mini" data-detail="${esc(t.id)}">详情</button>
       <button class="mini brand" data-reply="${esc(t.id)}">追问</button>
+      ${tn !== 'active' ? `<button class="mini" data-view-diff="${esc(t.id)}">查看改动</button><button class="mini" data-rollback-ticket="${esc(t.id)}">撤回</button>` : ''}
       ${tn === 'active' ? `<button class="mini danger" data-stop="${esc(t.id)}">停止</button>` : ''}</div>
   </div>`;
 }
@@ -582,6 +594,7 @@ async function load(force) {
       next.workspaces.length, next.channels.length, wsId, chId, view, reqEpoch,
       (next.schedules ?? []).map(x => x.id + x.status + (x.lastAt ?? '')).join(',')]);
     dot.classList.remove('off'); $('dockDot')?.classList.remove('off'); $('railDot')?.classList.remove('off'); conn.textContent = '已连接';
+    if (next.serverNow && typeof syncServerClock === 'function') syncServerClock(next.serverNow);
     state = next;
     if (!wsId) wsId = state.workspaces[0]?.id ?? null;
     if (!chId || !state.channels.some(c => c.id === chId && c.workspaceId === wsId)) {
@@ -590,6 +603,7 @@ async function load(force) {
     }
     if (typeof trackTicketNotifications === 'function') trackTicketNotifications(state.tickets);
     if (state.liveActivity && typeof applyLiveActivity === 'function') applyLiveActivity(state.liveActivity);
+    if (typeof captureCompletedTrace === 'function') captureCompletedTrace(state.replies);
     if (!force && s === sig) {
       if (view === 'chat') refreshCards();
       else if (view === 'lanes') renderLanes();

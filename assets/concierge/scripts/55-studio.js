@@ -3,6 +3,8 @@ let canvasOpen = false
 let canvasLinked = false
 let studioFiles = []
 let studioPath = ''
+let studioFullPath = ''
+let studioTicketId = ''
 let studioKind = 'doc'
 let studioEditMode = 'preview'
 let studioContent = ''
@@ -82,6 +84,11 @@ function renderRichMd(src) {
     })
     outStr = outStr
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+      .replace(/\[([^\]]+)\]\(([^)\s]+?\.(?:md|markdown|html|htm|txt|csv|docx|pptx|xlsx|pdf))\)/gi, (m, label, href) => {
+        if (/^(?:https?|mailto|javascript|data):/i.test(href) || href.includes('..')) return m
+        const attr = /\.(?:md|markdown|html|htm|txt|csv)$/i.test(href) ? 'data-doc-preview' : 'data-doc-open'
+        return `<button type="button" class="inline-doc-link" ${attr}="${href}" title="点击打开 ${href}">📄 ${label}</button>`
+      })
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     return outStr.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codeSpans[Number(i)] || '')
@@ -156,20 +163,50 @@ function renderStudioRightBar() {
   const acts = $('studioRightActs')
   if (!acts) return
   if (!studioPath) { acts.innerHTML = ''; return }
+  const osBtns = `<button class="mini" id="studioOpenOs" title="用系统默认软件打开此文件">系统打开</button><button class="mini" id="studioRevealOs" title="在文件夹中定位此文件">所在目录</button>`
   const snapBtn = `<button class="mini" id="studioSaveKb" title="保存当前文档快照到个人知识库">🏷 存为快照</button>`
   if (studioEditMode === 'source') {
-    acts.innerHTML = snapBtn + `<button class="mini brand" id="studioSaveBtn">保存 (Ctrl+S)</button>`
+    acts.innerHTML = osBtns + snapBtn + `<button class="mini brand" id="studioSaveBtn">保存 (Ctrl+S)</button>`
     return
   }
   if (studioKind === 'deck') {
     const themes = [['t-navy','商务深蓝'],['t-ivory','极简象牙'],['t-night','暗夜科技'],['t-emerald','翡翠青绿']]
-    acts.innerHTML = snapBtn + `<select class="studio-sel" id="studioThemeSel" style="min-width:96px">${themes.map(([v,n]) => `<option value="${v}" ${studioPptTheme === v ? 'selected' : ''}>${n}</option>`).join('')}</select>` +
+    acts.innerHTML = osBtns + snapBtn + `<select class="studio-sel" id="studioThemeSel" style="min-width:96px">${themes.map(([v,n]) => `<option value="${v}" ${studioPptTheme === v ? 'selected' : ''}>${n}</option>`).join('')}</select>` +
       `<button class="mini" id="studioFullscreen">放映</button>` +
       `<button class="mini" id="studioExportHtml">导出</button>`
   } else {
-    acts.innerHTML = snapBtn + `<button class="mini" id="studioCopyMd">复制</button>` +
+    acts.innerHTML = osBtns + snapBtn + `<button class="mini" id="studioCopyMd">复制</button>` +
       `<button class="mini" id="studioPrintDoc">打印/PDF</button>`
   }
+}
+
+function renderStudioChatDocs() {
+  const bar = $('studioChatDocs')
+  if (!bar) return
+  if (typeof msgs !== 'function' || typeof extractDocArtifacts !== 'function') { bar.hidden = true; return }
+  const { replies } = msgs()
+  const seen = new Set()
+  const docs = []
+  for (let i = replies.length - 1; i >= 0; i--) {
+    const r = replies[i]
+    for (const d of extractDocArtifacts(r?.text || '')) {
+      const k = d.path.replace(/\\/g, '/').toLowerCase()
+      if (seen.has(k)) continue
+      seen.add(k)
+      docs.push({ ...d, ticketId: r?.ticket || '' })
+      if (docs.length >= 8) break
+    }
+    if (docs.length >= 8) break
+  }
+  if (!docs.length) { bar.hidden = true; bar.innerHTML = ''; return }
+  bar.hidden = false
+  const curNorm = (studioPath || '').replace(/\\/g, '/').toLowerCase()
+  bar.innerHTML = `<span class="scd-lbl">对话产物</span>` + docs.map(d => {
+    const dNorm = d.path.replace(/\\/g, '/').toLowerCase()
+    const active = curNorm && (dNorm === curNorm || dNorm.endsWith('/' + curNorm))
+    const attr = isPreviewableDocPath(d.path) ? 'data-doc-preview' : 'data-doc-open'
+    return `<button type="button" class="scd-chip${active ? ' on' : ''}" ${attr}="${esc(d.path)}"${d.ticketId ? ` data-doc-ticket="${esc(d.ticketId)}"` : ''} title="${esc(d.path)}">${docIconOf(d.path)} ${esc(d.name)}</button>`
+  }).join('')
 }
 
 function renderStudioStage() {
@@ -180,6 +217,7 @@ function renderStudioStage() {
   document.querySelectorAll('#studioModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.smode === studioKind))
   document.querySelectorAll('#studioEditSeg button').forEach(b => b.classList.toggle('on', b.dataset.sedit === studioEditMode))
   renderStudioRightBar()
+  renderStudioChatDocs()
   paintCanvasLinkBar()
   if (!studioPath) {
     stage.innerHTML = '<div class="auto-empty">在上方选择一个工作区文档，或点「+ PPT / + 文档」新建；打开后直接在左侧聊天框里发修改要求，这里会自动实时更新预览。</div>'
@@ -218,21 +256,29 @@ function renderStudioStage() {
 }
 
 let studioSeq = 0
-async function loadStudioFile(rel, silent = false) {
+async function loadStudioFile(rel, silent = false, ticketId = '') {
   if (silent && (studioDirty || studioEditMode === 'source')) return
-  if (!rel) { studioPath = ''; studioContent = ''; renderStudioStage(); return }
+  if (!rel) { studioPath = ''; studioFullPath = ''; studioTicketId = ''; studioContent = ''; renderStudioStage(); return }
   const seq = ++studioSeq
   const reqWs = wsId
+  const effTicket = ticketId || (studioPath === rel ? studioTicketId : '')
   const mtimeQs = silent && studioPath === rel && studioMtime > 0 ? '&mtime=' + Math.floor(studioMtime) : ''
-  const res = await fetch('/concierge/studio/file?workspaceId=' + encodeURIComponent(reqWs || '') + '&path=' + encodeURIComponent(rel) + mtimeQs)
+  const tkQs = effTicket ? '&ticket=' + encodeURIComponent(effTicket) : ''
+  const res = await fetch('/concierge/studio/file?workspaceId=' + encodeURIComponent(reqWs || '') + '&path=' + encodeURIComponent(rel) + tkQs + mtimeQs)
   if (seq !== studioSeq || wsId !== reqWs) return
   if (res.status === 204) return
-  if (!res.ok) { if (!silent) showToast('读取文档失败', 'err'); return }
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}))
+    if (!silent) showToast(errBody?.error || '读取文档失败', 'err')
+    return false
+  }
   const d = await res.json()
   if (seq !== studioSeq || wsId !== reqWs) return
   if (silent && (studioDirty || studioEditMode === 'source')) return
   const changed = studioPath === d.path && studioMtime > 0 && d.mtimeMs !== studioMtime
   studioPath = d.path
+  studioFullPath = d.fullPath || ''
+  studioTicketId = d.ticketId || effTicket || ''
   studioMtime = d.mtimeMs
   if (!silent || changed) {
     studioContent = d.content || ''
@@ -247,6 +293,39 @@ async function loadStudioFile(rel, silent = false) {
       if (pill) { pill.className = 'sys-pill ok'; pill.textContent = '✨ 已同步最新'; }
       showToast('✨ 文件已更新，画布预览已自动刷新', 'ok')
     }
+  }
+  return true
+}
+
+/** 一键在右侧画布中预览指定文档（支持工作区相对路径、绝对路径或工单工作树产物）。 */
+async function openFileInCanvas(filePath, opts = {}) {
+  if (!filePath) return
+  if (view !== 'chat') switchView('chat')
+  canvasLinked = false
+  studioEditMode = 'preview'
+  studioSlideIdx = 0
+  studioDirty = false
+  setCanvasOpen(true)
+  const ok = await loadStudioFile(filePath, false, opts.ticketId || '')
+  if (ok === false) return
+  // 刷新下拉列表并确保当前文档也在选项里
+  try {
+    const res = await fetch('/concierge/studio/files?workspaceId=' + encodeURIComponent(wsId || ''))
+    if (res.ok) {
+      const d = await res.json()
+      studioFiles = d.files || []
+      const sel = $('studioFileSel')
+      if (sel) {
+        const hasCur = studioFiles.some(f => f.rel === studioPath)
+        const list = hasCur ? studioFiles : [{ rel: studioPath, kind: studioKind }, ...studioFiles]
+        sel.innerHTML = list.map(f => `<option value="${esc(f.rel)}" ${f.rel === studioPath ? 'selected' : ''}>${f.kind === 'deck' ? '📊 ' : f.kind === 'html' ? '🌐 ' : '📄 '}${esc(f.rel)}</option>`).join('')
+      }
+    }
+  } catch {}
+  if (!studioPollTimer) {
+    studioPollTimer = setInterval(() => {
+      if (!document.hidden && canvasOpen && studioPath && studioEditMode === 'preview' && !studioDirty) void loadStudioFile(studioPath, true, studioTicketId)
+    }, 2000)
   }
 }
 
@@ -327,6 +406,20 @@ $('studioRightActs')?.addEventListener('change', e => {
 $('studioRightActs')?.addEventListener('click', async e => {
   const t = e.target.closest('button')
   if (!t) return
+  if (t.id === 'studioOpenOs' || t.id === 'studioRevealOs') {
+    const targetPath = studioFullPath || studioPath
+    if (!targetPath) return
+    const reveal = t.id === 'studioRevealOs'
+    const out = await autoCall('/concierge/open', {
+      path: targetPath,
+      workspaceId: wsId || '',
+      ...(studioTicketId ? { ticket: studioTicketId } : {}),
+      reveal,
+    })
+    if (out?.error) showToast(out.error, 'err')
+    else showToast(reveal ? '已在文件夹中定位文件' : '已用系统默认程序打开', 'ok')
+    return
+  }
   if (t.id === 'studioSaveKb') {
     const ed = $('studioEditor')
     const content = studioEditMode === 'source' && ed ? ed.value : studioContent

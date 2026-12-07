@@ -44,7 +44,7 @@
 | **C Worktree 与回归闸** | `C1` | 全量 | 开启 `/concierge/prepare`、独立分支改代码、`/concierge/diff` 与 `git bundle` 备份 |
 | | `C2` | P0 | 最小回归闸：绿灯合并进 `main`；红灯（语法错）未跑 verify 自动补跑并拦截普通合并 |
 | | `C3` | 全量 | `/concierge/worktrees` 丢弃清理后 `git worktree list` 无残留 |
-| | `C4` | 全量 | 非 Git 目录逐轮文件 Diff（`dsh-workspace-changes` 验收闭环） |
+| | `C4` | 全量 | 非 Git 目录逐轮文件 Diff（`dsh-workspace-changes`）与安全一键撤回（`/concierge/rollback` 预览、还原/清理与防重复撤回闭环） |
 | | `C5` | 全量 | 可选持久 PowerShell（`dsh-tool-pwsh-persistent`）：开关写入 `studio.env` → 重启激活 → 跨两次命令保留 `$env:` 与 `Set-Location` 目录 → 关闭还原 |
 | **D 模型、工具与换代** | `D1` | P0 | 配置独立 `eval.model` 与 `executor.model`，Wiretap 验证两者各自命中互不污染 |
 | | `D2` | P0 | 主/从 Session 工具面清单与 Prompt 字符数契约基线采样 |
@@ -52,6 +52,7 @@
 | | `D4` | 全量 | Fake LLM 注入 HTTP 429 瞬断，验证自动退避重试并成功完单 |
 | | `D5` | 全量 | 工单会话统计（`dsh-session-stats`）与复盘日志导出（`/concierge/ticket/export` MD / JSON） |
 | | `D6` | 全量 | Office 工具按需条件激活：默认隐藏（零预算开销），加载 `office-docx` 技能后自动解锁 `office_render`/`office_convert`/`office_recalculate` |
+| | `D7` | 全量 | 思考强度配置（`/concierge/onboarding` 与 `/concierge/model-overrides` 往返校验）与实时流式心跳/服务端时钟（`/concierge/state` `serverNow`/`liveActivity`） |
 | **E 知识库与工作台** | `E1` | 全量 | 个人 KB CRUD + 多标签检索 + JSON 导出/导入往返 + `kbItemIds` 对话引用 |
 | | `E2` | 全量 | SQLite FTS5 长时记忆写入、召回与跨宿主重启持久化 |
 | | `E3` | 全量 | Repomix 上下文文件列表、预算统计与打包输出 |

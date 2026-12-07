@@ -361,6 +361,33 @@ export function buildScenarios() {
         })
         assert.equal(okWs.status, 200, `Expected registered workspace open dryRun 200, got ${okWs.status}: ${okWs.text}`)
         assert.equal(okWs.data?.ok, true)
+        if (process.platform === 'win32') {
+          assert.equal(okWs.data?.windowsHide, false, 'Windows Explorer opener must launch with windowsHide=false so the folder actually opens visibly')
+        }
+
+        // Verify relative .md reveal + Studio preview via absolute allowlisted path
+        const docName = 'biz-doc-quickopen.md'
+        const docFull = join(sandbox.workspaceDir, docName)
+        writeFileSync(docFull, '# Quick Open Check\n\nGenerated markdown doc.\n', 'utf8')
+        try {
+          const revealDoc = await sandbox.http('POST', '/concierge/open', {
+            path: docName,
+            workspaceId: shared.workspaceId,
+            reveal: true,
+            dryRun: true,
+          })
+          assert.equal(revealDoc.status, 200, `Relative doc reveal dryRun failed: ${revealDoc.text}`)
+          assert.equal(revealDoc.data?.reveal, true)
+
+          const previewAbs = await sandbox.http(
+            'GET',
+            `/concierge/studio/file?workspaceId=${encodeURIComponent(shared.workspaceId || '')}&path=${encodeURIComponent(docFull)}`,
+          )
+          assert.equal(previewAbs.status, 200, `Studio preview via absolute allowlisted doc failed: ${previewAbs.text}`)
+          assert.ok(String(previewAbs.data?.content || '').includes('Quick Open Check'))
+        } finally {
+          try { rmSync(docFull, { force: true }) } catch {}
+        }
 
         const outsideTarget = process.platform === 'win32'
           ? (process.env.SystemRoot || 'C:\\Windows')
@@ -370,7 +397,7 @@ export function buildScenarios() {
           dryRun: true,
         })
         assert.notEqual(blocked.status, 200, `Opening outside system path ${outsideTarget} MUST be blocked`)
-        return { allowedOpener: okWs.data?.opener, blockedStatus: blocked.status }
+        return { allowedOpener: okWs.data?.opener, windowsHide: okWs.data?.windowsHide, blockedStatus: blocked.status }
       },
     },
     {
@@ -760,7 +787,33 @@ export function buildScenarios() {
           `Expected notes/report.md in non-Git files list, got: ${JSON.stringify(files)}`,
         )
         const hasWcDiff = diffRes.data?.source === 'workspace-changes' && String(diffRes.data?.diff ?? '').includes('Non-Git Workspace Report')
-        return { ticketId: ticket.id, source: diffRes.data?.source, hasWcDiff, fileCount: files.length }
+        let rolledBack = false
+        if (hasWcDiff) {
+          assert.equal(diffRes.data?.canRollback, true, 'Non-Git ticket with workspace-changes must report canRollback=true')
+          const dryRb = await sandbox.http('POST', '/concierge/rollback', { ticket: ticket.id, dryRun: true })
+          assert.equal(dryRb.status, 200, `Non-Git rollback dryRun failed: ${dryRb.text}`)
+          assert.equal(dryRb.data?.dryRun, true)
+          assert.ok(
+            (dryRb.data?.deleted ?? []).some(p => String(p).includes('notes/report.md')),
+            `Expected notes/report.md in rollback dryRun deleted list, got: ${dryRb.text}`,
+          )
+
+          const execRb = await sandbox.http('POST', '/concierge/rollback', { ticket: ticket.id })
+          assert.equal(execRb.status, 200, `Non-Git rollback execute failed: ${execRb.text}`)
+          assert.equal(execRb.data?.ok, true)
+
+          const afterDiff = await sandbox.http('GET', `/concierge/diff?ticket=${encodeURIComponent(ticket.id)}`)
+          assert.equal(afterDiff.data?.rolledBack, true, 'Expected rolledBack=true after rollback')
+          assert.equal(afterDiff.data?.canRollback, false, 'Expected canRollback=false after rollback')
+          assert.ok(
+            !(afterDiff.data?.files ?? []).some(f => String(f.path ?? '').includes('notes/report.md')),
+            'notes/report.md should be removed after rollback',
+          )
+          const dupRb = await sandbox.http('POST', '/concierge/rollback', { ticket: ticket.id })
+          assert.notEqual(dupRb.status, 200, 'Duplicate rollback must be rejected')
+          rolledBack = true
+        }
+        return { ticketId: ticket.id, source: diffRes.data?.source, hasWcDiff, rolledBack, fileCount: files.length }
       },
     },
     {
@@ -1017,6 +1070,73 @@ export function buildScenarios() {
         }
         assert.ok(String(done.summary ?? '').includes('office_render'), `Expected summary to list admitted office tools, got: ${done.summary}`)
         return { ticketId: ticket.id, beforeHadOffice: false, afterAdmitted: ['office_render', 'office_convert', 'office_recalculate'] }
+      },
+    },
+    {
+      id: 'D7',
+      domain: 'D',
+      p0: false,
+      name: '思考强度配置（Onboarding + 角色覆写）与实时流式心跳/服务端时钟契约',
+      async run({ sandbox }) {
+        // 1. `/concierge/state` must expose serverNow and liveActivity snapshot for accurate 1s ticking & live thinking UI.
+        const st = await sandbox.http('GET', '/concierge/state')
+        assert.equal(st.status, 200, `GET /concierge/state failed: ${st.text}`)
+        assert.equal(typeof st.data?.serverNow, 'number', 'Expected numeric serverNow on /concierge/state')
+        assert.equal(typeof st.data?.liveActivity?.serverNow, 'number', 'Expected numeric liveActivity.serverNow')
+        assert.ok(Array.isArray(st.data?.liveActivity?.workers), 'Expected liveActivity.workers array')
+
+        // 2. Onboarding reasoningEffort validation & round-trip (restore original afterwards).
+        const obBefore = await sandbox.http('GET', '/concierge/onboarding')
+        assert.equal(obBefore.status, 200, `GET /concierge/onboarding failed: ${obBefore.text}`)
+        const origEffort = obBefore.data?.reasoningEffort ?? ''
+
+        const bad = await sandbox.http('POST', '/concierge/onboarding', {
+          provider: obBefore.data?.provider || 'openai',
+          model: obBefore.data?.model || '',
+          reasoningEffort: 'turbo',
+        })
+        assert.notEqual(bad.status, 200, 'Invalid reasoningEffort must be rejected')
+
+        const saved = await sandbox.http('POST', '/concierge/onboarding', {
+          provider: obBefore.data?.provider || 'openai',
+          api: obBefore.data?.api || '',
+          baseUrl: obBefore.data?.baseUrl || '',
+          model: obBefore.data?.model || '',
+          reasoningEffort: 'low',
+        })
+        assert.equal(saved.status, 200, `Save reasoningEffort failed: ${saved.text}`)
+        assert.equal(saved.data?.reasoningEffort, 'low')
+
+        const obAfter = await sandbox.http('GET', '/concierge/onboarding')
+        assert.equal(obAfter.data?.reasoningEffort, 'low', 'Persisted reasoningEffort must round-trip')
+
+        await sandbox.http('POST', '/concierge/onboarding', {
+          provider: obBefore.data?.provider || 'openai',
+          api: obBefore.data?.api || '',
+          baseUrl: obBefore.data?.baseUrl || '',
+          model: obBefore.data?.model || '',
+          reasoningEffort: origEffort,
+        })
+
+        // 3. `/concierge/model-overrides` round-trip for orchestrator (`eval`) with `off` effort (gracefully handled on both reasoning and non-reasoning models).
+        const modelsBefore = (await sandbox.http('GET', '/concierge/models')).data
+        const def = modelsBefore?.default
+        assert.ok(def?.provider && def?.model, 'Expected default model in /concierge/models')
+        const ovSet = await sandbox.http('POST', '/concierge/model-overrides', {
+          target: 'eval',
+          model: { provider: def.provider, model: def.model, reasoningEffort: 'off' },
+        })
+        assert.equal(ovSet.status, 200, `POST /concierge/model-overrides failed: ${ovSet.text}`)
+        const modelsMid = (await sandbox.http('GET', '/concierge/models')).data
+        assert.equal(modelsMid?.overrides?.evalModel?.provider, def.provider)
+        assert.equal(modelsMid?.overrides?.evalModel?.model, def.model)
+
+        const ovClear = await sandbox.http('POST', '/concierge/model-overrides', { target: 'eval', model: null })
+        assert.equal(ovClear.status, 200, `Clear /concierge/model-overrides failed: ${ovClear.text}`)
+        const modelsEnd = (await sandbox.http('GET', '/concierge/models')).data
+        assert.equal(modelsEnd?.overrides?.evalModel ?? null, null)
+
+        return { serverNow: st.data.serverNow, onboardingEffort: 'low', evalOverrideModel: def.model, note: ovSet.data?.note || '', restored: true }
       },
     },
 

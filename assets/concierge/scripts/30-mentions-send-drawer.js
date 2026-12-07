@@ -201,12 +201,15 @@ async function send() {
   const optimisticDisplay = replyTarget ? `【追问】${text}` : text;
   const optimisticItem = {
     id: optimisticId, conversation: c.id, thread: '', display: optimisticDisplay, text: optimisticDisplay,
-    at: new Date().toISOString(), sending: true, role: mentions[0] || (c.kind === 'dm' ? c.roleIds[0] : undefined),
+    at: new Date(typeof syncedNow === 'function' ? syncedNow() : Date.now()).toISOString(),
+    sending: true, role: mentions[0] || (c.kind === 'dm' ? c.roleIds[0] : undefined),
   };
+  if (typeof liveThinkCollapsed !== 'undefined') liveThinkCollapsed = false;
   pendingSent.push(optimisticItem);
   input.value = ''; input.style.height = ''; counter.textContent = '';
   atBottom = true;
   renderChat(true);
+  if (typeof ensureLiveTicker === 'function') ensureLiveTicker();
   requestAnimationFrame(() => { stream.scrollTop = stream.scrollHeight; });
 
   try {
@@ -358,7 +361,7 @@ function setDrawerOpen(on) {
   if (!on) drawerTicket = null;
 }
 
-async function openDrawer(id) {
+async function openDrawer(id, opts = {}) {
   const t = ticketOf(id); if (!t) return;
   drawerTicket = id; drawerTitle.textContent = t.title;
   // 主轮询只带摘要：步骤与实时进度按需拉这一次，拉回来合并进本地票再渲染。
@@ -467,15 +470,19 @@ async function openDrawer(id) {
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="mini" data-kb-ticket="${esc(t.id)}" title="打标签留存本次任务成果到个人知识库">🏷 留存到知识库</button>
         <button class="mini brand" data-integrate="pr" data-ticket-id="${esc(t.id)}">推送并提 PR</button>
-        <button class="mini" data-integrate="merge-push" data-ticket-id="${esc(t.id)}">合并并推送</button>
-        <button class="mini" data-integrate="merge" data-ticket-id="${esc(t.id)}">仅本地合并</button>
-        <button class="mini" data-integrate="discard" data-ticket-id="${esc(t.id)}">丢弃改动</button>
-        <button class="mini" data-integrate="clean" data-ticket-id="${esc(t.id)}">清理工作树</button>
+        <button class="mini" data-integrate="merge-push" data-ticket-id="${esc(t.id)}">应用并推送</button>
+        <button class="mini" data-integrate="merge" data-ticket-id="${esc(t.id)}">应用改动到项目</button>
+        <button class="mini" data-integrate="discard" data-ticket-id="${esc(t.id)}">撤销本次改动</button>
+        <button class="mini" data-integrate="clean" data-ticket-id="${esc(t.id)}">清理临时副本</button>
       </div>
-      <div class="dnote" id="integrateNote" style="margin-top:4px">推荐提 PR：只推任务分支、不动主分支，你审完再合。直接合并会改动主分支且不推送；丢弃会 reset+clean；清理只移除工作树、保留分支。</div>
+      <div class="dnote" id="integrateNote" style="margin-top:4px">助手在独立副本中完成修改，不影响原文件：点「应用改动到项目」即可生效，不满意可随时「撤销本次改动」。</div>
     </div>`;
   setDrawerOpen(true);
-  void loadDiff(id);
+  void loadDiff(id).then(() => {
+    if (opts?.focusDiff) {
+      document.getElementById('diffBody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
 }
 
 let diffSeq = 0;
@@ -514,16 +521,34 @@ async function loadDiff(id) {
     }
     const integrateNote = $('integrateNote');
     if (integrateNote && !d.git) {
-      integrateNote.textContent = '非 Git 工作目录：可直接点击顶部「打开目录」查看产物，或「留存到知识库」归档本次结果。';
+      integrateNote.textContent = d.rolledBack
+        ? '非 Git 目录：本次任务的文件改动已安全撤回并恢复原状。'
+        : d.canRollback
+          ? '非 Git 目录：可直接预览本次文件改动对比，若不满意可点击上方「↩ 一键撤回改动」安全恢复原状。'
+          : '非 Git 工作目录：可直接点击顶部「打开目录」查看产物，或「留存到知识库」归档本次结果。';
     }
     if (!d.git) {
       const wcDiff = (d.diff ?? '').trim();
       const wcStat = (d.stat ?? '').trim();
+      const rbBar = d.rolledBack
+        ? `<div class="dnote" style="color:var(--ok);margin:4px 0 8px">✓ 本次文件改动已撤回（${hhmm(d.rollbackInfo?.at)}）</div>`
+        : d.canRollback && !isRunning
+          ? `<div style="display:flex;align-items:center;gap:8px;margin:4px 0 8px;flex-wrap:wrap">
+              <button type="button" class="mini danger" data-rollback-ticket="${esc(id)}">↩ 一键撤回本次文件改动</button>
+              <span class="dnote" style="margin:0">自动还原修改前内容并清理新建文件（若你已手动二次编辑则安全跳过）</span>
+            </div>`
+          : '';
       const fileHtml = d.files?.length
-        ? d.files.map(f => `<div class="mono" style="font-size:11px">${esc(f.path)} <span style="color:var(--text-3)">${f.size}B</span></div>`).join('')
+        ? d.files.map(f => {
+          const prevBtn = typeof isPreviewableDocPath === 'function' && isPreviewableDocPath(f.path)
+            ? `<button type="button" class="mini brand" data-doc-preview="${esc(f.path)}" data-doc-ticket="${esc(id)}">预览</button>`
+            : '';
+          return `<div class="diff-file-row"><span class="mono diff-file-path" title="${esc(f.path)}">${esc(f.path)} <span style="color:var(--text-3)">${f.size}B</span></span><span class="diff-file-acts">${prevBtn}<button type="button" class="mini" data-doc-open="${esc(f.path)}" data-doc-ticket="${esc(id)}">打开</button><button type="button" class="mini" data-doc-reveal="${esc(f.path)}" data-doc-ticket="${esc(id)}">定位</button></span></div>`;
+        }).join('')
         : '<span style="color:var(--text-3)">目录里没有文件</span>';
       liveBox.innerHTML = `
         <div style="margin-bottom:6px;color:var(--text-3)">非 Git 目录：<span class="mono">${esc(d.directory)}</span>${d.source === 'workspace-changes' ? ' · 已捕获文件改动' : ''}</div>
+        ${rbBar}
         ${wcDiff ? `<details open style="margin:2px 0 8px">
           <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这张票改了什么（+${d.added ?? 0} / -${d.deleted ?? 0}）</summary>
           ${wcStat ? `<pre class="diff stat">${esc(wcStat)}</pre>` : ''}
@@ -534,7 +559,14 @@ async function loadDiff(id) {
     }
     const commits = (d.commits ?? []).map(c => `<div class="mono" style="font-size:11px;color:var(--text-2)">${esc(c)}</div>`).join('');
     const changes = (d.changes ?? []).length
-      ? (d.changes ?? []).map(c => `<div style="font-size:11px"><span class="mono" style="color:${c.code.includes('M') ? 'var(--warn)' : 'var(--brand)'}">${esc(c.code)}</span> <span class="mono">${esc(c.path)}</span></div>`).join('')
+      ? (d.changes ?? []).map(c => {
+        const isDel = String(c.code || '').includes('D');
+        const prevBtn = !isDel && typeof isPreviewableDocPath === 'function' && isPreviewableDocPath(c.path)
+          ? `<button type="button" class="mini brand" data-doc-preview="${esc(c.path)}" data-doc-ticket="${esc(id)}">预览</button>`
+          : '';
+        const openActs = isDel ? '' : `<span class="diff-file-acts">${prevBtn}<button type="button" class="mini" data-doc-open="${esc(c.path)}" data-doc-ticket="${esc(id)}">打开</button><button type="button" class="mini" data-doc-reveal="${esc(c.path)}" data-doc-ticket="${esc(id)}">定位</button></span>`;
+        return `<div class="diff-file-row"><span class="mono diff-file-path" title="${esc(c.path)}"><span style="color:${c.code.includes('M') ? 'var(--warn)' : 'var(--brand)'}">${esc(c.code)}</span> ${esc(c.path)}</span>${openActs}</div>`;
+      }).join('')
       : '<span style="color:var(--text-3)">工作区干净（改动已提交）</span>';
     const diffText = (d.diff ?? '').trim();
     const statText = (d.stat ?? '').trim();

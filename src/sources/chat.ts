@@ -125,26 +125,57 @@ function rememberInboxStat(inbox: string, stat: InboxStat): void {
   inboxStats.set(inbox, stat)
 }
 
+const chatWakeups = new Set<() => void>()
+
+/** Wakes any active Chat Source poll loop immediately so newly appended `inbox.jsonl` messages are picked up without waiting for `pollSeconds`. */
+export function notifyChatInboxWritten(): void {
+  for (const wake of [...chatWakeups]) wake()
+}
+
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.orchestrator.sources.register(chatKind), 'chat: source kind')
   ctx.effect(() => {
     const host = ctx.orchestrator.context(chatKind)
     let stopped = false
+    let wakePending = false
+    let wakeResolver: (() => void) | null = null
     const signal = new AbortController()
+    const wake = () => {
+      wakePending = true
+      if (wakeResolver) {
+        const resolve = wakeResolver
+        wakeResolver = null
+        resolve()
+      }
+    }
+    chatWakeups.add(wake)
     void (async () => {
       await host.ready.catch(() => {})
       while (!stopped && !signal.signal.aborted) {
+        wakePending = false
         await round(host)
         if (stopped || signal.signal.aborted) break
+        if (wakePending) continue
         const delayMs = (host.config<ChatConfig>(SOURCE)?.pollSeconds ?? 2) * 1000
         await new Promise<void>(resolve => {
-          const timer = setTimeout(() => { signal.signal.removeEventListener('abort', done); resolve() }, delayMs)
-          const done = () => { clearTimeout(timer); resolve() }
-          signal.signal.addEventListener('abort', done, { once: true })
+          const finish = () => {
+            clearTimeout(timer)
+            signal.signal.removeEventListener('abort', finish)
+            if (wakeResolver === finish) wakeResolver = null
+            resolve()
+          }
+          const timer = setTimeout(finish, delayMs)
+          wakeResolver = finish
+          signal.signal.addEventListener('abort', finish, { once: true })
+          if (wakePending) finish()
         })
       }
     })()
-    return () => { stopped = true; signal.abort() }
+    return () => {
+      stopped = true
+      chatWakeups.delete(wake)
+      signal.abort()
+    }
   }, 'chat: poll loop')
 }
 

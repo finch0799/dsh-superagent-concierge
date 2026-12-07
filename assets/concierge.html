@@ -165,6 +165,11 @@ button { font-family: inherit; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-3); background-clip: padding-box; }
+/* ══ 0. Simple / Pro Mode Progressive Disclosure ══ */
+html[data-ui-mode="simple"] .pro-only { display: none !important; }
+html[data-ui-mode="pro"] .simple-only { display: none !important; }
+html[data-ui-mode="simple"] .quick-bar.expanded .pro-only { display: inline-flex !important; }
+
 /* ══ 1. Primary App Rail (Desktop Application Navigation) ══ */
 .rail {
   flex: none;
@@ -1156,11 +1161,65 @@ html[data-skin="amber"] .row.me .bubble { border-color: var(--warn-line); }
   background: var(--warn-bg); border: 1px dashed var(--warn-line);
 }
 .judging {
-  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 11.5px; color: var(--info);
-  padding: 6px 12px; border-radius: 12px; background: var(--info-bg); border: 1px solid var(--info-line);
-  font-variant-numeric: tabular-nums; max-width: min(520px, 88%);
+  display: inline-flex; flex-direction: column; align-items: stretch; gap: 6px; font-size: 12px; color: var(--text);
+  padding: 8px 12px; border-radius: 12px; background: var(--surface, var(--bg-panel)); border: 1px solid var(--info-line);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .05);
+  font-variant-numeric: tabular-nums; width: auto; max-width: min(580px, 92%);
 }
-.live-head { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.judging.has-details { width: min(580px, 92%); }
+.live-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-weight: 500; min-height: 20px; }
+.live-phase {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
+  background: var(--info-bg); color: var(--info); font-size: 11px; font-weight: 600; flex: none;
+}
+.live-action { color: var(--text); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
+.live-elapsed { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; flex: none; margin-left: auto; }
+.live-toggle {
+  border: 1px solid var(--line); background: transparent; color: var(--text-2);
+  font-size: 11px; padding: 1px 7px; border-radius: 6px; cursor: pointer; flex: none;
+}
+.live-toggle:hover { background: var(--hover); color: var(--text); }
+.live-think-panel {
+  display: flex; flex-direction: column; gap: 6px; padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+.live-tools { display: flex; flex-wrap: wrap; gap: 5px; }
+.live-tool-chip {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+  padding: 2px 8px; border-radius: 999px; font-size: 11px;
+  background: var(--bg-subtle, rgba(148, 163, 184, .12)); color: var(--text-2);
+  border: 1px solid var(--line);
+}
+.live-tool-chip.active { background: var(--info-bg); color: var(--info); border-color: var(--info-line); }
+.live-tool-chip.done { opacity: .82; }
+.live-tool-chip em {
+  font-style: normal; color: var(--text-3); max-width: 180px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.live-think-body {
+  font-size: 11.5px; color: var(--text-2); line-height: 1.55;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 180px; overflow-y: auto; padding: 7px 10px; border-radius: 8px;
+  background: var(--bg-subtle, rgba(148, 163, 184, .08)); border-left: 2px solid var(--info-line);
+}
+.live-think-body.compact { max-height: 120px; }
+.live-think-body.static { max-height: 240px; }
+.live-draft-body {
+  font-size: 12px; color: var(--text); line-height: 1.55;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 140px; overflow-y: auto; padding: 6px 10px; border-radius: 8px;
+  background: var(--bg-panel); border: 1px solid var(--line);
+}
+.live-draft-tag {
+  display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 4px;
+  font-size: 10.5px; font-weight: 600; background: var(--ok-bg); color: var(--ok); vertical-align: 1px;
+}
+.live-cursor {
+  display: inline-block; width: 6px; height: 12px; margin-left: 2px; vertical-align: -2px;
+  background: var(--info); border-radius: 1px; animation: liveBlink 0.9s steps(2, start) infinite;
+}
+@keyframes liveBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.live-wait-hint { font-size: 11px; color: var(--text-3); line-height: 1.4; }
 .live-snip {
   font-size: 11.5px; color: var(--text-2); line-height: 1.5; max-width: 100%;
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
@@ -1168,9 +1227,118 @@ html[data-skin="amber"] .row.me .bubble { border-color: var(--warn-line); }
 .live-stream-strip {
   margin-top: 6px; padding: 7px 10px; border-radius: 8px;
   background: var(--info-bg); border: 1px solid var(--info-line); font-size: 11.5px; color: var(--text-2);
-  display: flex; flex-direction: column; gap: 3px;
+  display: flex; flex-direction: column; gap: 4px;
 }
-.pulse-s { width: 6px; height: 6px; border-radius: 50%; background: var(--info); animation: pulse 1.2s ease-in-out infinite; }
+.think-trace {
+  margin-bottom: 5px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg-subtle, rgba(148, 163, 184, .06)); max-width: 100%;
+  font-size: 11.5px; color: var(--text-2);
+}
+.think-trace > summary {
+  list-style: none; display: flex; align-items: center; gap: 6px;
+  padding: 5px 10px; cursor: pointer; user-select: none;
+}
+.think-trace > summary::-webkit-details-marker { display: none; }
+.think-trace-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; }
+.think-trace-chev { margin-left: auto; font-size: 11px; color: var(--text-3); }
+.think-trace[open] .think-trace-chev { display: none; }
+.think-trace-inner { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 8px; }
+.doc-artifacts {
+  display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: 100%;
+}
+.doc-art-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg-panel); box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+}
+.doc-art-info {
+  display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 180px;
+}
+.doc-art-ic { font-size: 14px; flex: none; }
+.doc-art-name { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-art-path { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-art-acts { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.inline-doc-link {
+  display: inline-flex; align-items: center; gap: 3px;
+  border: 1px solid var(--info-line); background: var(--info-bg); color: var(--brand);
+  font: inherit; font-size: .92em; padding: 1px 7px; border-radius: 6px; cursor: pointer;
+  vertical-align: baseline;
+}
+.inline-doc-link:hover { filter: brightness(0.96); }
+.diff-file-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 3px 0; border-bottom: 1px dashed var(--line); font-size: 11.5px;
+}
+.diff-file-row:last-child { border-bottom: none; }
+.diff-file-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
+.diff-file-acts { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.starter-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  width: min(600px, 100%); margin-top: 16px; text-align: left;
+}
+.starter-card {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--bg-panel);
+  color: var(--text); cursor: pointer; text-align: left; font: inherit;
+  transition: border-color .15s ease, transform .12s ease, box-shadow .15s ease;
+}
+.starter-card:hover {
+  border-color: var(--brand-line); box-shadow: 0 4px 14px rgba(15, 23, 42, .07);
+  transform: translateY(-1px);
+}
+.starter-title { font-size: 13px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 6px; }
+.starter-desc { font-size: 11.5px; color: var(--text-3); line-height: 1.45; }
+@media (max-width: 640px) { .starter-grid { grid-template-columns: 1fr; } }
+.quick-chip.quick-effort.on {
+  border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand); font-weight: 500;
+}
+.stack > .card { margin-top: 8px; }
+.inline-task-done {
+  display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 6px; padding: 6px 11px; border-radius: 9px;
+  border: 1px solid var(--line); background: var(--bg-panel);
+  font-size: 12px; color: var(--text-2); cursor: pointer;
+  transition: border-color .14s ease, background-color .14s ease;
+}
+.inline-task-done:hover { border-color: var(--brand-line); background: var(--bg-hover); }
+.itd-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.itd-meta { font-size: 11px; color: var(--text-3); }
+.itd-acts { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+.itd-act { font-size: 11px; color: var(--brand); font-weight: 500; margin-left: 2px; }
+.studio-chat-docs {
+  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto;
+  padding: 6px 14px; border-bottom: 1px solid var(--line); background: var(--bg-subtle, rgba(148, 163, 184, .06));
+}
+.studio-chat-docs[hidden] { display: none; }
+.scd-lbl { font-size: 11px; color: var(--text-3); white-space: nowrap; flex: none; }
+.scd-chip {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: none;
+  padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--bg-panel); color: var(--text-2); font-size: 11.5px; cursor: pointer;
+}
+.scd-chip:hover { border-color: var(--brand-line); color: var(--text); }
+.scd-chip.on { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand); font-weight: 600; }
+.ob-steps {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 7px 10px; border-radius: 10px; background: var(--bg-subtle, rgba(148, 163, 184, .08));
+  border: 1px solid var(--line); font-size: 11.5px; color: var(--text-3);
+}
+.ob-step { display: inline-flex; align-items: center; gap: 5px; }
+.ob-step b {
+  width: 17px; height: 17px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 10.5px; background: var(--line); color: var(--text-2);
+}
+.ob-step.on { color: var(--text); font-weight: 600; }
+.ob-step.on b { background: var(--brand); color: #fff; }
+.ob-step.done { color: var(--ok); }
+.ob-step.done b { background: var(--ok-bg); color: var(--ok); }
+.ob-step-sep { opacity: .45; }
+.ob-auto-restart {
+  display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-2);
+  cursor: pointer; user-select: none; margin-top: 2px;
+}
+.ob-auto-restart[hidden] { display: none; }
+.pulse-s { width: 6px; height: 6px; border-radius: 50%; background: var(--info); animation: pulse 1.2s ease-in-out infinite; flex: none; }
 
 /* ══ 5. Floating Composer & @ Mentions ══ */
 .composer {
@@ -2124,7 +2292,7 @@ addEventListener('unhandledrejection', (e) => {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H9.5L5 20.5V16.5H4.5A1.5 1.5 0 0 1 3 15V7a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M8 10.5h8M8 13.5h5"/></svg>
       <span class="rail-lbl">对话</span>
     </button>
-    <button class="rail-btn" data-nav="lanes" title="工作记录与待办队列">
+    <button class="rail-btn pro-only" data-nav="lanes" title="工作记录与待办队列">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4.5" rx="1.5"/><rect x="3" y="10.2" width="13" height="4.5" rx="1.5"/><rect x="3" y="16.4" width="16" height="4" rx="1.5"/></svg>
       <span class="rail-lbl">记录</span>
       <span class="rail-badge" id="railLanesBadge"></span>
@@ -2133,22 +2301,26 @@ addEventListener('unhandledrejection', (e) => {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h6M9 11h6"/></svg>
       <span class="rail-lbl">知识库</span>
     </button>
-    <button class="rail-btn" data-nav="memory" title="记忆中心：常用偏好、全局规则与任务履历">
+    <button class="rail-btn pro-only" data-nav="memory" title="记忆中心：常用偏好、全局规则与任务履历">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4a3.5 3.5 0 0 0-3.5 3.5c0 .7.2 1.3.5 1.8A3.2 3.2 0 0 0 4 12.4c0 1.4.9 2.6 2.1 3a3.3 3.3 0 0 0 3.4 4.6c1 0 1.9-.4 2.5-1.1.6.7 1.5 1.1 2.5 1.1a3.3 3.3 0 0 0 3.4-4.6c1.2-.4 2.1-1.6 2.1-3a3.2 3.2 0 0 0-2.5-3.1c.3-.5.5-1.1.5-1.8A3.5 3.5 0 0 0 14.5 4c-1 0-1.9.4-2.5 1.1C11.4 4.4 10.5 4 9.5 4z"/><path d="M12 5.1V19"/></svg>
       <span class="rail-lbl">记忆</span>
     </button>
-    <button class="rail-btn" data-nav="automation" title="自动化（定时任务 / 订阅源 / 巡检探针 / 仓库分支）">
+    <button class="rail-btn pro-only" data-nav="automation" title="自动化（定时任务 / 订阅源 / 巡检探针 / 仓库分支）">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       <span class="rail-lbl">自动化</span>
       <span class="rail-badge err" id="railAutoBadge"></span>
     </button>
-    <button class="rail-btn" data-nav="system" title="系统设置（健康状态 / 外观排版 / 模型 / 清理维护）">
+    <button class="rail-btn" data-nav="system" title="系统与模型设置（模型 / 思考强度 / 外观 / 健康状态）">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h4l2.5-6 3 12 2.5-6H20"/></svg>
-      <span class="rail-lbl">系统</span>
+      <span class="rail-lbl">设置</span>
       <span class="rail-badge err" id="railSysBadge"></span>
     </button>
   </div>
   <div class="rail-foot">
+    <button class="rail-btn" id="railModeToggle" title="切换简洁模式 / 专业工作台（展开工作记录、记忆中心与自动化）">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span class="rail-lbl" id="railModeLbl">专业版</span>
+    </button>
     <button class="rail-btn" id="railType" title="字体与字号设置">
       <span style="font-size:14px;font-weight:700;line-height:1;letter-spacing:-.02em">Aa</span>
       <span class="rail-lbl">排版</span>
@@ -2199,11 +2371,11 @@ addEventListener('unhandledrejection', (e) => {
     </button>
     <div class="tabs">
       <button class="tab on" data-view="chat">对话</button>
-      <button class="tab" data-view="lanes">记录</button>
+      <button class="tab pro-only" data-view="lanes">记录</button>
       <button class="tab" data-view="kb">知识库</button>
-      <button class="tab" data-view="memory">记忆</button>
-      <button class="tab" data-view="automation">自动</button>
-      <button class="tab" data-view="system">系统</button>
+      <button class="tab pro-only" data-view="memory">记忆</button>
+      <button class="tab pro-only" data-view="automation">自动</button>
+      <button class="tab" data-view="system">设置</button>
     </div>
     <div class="top-meta">
       <span class="running hidden" id="running"><span class="pulse"></span><span id="runningText"></span></span>
@@ -2213,9 +2385,9 @@ addEventListener('unhandledrejection', (e) => {
       <div class="sch-pop" id="schPop" hidden></div>
       <button class="mini bar-proxy" id="modelPill" title="当前部署默认模型；每个成员可单独覆盖">模型 · —</button>
       <button class="mini m-search" id="mobileSearchBtn" title="全局搜索">🔍</button>
-      <button class="mini" id="ctxWorkbenchBtn" title="选择参考文件、生成项目概览或查看当前对话容量">🧠 上下文</button>
-      <button class="mini" id="canvasToggleBtn" title="在会话右侧打开文档 / PPT 实时预览画布（支持全屏）">📄 画布</button>
-      <button class="mini" id="epochBtn" title="切换轮次或归档本轮开启新对话">第 1 轮 ▾</button>
+      <button class="mini pro-only" id="ctxWorkbenchBtn" title="选择参考文件、生成项目概览或查看当前对话容量">🧠 上下文</button>
+      <button class="mini" id="canvasToggleBtn" title="在会话右侧打开文档 / PPT 实时预览画布（支持全屏）">📄 文档画布</button>
+      <button class="mini" id="epochBtn" title="开启新对话或查看历史对话记录">新对话 ▾</button>
       <button class="mini bar-proxy" id="contextPill" title="主会话的上下文占用" hidden>上下文 —</button>
       <button class="mini bar-proxy" id="archiveBtn" title="归档当前这一代并新开会话，旧记录只读可查">归档</button>
       <button class="bar-btn bar-proxy" id="moreBtn" title="更多操作" aria-label="更多操作">⋯</button>
@@ -2260,14 +2432,16 @@ addEventListener('unhandledrejection', (e) => {
     <div class="att-preview-bar" id="attachPreviewBar"></div>
     <div class="canvas-link-bar" id="canvasLinkBar"></div>
     <div class="quick-bar" id="quickBar">
-      <button class="quick-chip" data-tpl="ctx-attach">📎 挂载文件</button>
-      <button class="quick-chip" data-tpl="roundtable">🪑 发起圆桌</button>
-      <button class="quick-chip" data-tpl="standup">📋 今日汇总</button>
-      <button class="quick-chip" data-tpl="fix">🐛 提修复单</button>
-      <button class="quick-chip" data-tpl="review">🔍 代码审查</button>
-      <button class="quick-chip" data-tpl="ops">🛠 只读排查</button>
-      <button class="quick-chip" data-tpl="canvas-ppt">📊 边聊边做 PPT</button>
-      <button class="quick-chip" data-tpl="canvas-doc">📄 边聊边改文档</button>
+      <button class="quick-chip" data-tpl="ctx-attach">📎 附带文件</button>
+      <button class="quick-chip" data-tpl="canvas-doc">📄 写文档</button>
+      <button class="quick-chip" data-tpl="canvas-ppt">📊 做 PPT</button>
+      <button class="quick-chip quick-effort" id="quickEffortBtn" type="button" title="快捷切换对话思考深度（无需重启，下条消息生效）">⚡ 思考：默认</button>
+      <button class="quick-chip pro-only" data-tpl="roundtable">🪑 发起圆桌</button>
+      <button class="quick-chip pro-only" data-tpl="standup">📋 今日汇总</button>
+      <button class="quick-chip pro-only" data-tpl="fix">🐛 提修复单</button>
+      <button class="quick-chip pro-only" data-tpl="review">🔍 代码审查</button>
+      <button class="quick-chip pro-only" data-tpl="ops">🛠 只读排查</button>
+      <button class="quick-chip simple-only" id="quickMoreBtn" type="button" title="展开或收起更多快捷指令">⋯ 更多指令</button>
     </div>
 <div class="composer-inner" id="composerInner">
       <div class="replybar" id="replybar"><span>回复</span><b id="replyTo"></b><span class="x" id="replyCancel">✕</span></div>
@@ -2417,6 +2591,7 @@ addEventListener('unhandledrejection', (e) => {
       </div>
       <div class="sys-actions" id="studioRightActs"></div>
     </div>
+    <div class="studio-chat-docs" id="studioChatDocs" hidden></div>
     <div class="studio-stage" id="studioStage">
       <div class="auto-empty">选择一个文档，或点「+ PPT / + 文档」，之后直接在左侧聊天框里说修改要求，这里就会实时更新预览。</div>
     </div>
@@ -2453,43 +2628,35 @@ addEventListener('unhandledrejection', (e) => {
     <div class="modal-head" style="margin-bottom:0">
       <div>
         <h2>模型配置</h2>
-        <div class="dnote" id="obSub">支持 OpenAI、Anthropic、Google Gemini 三大标准协议，保存重启后生效</div>
+        <div class="dnote" id="obSub">3 步快速开始：填入 API Key 保存即可对话，工作空间已自动就绪</div>
       </div>
       <button class="modal-x" id="obClose" aria-label="关闭">✕</button>
     </div>
 
-    <div class="ob-grid">
-      <label class="modal-field">
-        <span class="ob-field-head"><span>模型服务商</span></span>
-        <select id="obProvider">
-          <option value="deepseek">DeepSeek 官方（推荐）</option>
-          <option value="openai">OpenAI 官方</option>
-          <option value="anthropic">Anthropic Claude</option>
-          <option value="google">Google Gemini</option>
-          <option value="openrouter">OpenRouter 聚合网关</option>
-          <option value="siliconflow">硅基流动 SiliconFlow</option>
-          <option value="ollama">Ollama 本地模型（免 Key）</option>
-          <option value="custom">自定义兼容网关（OneAPI / NewAPI 等）</option>
-        </select>
-      </label>
-      <label class="modal-field">
-        <span class="ob-field-head"><span>接口协议</span><small class="ob-hint">可按网关覆盖</small></span>
-        <select id="obApi">
-          <option value="openai-completions">OpenAI 兼容（Chat Completions）</option>
-          <option value="openai-responses">OpenAI Responses</option>
-          <option value="anthropic-messages">Anthropic Messages</option>
-          <option value="google-generative-ai">Google Gemini</option>
-        </select>
-      </label>
+    <div class="ob-steps" id="obSteps">
+      <span class="ob-step on" id="obStep1"><b>1</b> 配置模型密钥</span>
+      <span class="ob-step-sep">→</span>
+      <span class="ob-step done" id="obStep2"><b>2</b> 工作空间已就绪</span>
+      <span class="ob-step-sep">→</span>
+      <span class="ob-step" id="obStep3"><b>3</b> 开始对话</span>
     </div>
 
     <label class="modal-field">
-      <span class="ob-field-head"><span>API Base URL</span><small class="ob-hint">留空使用默认地址</small></span>
-      <input id="obBaseUrl" class="mono" type="text" placeholder="https://api.deepseek.com/v1" />
+      <span class="ob-field-head"><span>模型服务商</span><small class="ob-hint">选好厂商后填 API Key 即可开始</small></span>
+      <select id="obProvider">
+        <option value="deepseek">DeepSeek 官方（推荐）</option>
+        <option value="openai">OpenAI 官方</option>
+        <option value="anthropic">Anthropic Claude</option>
+        <option value="google">Google Gemini</option>
+        <option value="openrouter">OpenRouter 聚合网关</option>
+        <option value="siliconflow">硅基流动 SiliconFlow</option>
+        <option value="ollama">Ollama 本地模型（免 Key）</option>
+        <option value="custom">自定义兼容网关（OneAPI / NewAPI 等）</option>
+      </select>
     </label>
 
     <label class="modal-field">
-      <span class="ob-field-head"><span>API Key</span><small class="ob-hint">仅保存于本地，留空保持不变</small></span>
+      <span class="ob-field-head"><span>API Key</span><small class="ob-hint">仅保存于本地，留空保持不变 · <a id="obKeyHelpLink" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">获取 Key ↗</a></small></span>
       <div class="ob-pw-row">
         <input id="obApiKey" class="mono" type="password" autocomplete="off" placeholder="sk-..." />
         <button type="button" class="mini ob-icon-btn" id="obEyeBtn" aria-label="显示或隐藏密钥" title="显示或隐藏密钥"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -2506,11 +2673,39 @@ addEventListener('unhandledrejection', (e) => {
       <datalist id="obModelList"></datalist>
     </div>
 
+    <label class="modal-field">
+      <span class="ob-field-head"><span>思考强度（Reasoning Effort）</span><small class="ob-hint">控制推理模型的思考深度与响应速度</small></span>
+      <select id="obReasoningEffort">
+        <option value="">默认（跟随模型）</option>
+        <option value="off">关闭（最快响应，不输出长思考链）</option>
+        <option value="minimal">极简思考（minimal）</option>
+        <option value="low">轻量思考（low，推荐日常使用）</option>
+        <option value="medium">适中思考（medium，均衡）</option>
+        <option value="high">深度思考（high，复杂推理）</option>
+        <option value="xhigh">超深思考（xhigh）</option>
+      </select>
+    </label>
+
     <details class="ob-adv" id="obAdvDetails">
       <summary>
-        <span>高级设置：网络代理</span>
-        <span class="ob-adv-badge" id="obProxyBadge" hidden>已配置</span>
+        <span>高级设置：接口协议、自定义地址与代理</span>
+        <span class="ob-adv-badge" id="obProxyBadge" hidden>已自定义</span>
       </summary>
+      <div class="ob-grid" style="margin-top:8px">
+        <label class="modal-field">
+          <span class="ob-field-head"><span>接口协议</span><small class="ob-hint">默认自动匹配</small></span>
+          <select id="obApi">
+            <option value="openai-completions">OpenAI 兼容（Chat Completions）</option>
+            <option value="openai-responses">OpenAI Responses</option>
+            <option value="anthropic-messages">Anthropic Messages</option>
+            <option value="google-generative-ai">Google Gemini</option>
+          </select>
+        </label>
+        <label class="modal-field">
+          <span class="ob-field-head"><span>API Base URL</span><small class="ob-hint">留空使用默认地址</small></span>
+          <input id="obBaseUrl" class="mono" type="text" placeholder="https://api.deepseek.com/v1" />
+        </label>
+      </div>
       <div class="ob-grid" style="margin-top:8px">
         <label class="modal-field">
           <span class="ob-field-head"><span>HTTP / SOCKS 代理</span><small class="ob-hint">留空直连</small></span>
@@ -2524,6 +2719,10 @@ addEventListener('unhandledrejection', (e) => {
     </details>
 
     <div class="ob-test-res" id="obTestRes"></div>
+    <label class="ob-auto-restart" id="obAutoRestartRow" hidden>
+      <input type="checkbox" id="obAutoRestart" checked />
+      <span>保存后自动重启引擎并立即生效（推荐）</span>
+    </label>
     <div class="modal-foot ob-foot">
       <button type="button" class="ghost2 ob-icon-btn" id="obPickWs" style="margin-right:auto" title="切换或添加项目工作区目录"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg><span>项目文件夹</span></button>
       <button type="button" id="obTestBtn">测试连通</button>
@@ -2685,12 +2884,57 @@ function durText(ms) {
   const h = Math.floor(m / 60), mm = m % 60;
   return mm ? `${h} 小时 ${mm} 分` : `${h} 小时`;
 }
-/** 一张票从接单到现在（或结束）花了多久；执行中的票每次轮询都会重新算，所以它是活的。 */
+/** 与服务端的时钟偏移（ms），避免本地与服务端时间略差导致计时跳变或为负。 */
+let serverClockOffsetMs = 0;
+function syncServerClock(serverNow) {
+  const n = Number(serverNow);
+  if (!Number.isFinite(n) || n <= 0) return;
+  const diff = n - Date.now();
+  // 只在合理范围内平滑同步（避免异常时间把客户端时间拉偏）
+  if (Math.abs(diff) < 3_600_000) serverClockOffsetMs = diff;
+}
+function syncedNow() { return Date.now() + serverClockOffsetMs; }
+/** 思考强度枚举的中文标签与下拉选项。 */
+const EFFORT_LABELS = {
+  '': '默认（跟随模型）',
+  off: '关闭（最快响应）',
+  minimal: '极简（minimal）',
+  low: '轻量（low）',
+  medium: '适中（medium）',
+  high: '深度（high）',
+  xhigh: '超深（xhigh）',
+  max: '极致（max）',
+};
+const EFFORT_SHORT = {
+  off: '关闭思考',
+  minimal: '极简思考',
+  low: '轻量思考',
+  medium: '适中思考',
+  high: '深度思考',
+  xhigh: '超深思考',
+  max: '极致思考',
+};
+function effortLabel(effort) {
+  const k = String(effort || '').trim().toLowerCase();
+  return EFFORT_SHORT[k] || k || '';
+}
+function effortSelectOptions(defaultText) {
+  return [
+    { value: '', label: defaultText || EFFORT_LABELS[''] },
+    { value: 'off', label: EFFORT_LABELS.off },
+    { value: 'minimal', label: EFFORT_LABELS.minimal },
+    { value: 'low', label: EFFORT_LABELS.low },
+    { value: 'medium', label: EFFORT_LABELS.medium },
+    { value: 'high', label: EFFORT_LABELS.high },
+    { value: 'xhigh', label: EFFORT_LABELS.xhigh },
+  ];
+}
+/** 一张票从接单到现在（或结束）花了多久；执行中的票每次轮询与秒级计时器都会重算，所以它是活的。 */
 function durOf(t) {
   const from = Date.parse(t.createdAt);
   if (isNaN(from)) return '';
   const live = tone(t.stage) === 'active';
-  const to = live ? Date.now() : Date.parse(t.updatedAt ?? t.createdAt);
+  const to = live ? syncedNow() : Date.parse(t.updatedAt ?? t.createdAt);
   if (isNaN(to) || to < from) return '';
   return durText(to - from);
 }
@@ -2726,12 +2970,12 @@ function durSplit(t) {
   const starts = (t.steps ?? []).filter(s => s.kind === 'started').map(s => Date.parse(s.at)).filter(n => !isNaN(n));
   if (isNaN(created) || !starts.length) return {};
   const live = tone(t.stage) === 'active';
-  const end = live ? Date.now() : Date.parse(t.updatedAt ?? t.createdAt);
+  const end = live ? syncedNow() : Date.parse(t.updatedAt ?? t.createdAt);
   return { wait: durText(starts[0] - created), work: isNaN(end) ? '' : durText(end - starts[starts.length - 1]) };
 }
 const dayKey = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
-/** 从某个时间点到现在等了多少秒（评估中的消息用）。 */
-const waitSec = iso => { const t = Date.parse(iso); return isNaN(t) ? 0 : Math.max(0, Math.round((Date.now() - t) / 1000)); };
+/** 从某个时间点到现在等了多少秒（评估中的消息用，按服务端时钟校准）。 */
+const waitSec = iso => { const t = Date.parse(iso); return isNaN(t) ? 0 : Math.max(0, Math.floor((syncedNow() - t) / 1000)); };
 function dayLabel(iso) {
   const d = new Date(iso); if (isNaN(d.getTime())) return '';
   const now = new Date();
@@ -2767,9 +3011,9 @@ function hasStreamSelection() {
 
 function renderChatMd(text) {
   let html = renderRichMd(text);
-  // Protect <pre>...</pre>, <code>...</code>, and <a>...</a> subtrees from @mention chips and bare-URL auto-linking.
+  // Protect <pre>...</pre>, <code>...</code>, <a>...</a>, and <button>...</button> subtrees from @mention chips and bare-URL auto-linking.
   const kept = [];
-  html = html.replace(/<(pre|code|a)\b[\s\S]*?<\/\1>/gi, m => {
+  html = html.replace(/<(pre|code|a|button)\b[\s\S]*?<\/\1>/gi, m => {
     const idx = kept.push(m) - 1;
     return `\u0000HTMLKEEP${idx}\u0000`;
   });
@@ -2781,6 +3025,75 @@ function renderChatMd(text) {
   html = html.replace(/\u0000HTMLKEEP(\d+)\u0000/g, (_, i) => kept[Number(i)] || '');
   html = html.replace(/<pre><code>/g, '<pre><button class="code-copy" type="button">复制</button><code>');
   return html;
+}
+
+const DOC_ARTIFACT_EXT_RE = /\.(?:md|markdown|html|htm|docx|pptx|xlsx|pdf|txt|csv)$/i;
+const DOC_PREVIEWABLE_EXT_RE = /\.(?:md|markdown|html|htm|txt|csv|json)$/i;
+function isPreviewableDocPath(p) { return DOC_PREVIEWABLE_EXT_RE.test(String(p || '').trim()); }
+function docIconOf(p) {
+  const s = String(p || '').toLowerCase();
+  if (s.endsWith('.deck.md') || s.endsWith('.pptx')) return '📊';
+  if (s.endsWith('.html') || s.endsWith('.htm')) return '🌐';
+  if (s.endsWith('.xlsx') || s.endsWith('.csv')) return '📈';
+  if (s.endsWith('.pdf') || s.endsWith('.docx')) return '📑';
+  return '📄';
+}
+function cleanCandidateDocPath(raw) {
+  let p = String(raw || '').trim();
+  p = p.replace(/^['"`(（【《\[]+/, '').replace(/['"`）)】》\].,;!?，。；！？]+$/, '').trim();
+  if (!p || p.length > 260) return '';
+  if (/^(?:https?|mailto|data|javascript|file):/i.test(p) || p.startsWith('#')) return '';
+  if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(p)) return '';
+  if (!DOC_ARTIFACT_EXT_RE.test(p)) return '';
+  if (/[\r\n<>|?*]/.test(p)) return '';
+  return p.replace(/^\.[\\/]/, '');
+}
+/** 从助手回复文本中提取产出或引用的本地文档路径（如 `docs/report.md` / `G:\...\summary.md`），去重最多 6 条。 */
+function extractDocArtifacts(text) {
+  const src = String(text || '');
+  if (!src || !/\.(?:md|markdown|html|htm|docx|pptx|xlsx|pdf|txt|csv)\b/i.test(src)) return [];
+  const seen = new Set();
+  const out = [];
+  const push = (raw, label) => {
+    const clean = cleanCandidateDocPath(raw);
+    if (!clean) return;
+    const key = clean.replace(/\\/g, '/').toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    const parts = clean.replace(/\\/g, '/').split('/').filter(Boolean);
+    const base = parts.at(-1) || clean;
+    out.push({ path: clean, name: base, label: (label && label.trim() && label.trim() !== clean) ? label.trim() : base });
+  };
+  for (const m of src.matchAll(/\[([^\]]{1,80})\]\(([^)\s]+)\)/g)) push(m[2], m[1]);
+  for (const m of src.matchAll(/`([^`\r\n]{2,260})`/g)) {
+    const inner = m[1].trim();
+    if (!/\s{2,}/.test(inner)) push(inner, '');
+  }
+  for (const m of src.matchAll(/(?:^|[\s:：,，(（"'\[])((?:[A-Za-z]:[\\/]|[A-Za-z0-9_\u4e00-\u9fa5.-]+[\\/])?[^\s`"'<>|?*()（）\[\]【】]+\.(?:md|markdown|html|htm|docx|pptx|xlsx|pdf|txt|csv))(?=$|[\s,，。；;!?！？)）"'\]])/gim)) {
+    push(m[1], '');
+  }
+  return out.slice(0, 6);
+}
+function renderDocArtifactsBar(text, ticketId) {
+  const docs = extractDocArtifacts(text);
+  if (!docs.length) return '';
+  const tkAttr = ticketId ? ` data-doc-ticket="${esc(ticketId)}"` : '';
+  return `<div class="doc-artifacts">${docs.map(d => {
+    const previewable = isPreviewableDocPath(d.path);
+    const showSub = d.path.replace(/\\/g, '/') !== d.name;
+    return `<div class="doc-art-card">
+      <div class="doc-art-info" title="${esc(d.path)}">
+        <span class="doc-art-ic">${docIconOf(d.path)}</span>
+        <span class="doc-art-name">${esc(d.name)}</span>
+        ${showSub ? `<span class="doc-art-path mono">${esc(d.path)}</span>` : ''}
+      </div>
+      <div class="doc-art-acts">
+        ${previewable ? `<button type="button" class="mini brand" data-doc-preview="${esc(d.path)}"${tkAttr}>预览</button>` : ''}
+        <button type="button" class="mini" data-doc-open="${esc(d.path)}"${tkAttr}>系统打开</button>
+        <button type="button" class="mini" data-doc-reveal="${esc(d.path)}"${tkAttr} title="在系统文件管理器中定位该文件">所在目录</button>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
 }
 
 function renderMetaBar(meta, anchorId) {
@@ -2852,6 +3165,7 @@ function syncPrefsFromServer(prefs) {
   if (prefs.themePref && window.__setThemePref) window.__setThemePref(prefs.themePref, true);
   if (prefs.font && window.__setFont) window.__setFont(prefs.font, true);
   if (prefs.fontSize && window.__setFontSize) window.__setFontSize(prefs.fontSize, true);
+  if (prefs.uiMode && window.__setUiMode) window.__setUiMode(prefs.uiMode, false);
   if (prefs.align) {
     const v = prefs.align === 'left' ? 'left' : 'center';
     document.documentElement.setAttribute('data-align', v);
@@ -2995,18 +3309,23 @@ function renderChat(forceRedraw = false) {
   const mergedSent = [...sent, ...localPending];
 
   if (!mergedSent.length && !replies.length) {
-    const gitOk = state.ready?.hasGit !== false;
+    const wsName = ws()?.name || '当前文件夹';
+    const starters = [
+      { ic: '📂', title: '读懂这个文件夹', desc: '梳理目录结构与核心文件内容，快速上手', prompt: '请先浏览当前工作目录的结构，用通俗清晰的语言帮我总结里面有哪些主要文件和核心内容。' },
+      { ic: '📝', title: '帮我写一份方案文档', desc: '生成结构化 Markdown 文档，并在右侧直接预览', prompt: '请帮我在当前目录起草一份清晰的项目方案文档（保存为 Markdown 文件），完成后给出核心要点。' },
+      { ic: '📊', title: '制作一份汇报 PPT', desc: '生成分页演示稿大纲，支持在线放映与导出', prompt: '请帮我制作一份结构清晰的主题汇报演示稿（保存为 .deck.md 幻灯片文件），包含封面、核心观点和行动计划。' },
+      { ic: '🔍', title: '排查问题 / 整理资料', desc: '检查当前目录中的待办、报错或待整理事项', prompt: '请帮我检查当前目录中是否存在明显的问题、遗漏或待整理事项，并按优先级列出建议清单。' },
+    ];
     stream.innerHTML = earlier + `<div class="hero">
       <div class="hero-mark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-4 4v-4H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/></svg></div>
-      <h1>${c.kind === 'group' ? '#' + esc(c.name) : esc(c.name)}</h1>
+      <h1>你好，今天想一起完成什么？</h1>
       <p>${c.kind === 'group'
-        ? '直接说出目标，助手会自动安排处理；输入 @ 可指定成员或选择文件；点「发起圆桌」可让多位成员一起讨论。'
-        : '单聊模式，消息会直接发给该成员处理。'}</p>
-      <ul>
-        <li>${gitOk ? '修改代码时支持自动在独立分支完成，不影响主分支' : '将在所选目录中直接协助你处理文件与任务'}</li>
-        <li>输入 <code>/remember 内容</code>，随时记下常用偏好</li>
-        <li>点击任务卡片可查看完整过程与结果</li>
-      </ul>
+        ? `当前工作目录：<b>${esc(wsName)}</b>。直接用自然语言说出目标，或点击下方任一示例快速体验。`
+        : `正在与「${esc(c.name)}」单独对话，消息会直接交由它处理。`}</p>
+      <div class="starter-grid">${starters.map(s => `<button type="button" class="starter-card" data-starter-prompt="${esc(s.prompt)}">
+        <span class="starter-title"><span>${s.ic}</span><span>${esc(s.title)}</span></span>
+        <span class="starter-desc">${esc(s.desc)}</span>
+      </button>`).join('')}</div>
     </div>`;
     return;
   }
@@ -3030,12 +3349,10 @@ function renderChat(forceRedraw = false) {
       const names = (it.roles ?? []).filter(Boolean);
       const who = it.o.scheduled ? `⏱ 定时任务 · ${it.o.scheduled}` : (names.length ? `我 → ${names.join('、')}` : '我');
       parts.push(row('me', it.o.display ?? stripHeader(it.o.text), it.at, null, prev, who, it.o.scheduled ? 'sched' : '', it.o.id, it.o.meta));
-      if (it.o.sending) parts.push(`<div class="orphan-wrap"><div class="judging"><span class="pulse-s"></span>正在发送并排队派单…</div></div>`);
+      if (it.o.sending) parts.push(`<div class="orphan-wrap"><div class="judging" data-since="${esc(it.at)}"><div class="live-head"><span class="pulse-s"></span><span class="live-phase">发送中</span><span class="live-action">正在送达助手…</span><span class="live-elapsed">已用 0 秒</span></div></div></div>`);
       else if (it.o.judging) {
         const wsSec = waitSec(it.at);
-        const hint = wsSec > 20 ? '（正在等待模型响应或前方任务出队）' : '';
-        parts.push(`<div class="orphan-wrap"><div class="judging" data-since="${esc(it.at)}">
-          <span class="pulse-s"></span>协调者评估中 · 已等 ${wsSec} 秒${hint}</div></div>`);
+        parts.push(`<div class="orphan-wrap"><div class="judging" data-since="${esc(it.at)}"><div class="live-head"><span class="pulse-s"></span><span class="live-phase">处理中</span><span class="live-action">正在理解你的需求…</span><span class="live-elapsed">已用 ${esc(durText(wsSec * 1000))}</span></div></div></div>`);
       }
       if (it.o.orphan) {
         const noApi = state.ready && state.ready.apiConfigured === false && !modelCatalog?.default;
@@ -3053,17 +3370,22 @@ function renderChat(forceRedraw = false) {
 
     if (t && !shownCard.has(t.id)) {
       shownCard.add(t.id);
-      parts.push(row('bot', it.o.text, it.at, quote, prev, senderOf(t), '', it.o.id));
-      parts.push(`<div class="row bot"><div class="av" style="--role:${esc(senderColor(t))}">${esc(senderOf(t)[0])}</div><div class="stack">${card(t)}</div></div>`);
+      const isSimple = document.documentElement.getAttribute('data-ui-mode') !== 'pro';
+      // 简洁模式下已完成的单任务收敛为紧凑 1 行任务摘要条，避免在回复流里再插一张大卡片造成割裂；进行中/待确认/异常及专业模式下保持完整任务卡（并与回复共用同一头像堆叠）。
+      const inlineTaskHtml = (isSimple && t.stage === 'ended')
+        ? `<div class="inline-task-done" data-detail="${esc(t.id)}"><span class="itd-dot"></span><b>${esc(t.title)}</b><span class="itd-meta">已完成${durOf(t) ? ' · ' + esc(durOf(t)) : ''}</span><span class="itd-acts"><button type="button" class="mini" data-view-diff="${esc(t.id)}">查看改动</button><button type="button" class="mini" data-rollback-ticket="${esc(t.id)}">一键撤回</button><span class="itd-act">详情 ▸</span></span></div>`
+        : card(t);
+      parts.push(row('bot', it.o.text, it.at, quote, prev, senderOf(t), '', it.o.id, null, t.id, inlineTaskHtml));
       prev = 'card';
       if (t.stage === 'ended' && !endedShown.has(t.id)) {
         endedShown.add(t.id);
-        parts.push(doneBar(t, false)); prev = '';
+        if (!isSimple) parts.push(doneBar(t, false));
+        prev = '';
       }
       continue;
     }
     const bad = t && ['person/blocked','person/failed','person/delivery'].includes(t.stage);
-    parts.push(row('bot', it.o.text, it.at, quote, prev, t ? senderOf(t) : '协调者', it.o.ignored ? 'ignored' : '', it.o.id));
+    parts.push(row('bot', it.o.text, it.at, quote, prev, t ? senderOf(t) : '协调者', it.o.ignored ? 'ignored' : '', it.o.id, null, t ? t.id : ''));
     prev = 'bot';
     if (t && t.stage === 'ended' && !endedShown.has(t.id)) {
       endedShown.add(t.id);
@@ -3075,6 +3397,7 @@ function renderChat(forceRedraw = false) {
     }
   }
   stream.innerHTML = earlier + parts.join('');
+  if (typeof paintLiveFeedback === 'function') paintLiveFeedback();
 }
 
 /** 消息头是我们自己加的元信息，气泡里不显示。 */
@@ -3119,7 +3442,7 @@ function senderColor(ticket) {
   return safeColor(roleOfTicket(ticket)?.color, 'var(--brand)');
 }
 
-function row(side, text, at, quote, prev, who, cls, msgId, meta) {
+function row(side, text, at, quote, prev, who, cls, msgId, meta, ticketId, extraHtml) {
   const dq = quote ? `<div style="display:flex;justify-content:${side === 'me' ? 'flex-end' : 'flex-start'}">${quote}</div>` : '';
   const nm = who && (side === 'bot' || who !== '我') ? `<span class="sender">${esc(who)}</span>` : '';
   const anchorId = msgId ? String(msgId) : String(at ?? '') + '|' + side;
@@ -3128,9 +3451,11 @@ function row(side, text, at, quote, prev, who, cls, msgId, meta) {
   const badge = /\bignored\b/.test(cls || '') ? `<span class="nodispatch" title="没派单 · 理由就是它上面那句">!</span>` : '';
   const bodyHtml = side === 'bot' ? renderChatMd(text) : atChips(esc(text));
   const metaHtml = side === 'me' && meta ? renderMetaBar(meta, anchorId) : '';
+  const docsHtml = side === 'bot' && typeof renderDocArtifactsBar === 'function' ? renderDocArtifactsBar(text, ticketId || '') : '';
+  const traceHtml = side === 'bot' && typeof renderCompletedTraceHtml === 'function' ? renderCompletedTraceHtml(anchorId) : '';
   return `<div class="row ${side}${cls ? ' ' + cls : ''}" data-id="${esc(anchorId)}">
     <div class="av ${side}" style="${side === 'me' ? '' : '--role:' + colorOf(who ?? 'bot')}">${side === 'me' ? '我' : esc((who ?? 'B')[0])}</div>
-    <div class="stack">${nm}${dq}<div class="bubble${side === 'bot' ? ' md' : ''}">${badge}${bodyHtml}</div>${metaHtml}<div class="msg-foot"><span class="stamp">${hhmm(at)}</span><span class="msg-acts"><button class="msg-act" data-copy-msg="${esc(anchorId)}">复制</button><button class="msg-act" data-quote-msg="${esc(anchorId)}">引用</button><button class="msg-act" data-kb-msg="${esc(anchorId)}">🏷 留存</button><button class="msg-act" data-mem-msg="${esc(anchorId)}">📌 存为记忆</button></span></div></div>
+    <div class="stack">${nm}${dq}${traceHtml}<div class="bubble${side === 'bot' ? ' md' : ''}">${badge}${bodyHtml}</div>${docsHtml}${extraHtml || ''}${metaHtml}<div class="msg-foot"><span class="stamp">${hhmm(at)}</span><span class="msg-acts"><button class="msg-act" data-copy-msg="${esc(anchorId)}">复制</button><button class="msg-act" data-quote-msg="${esc(anchorId)}">引用</button><button class="msg-act" data-kb-msg="${esc(anchorId)}">🏷 留存</button><button class="msg-act" data-mem-msg="${esc(anchorId)}">📌 存为记忆</button></span></div></div>
   </div>`;
 }
 
@@ -3167,13 +3492,14 @@ function card(t) {
       <div class="card-line">
         ${wait ? `<span class="waiting">${esc(wait)}</span>`
           : t.stage === 'working/queued' ? `<span class="dur q">排队中${aheadOf(t) ? `（前面 ${aheadOf(t)} 个）` : ''}</span>`
-          : dur ? `<span class="dur ${tn === 'active' ? 'on' : 'done'}">⏱ ${esc(dur)}${tn === 'active' ? '…' : ''}</span>` : ''}
+          : dur ? `<span class="dur ${tn === 'active' ? 'on' : 'done'}"${tn === 'active' ? ` data-since="${esc(t.createdAt)}"` : ''}>⏱ ${esc(dur)}${tn === 'active' ? '…' : ''}</span>` : ''}
         ${t.name ? `<span>${esc(t.name)}</span>` : ''}
         <span>${hhmm(t.updatedAt ?? t.createdAt)}</span>
       </div>
     </div>
     <div class="card-foot"><button class="mini" data-detail="${esc(t.id)}">详情</button>
       <button class="mini brand" data-reply="${esc(t.id)}">追问</button>
+      ${tn !== 'active' ? `<button class="mini" data-view-diff="${esc(t.id)}">查看改动</button><button class="mini" data-rollback-ticket="${esc(t.id)}">撤回</button>` : ''}
       ${tn === 'active' ? `<button class="mini danger" data-stop="${esc(t.id)}">停止</button>` : ''}</div>
   </div>`;
 }
@@ -3487,6 +3813,7 @@ async function load(force) {
       next.workspaces.length, next.channels.length, wsId, chId, view, reqEpoch,
       (next.schedules ?? []).map(x => x.id + x.status + (x.lastAt ?? '')).join(',')]);
     dot.classList.remove('off'); $('dockDot')?.classList.remove('off'); $('railDot')?.classList.remove('off'); conn.textContent = '已连接';
+    if (next.serverNow && typeof syncServerClock === 'function') syncServerClock(next.serverNow);
     state = next;
     if (!wsId) wsId = state.workspaces[0]?.id ?? null;
     if (!chId || !state.channels.some(c => c.id === chId && c.workspaceId === wsId)) {
@@ -3495,6 +3822,7 @@ async function load(force) {
     }
     if (typeof trackTicketNotifications === 'function') trackTicketNotifications(state.tickets);
     if (state.liveActivity && typeof applyLiveActivity === 'function') applyLiveActivity(state.liveActivity);
+    if (typeof captureCompletedTrace === 'function') captureCompletedTrace(state.replies);
     if (!force && s === sig) {
       if (view === 'chat') refreshCards();
       else if (view === 'lanes') renderLanes();
@@ -3875,17 +4203,78 @@ function paintModels() {
   const pill = document.getElementById("modelPill");
   if (!pill) return;
   const def = modelCatalog?.default;
-  pill.textContent = def ? "模型 · " + def.model : "模型 · 未配置";
+  const effTag = def?.reasoningEffort ? " · " + effortLabel(def.reasoningEffort) : "";
+  pill.textContent = def ? "模型 · " + def.model + effTag : "模型 · 未配置";
   const names = (modelCatalog?.groups ?? []).flatMap(g => (g.models ?? []).map(m => m.id));
-  pill.title = def ? "部署默认：" + def.provider + "/" + def.model + (names.length ? "（可选 " + names.length + " 个；成员可单独覆盖）" : "") : "还没有配置模型";
+  pill.title = def ? "部署默认：" + def.provider + "/" + def.model + (def.reasoningEffort ? "（思考强度：" + effortLabel(def.reasoningEffort) + "）" : "") + (names.length ? "（可选 " + names.length + " 个；成员可单独覆盖）" : "") : "还没有配置模型";
   // 每个成员实际生效的模型写进 title，点成员时能一眼看出差异
   for (const node of nav.querySelectorAll("[data-ch]")) {
     const id = node.dataset.ch;
     const c = (state.channels ?? []).find(x => x.id === id);
     const role = c && c.kind === "dm" ? (state.roles ?? []).find(r => r.id === c.roleIds[0]) : null;
-    if (role?.model) node.title = "模型：" + role.model.model;
+    if (role?.model) node.title = "模型：" + role.model.model + (role.model.reasoningEffort ? " · " + effortLabel(role.model.reasoningEffort) : "");
   }
+  paintQuickEffortPill();
 }
+
+/** 更新输入框工具栏「思考档位」快捷胶囊文本与激活态。 */
+function paintQuickEffortPill() {
+  const btn = document.getElementById("quickEffortBtn");
+  if (!btn) return;
+  const ov = modelCatalog?.overrides?.evalModel;
+  const eff = ov?.reasoningEffort || modelCatalog?.default?.reasoningEffort || "";
+  const map = {
+    "": { ic: "⚡", txt: "思考：默认" },
+    off: { ic: "⚡", txt: "思考：快速" },
+    minimal: { ic: "⚡", txt: "思考：极简" },
+    low: { ic: "💡", txt: "思考：轻量" },
+    medium: { ic: "🧠", txt: "思考：适中" },
+    high: { ic: "🔥", txt: "思考：深度" },
+    xhigh: { ic: "🔥", txt: "思考：超深" },
+  };
+  const spec = map[eff] || { ic: "🧠", txt: "思考：" + effortLabel(eff) };
+  btn.textContent = spec.ic + " " + spec.txt;
+  btn.classList.toggle("on", Boolean(ov?.reasoningEffort));
+  btn.title = ov?.reasoningEffort
+    ? `当前主对话思考强度：${effortLabel(ov.reasoningEffort)}（点击切换）`
+    : "快捷切换主对话思考深度（立即生效，无需重启）";
+}
+
+async function quickSwitchEvalEffort(effort) {
+  if (!modelCatalog) await loadModels();
+  const def = modelCatalog?.default;
+  const cur = modelCatalog?.overrides?.evalModel;
+  if (!def?.provider && !cur?.provider) {
+    showToast("请先配置模型 API Key", "err");
+    void openOnboardingWizard();
+    return;
+  }
+  const provider = cur?.provider || def.provider;
+  const model = cur?.model || def.model;
+  const nextModel = effort ? { provider, model, reasoningEffort: effort } : null;
+  const out = await autoCall('/concierge/model-overrides', { target: 'eval', model: nextModel });
+  if (out === undefined) return;
+  if (out?.error) { showToast(out.error, 'err'); return; }
+  modelCatalog = null;
+  await loadModels();
+  if (view === 'system') void renderSystem();
+  showToast(out?.note || (effort ? `已切换为「${effortLabel(effort)}」，下条消息生效` : "已恢复默认思考强度"), "ok");
+}
+
+document.getElementById("quickEffortBtn")?.addEventListener("click", e => {
+  e.preventDefault();
+  e.stopPropagation();
+  const rect = e.currentTarget.getBoundingClientRect();
+  const curEff = modelCatalog?.overrides?.evalModel?.reasoningEffort || "";
+  const mark = id => (curEff === id ? "✓ " : "　 ");
+  openMenu(rect.left, Math.max(12, rect.top - 180), [
+    { label: mark("") + "默认（跟随模型）", onClick: () => void quickSwitchEvalEffort("") },
+    { label: mark("off") + "⚡ 快速响应（关闭思考）", onClick: () => void quickSwitchEvalEffort("off") },
+    { label: mark("low") + "💡 轻量思考（low）", onClick: () => void quickSwitchEvalEffort("low") },
+    { label: mark("medium") + "🧠 适中思考（medium）", onClick: () => void quickSwitchEvalEffort("medium") },
+    { label: mark("high") + "🔥 深度思考（high）", onClick: () => void quickSwitchEvalEffort("high") },
+  ]);
+});
 
 /** 读一次模型目录，把顶栏的 pill 刷成"当前默认"。 */
 async function loadModels() {
@@ -3898,29 +4287,53 @@ async function loadModels() {
   try { return await modelsLoading; } finally { modelsLoading = null; }
 }
 
-/** 成员编辑弹窗里可选模型：留空表示跟随部署默认。返回 undefined 表示没改。 */
-async function pickMemberModel(role) {
+function buildModelSelectOptions() {
   const groups = modelCatalog?.groups ?? [];
   const flat = groups.flatMap(g => (g.models ?? []).map(m => ({ id: m.id, name: m.name ?? m.id, provider: g.id })));
-  if (!flat.length) { showToast("没有可选的模型：先在 profile 中配好 provider", "err"); return undefined; }
+  const def = modelCatalog?.default;
+  if (def && !flat.some(m => m.provider === def.provider && m.id === def.model)) {
+    flat.unshift({ id: def.model, name: def.model, provider: def.provider });
+  }
+  return { groups, flat };
+}
+
+/** 成员编辑弹窗里可选模型与思考强度：留空表示跟随部署默认。返回 undefined 表示没改。 */
+async function pickMemberModel(role) {
+  const { groups, flat } = buildModelSelectOptions();
+  if (!flat.length) { showToast("没有可选的模型：先在模型设置中配好 provider", "err"); return undefined; }
+  const def = modelCatalog?.default;
   const current = role?.model ? `${role.model.provider}::${role.model.model}` : "";
+  const curEffort = role?.model?.reasoningEffort || "";
   const options = [
-    { value: "", label: "跟随部署默认" + (modelCatalog?.default ? `（${modelCatalog.default.model}）` : "") },
+    { value: "", label: "跟随部署默认" + (def ? `（${def.model}）` : "") },
     ...flat.map(m => ({ value: `${m.provider}::${m.id}`, label: `${m.name} (${m.provider}/${m.id})` })),
   ];
   const r = await openModal({
-    title: `为「${role.name}」选择模型`,
+    title: `为「${role.name}」选择模型与思考强度`,
     message: "仅对之后新建的工单会话生效，正在运行的任务不受影响。",
-    okText: "保存模型",
-    fields: [{ label: "模型路由", type: "select", value: current, options }],
+    okText: "保存设置",
+    fields: [
+      { label: "模型路由", type: "select", value: current, options },
+      { label: "思考强度（可选）", type: "select", value: curEffort, options: effortSelectOptions("跟随模型默认") },
+    ],
   });
   if (!r) return undefined;
   const val = String(r.f0 || "").trim();
-  if (!val) return null;
-  const idx = val.indexOf("::");
-  if (idx > 0) return { provider: val.slice(0, idx), model: val.slice(idx + 2) };
-  const hit = flat.find(m => m.id === val) ?? flat.find(m => m.name === val);
-  return { provider: hit?.provider ?? groups[0].id, model: hit?.id ?? val };
+  const effort = String(r.f1 || "").trim().toLowerCase();
+  if (!val && !effort) return null;
+  let provider = def?.provider || groups[0]?.id || "";
+  let model = def?.model || flat[0]?.id || "";
+  if (val) {
+    const idx = val.indexOf("::");
+    if (idx > 0) { provider = val.slice(0, idx); model = val.slice(idx + 2); }
+    else {
+      const hit = flat.find(m => m.id === val) ?? flat.find(m => m.name === val);
+      provider = hit?.provider ?? provider;
+      model = hit?.id ?? val;
+    }
+  }
+  if (!provider || !model) return null;
+  return effort ? { provider, model, reasoningEffort: effort } : { provider, model };
 }
 
 /** 成员编辑弹窗里可选模型：留空表示跟随部署默认。返回 null 表示清掉覆盖。 */
@@ -3935,7 +4348,63 @@ async function setRoleModel(roleId) {
   await saveStore(next);
   await load(true);
   if (view === 'system') void renderSystem();
-  showToast(picked ? `已为「${role.name}」设置模型：${picked.model}` : `「${role.name}」已改回跟随部署默认`, "ok");
+  showToast(picked
+    ? `已为「${role.name}」设置模型：${picked.model}${picked.reasoningEffort ? ' · ' + effortLabel(picked.reasoningEffort) : ''}`
+    : `「${role.name}」已改回跟随部署默认`, "ok");
+}
+
+/** 配置主协调者（eval）或默认执行器（executor）的独立模型与思考强度，保存后立即生效。 */
+async function setSystemModelOverride(target) {
+  if (!modelCatalog) await loadModels();
+  const { groups, flat } = buildModelSelectOptions();
+  if (!flat.length) { showToast("还没有可用模型：请先配置 API Key 并重启引擎", "err"); return; }
+  const isEval = target === 'eval';
+  const def = modelCatalog?.default;
+  const cur = isEval ? modelCatalog?.overrides?.evalModel : modelCatalog?.overrides?.executorModel;
+  const currentVal = cur ? `${cur.provider}::${cur.model}` : "";
+  const curEffort = cur?.reasoningEffort || "";
+  const options = [
+    { value: "", label: "跟随部署默认" + (def ? `（${def.model}）` : "") },
+    ...flat.map(m => ({ value: `${m.provider}::${m.id}`, label: `${m.name} (${m.provider}/${m.id})` })),
+  ];
+  const r = await openModal({
+    title: isEval ? "配置主协调者模型与思考强度" : "配置默认执行器模型与思考强度",
+    message: isEval
+      ? "主协调者负责理解你的消息、直接回答或派发工单。设为「关闭」或「轻量思考」可明显加快首字响应速度。"
+      : "默认执行器负责实际写代码、查资料和运行命令。复杂任务建议保持「适中」或「深度思考」。",
+    okText: "保存并生效",
+    fields: [
+      { label: "模型路由", type: "select", value: currentVal, options },
+      { label: "思考强度", type: "select", value: curEffort, options: effortSelectOptions("跟随部署默认") },
+    ],
+  });
+  if (!r) return;
+  const val = String(r.f0 || "").trim();
+  const effort = String(r.f1 || "").trim().toLowerCase();
+  let nextModel = null;
+  if (val || effort) {
+    let provider = def?.provider || groups[0]?.id || "";
+    let model = def?.model || flat[0]?.id || "";
+    if (val) {
+      const idx = val.indexOf("::");
+      if (idx > 0) { provider = val.slice(0, idx); model = val.slice(idx + 2); }
+      else {
+        const hit = flat.find(m => m.id === val) ?? flat.find(m => m.name === val);
+        provider = hit?.provider ?? provider;
+        model = hit?.id ?? val;
+      }
+    }
+    if (provider && model) nextModel = effort ? { provider, model, reasoningEffort: effort } : { provider, model };
+  }
+  const out = await autoCall('/concierge/model-overrides', { target, model: nextModel });
+  if (out === undefined) return;
+  if (out?.error) { showToast(out.error, 'err'); return; }
+  modelCatalog = null;
+  await loadModels();
+  if (view === 'system') void renderSystem();
+  showToast(out?.note ? out.note : (nextModel
+    ? `已更新${isEval ? '主协调者' : '默认执行器'}：${nextModel.model}${nextModel.reasoningEffort ? ' · ' + effortLabel(nextModel.reasoningEffort) : ''}`
+    : `${isEval ? '主协调者' : '默认执行器'}已恢复跟随部署默认`), "ok");
 }
 
 // ── 归档并新开 ──
@@ -3948,16 +4417,21 @@ function paintEpoch() {
   if (!btn) return;
   const e = currentEpoch();
   const past = (ws()?.epochs ?? []).length;
-  btn.textContent = "第 " + (viewingEpoch ?? e) + " 轮 ▾";
-  btn.title = past ? "当前第 " + e + " 轮；已归档 " + past + " 代（旧记录只读可查）" : "当前第 " + e + " 轮";
+  const isPro = document.documentElement.getAttribute('data-ui-mode') === 'pro';
+  if (viewingEpoch !== null) {
+    btn.textContent = "历史对话 #" + viewingEpoch + " ▾";
+  } else {
+    btn.textContent = isPro ? ("第 " + e + " 轮 ▾") : (past ? "当前对话 ▾" : "新对话 ▾");
+  }
+  btn.title = past ? "当前第 " + e + " 段对话；已有 " + past + " 段历史记录（只读可查）" : "当前第 " + e + " 段对话；点击可开启新对话";
   btn.classList.toggle("on", viewingEpoch !== null);
   const de = $('dockEpoch');
-  if (de) de.textContent = viewingEpoch !== null ? `第 ${viewingEpoch} 轮（只读）` : `第 ${e} 轮`;
+  if (de) de.textContent = viewingEpoch !== null ? `历史 #${viewingEpoch}（只读）` : (isPro ? `第 ${e} 轮` : '当前对话');
   // 回看旧代时顶部有一条明显的只读横幅，避免有人在里面等新回复
   const banner = document.getElementById("epochBanner");
   if (banner) {
     banner.hidden = viewingEpoch === null;
-    if (viewingEpoch !== null) banner.textContent = "只读归档模式：正在看第 " + viewingEpoch + " 轮的历史，不可派单。";
+    if (viewingEpoch !== null) banner.textContent = "只读模式：正在回看历史对话 #" + viewingEpoch + "，不能继续发送消息。";
   }
   // 旧代里不该有写操作入口
   const arch = document.getElementById("archiveBtn");
@@ -4319,12 +4793,15 @@ async function send() {
   const optimisticDisplay = replyTarget ? `【追问】${text}` : text;
   const optimisticItem = {
     id: optimisticId, conversation: c.id, thread: '', display: optimisticDisplay, text: optimisticDisplay,
-    at: new Date().toISOString(), sending: true, role: mentions[0] || (c.kind === 'dm' ? c.roleIds[0] : undefined),
+    at: new Date(typeof syncedNow === 'function' ? syncedNow() : Date.now()).toISOString(),
+    sending: true, role: mentions[0] || (c.kind === 'dm' ? c.roleIds[0] : undefined),
   };
+  if (typeof liveThinkCollapsed !== 'undefined') liveThinkCollapsed = false;
   pendingSent.push(optimisticItem);
   input.value = ''; input.style.height = ''; counter.textContent = '';
   atBottom = true;
   renderChat(true);
+  if (typeof ensureLiveTicker === 'function') ensureLiveTicker();
   requestAnimationFrame(() => { stream.scrollTop = stream.scrollHeight; });
 
   try {
@@ -4476,7 +4953,7 @@ function setDrawerOpen(on) {
   if (!on) drawerTicket = null;
 }
 
-async function openDrawer(id) {
+async function openDrawer(id, opts = {}) {
   const t = ticketOf(id); if (!t) return;
   drawerTicket = id; drawerTitle.textContent = t.title;
   // 主轮询只带摘要：步骤与实时进度按需拉这一次，拉回来合并进本地票再渲染。
@@ -4585,15 +5062,19 @@ async function openDrawer(id) {
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="mini" data-kb-ticket="${esc(t.id)}" title="打标签留存本次任务成果到个人知识库">🏷 留存到知识库</button>
         <button class="mini brand" data-integrate="pr" data-ticket-id="${esc(t.id)}">推送并提 PR</button>
-        <button class="mini" data-integrate="merge-push" data-ticket-id="${esc(t.id)}">合并并推送</button>
-        <button class="mini" data-integrate="merge" data-ticket-id="${esc(t.id)}">仅本地合并</button>
-        <button class="mini" data-integrate="discard" data-ticket-id="${esc(t.id)}">丢弃改动</button>
-        <button class="mini" data-integrate="clean" data-ticket-id="${esc(t.id)}">清理工作树</button>
+        <button class="mini" data-integrate="merge-push" data-ticket-id="${esc(t.id)}">应用并推送</button>
+        <button class="mini" data-integrate="merge" data-ticket-id="${esc(t.id)}">应用改动到项目</button>
+        <button class="mini" data-integrate="discard" data-ticket-id="${esc(t.id)}">撤销本次改动</button>
+        <button class="mini" data-integrate="clean" data-ticket-id="${esc(t.id)}">清理临时副本</button>
       </div>
-      <div class="dnote" id="integrateNote" style="margin-top:4px">推荐提 PR：只推任务分支、不动主分支，你审完再合。直接合并会改动主分支且不推送；丢弃会 reset+clean；清理只移除工作树、保留分支。</div>
+      <div class="dnote" id="integrateNote" style="margin-top:4px">助手在独立副本中完成修改，不影响原文件：点「应用改动到项目」即可生效，不满意可随时「撤销本次改动」。</div>
     </div>`;
   setDrawerOpen(true);
-  void loadDiff(id);
+  void loadDiff(id).then(() => {
+    if (opts?.focusDiff) {
+      document.getElementById('diffBody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
 }
 
 let diffSeq = 0;
@@ -4632,16 +5113,34 @@ async function loadDiff(id) {
     }
     const integrateNote = $('integrateNote');
     if (integrateNote && !d.git) {
-      integrateNote.textContent = '非 Git 工作目录：可直接点击顶部「打开目录」查看产物，或「留存到知识库」归档本次结果。';
+      integrateNote.textContent = d.rolledBack
+        ? '非 Git 目录：本次任务的文件改动已安全撤回并恢复原状。'
+        : d.canRollback
+          ? '非 Git 目录：可直接预览本次文件改动对比，若不满意可点击上方「↩ 一键撤回改动」安全恢复原状。'
+          : '非 Git 工作目录：可直接点击顶部「打开目录」查看产物，或「留存到知识库」归档本次结果。';
     }
     if (!d.git) {
       const wcDiff = (d.diff ?? '').trim();
       const wcStat = (d.stat ?? '').trim();
+      const rbBar = d.rolledBack
+        ? `<div class="dnote" style="color:var(--ok);margin:4px 0 8px">✓ 本次文件改动已撤回（${hhmm(d.rollbackInfo?.at)}）</div>`
+        : d.canRollback && !isRunning
+          ? `<div style="display:flex;align-items:center;gap:8px;margin:4px 0 8px;flex-wrap:wrap">
+              <button type="button" class="mini danger" data-rollback-ticket="${esc(id)}">↩ 一键撤回本次文件改动</button>
+              <span class="dnote" style="margin:0">自动还原修改前内容并清理新建文件（若你已手动二次编辑则安全跳过）</span>
+            </div>`
+          : '';
       const fileHtml = d.files?.length
-        ? d.files.map(f => `<div class="mono" style="font-size:11px">${esc(f.path)} <span style="color:var(--text-3)">${f.size}B</span></div>`).join('')
+        ? d.files.map(f => {
+          const prevBtn = typeof isPreviewableDocPath === 'function' && isPreviewableDocPath(f.path)
+            ? `<button type="button" class="mini brand" data-doc-preview="${esc(f.path)}" data-doc-ticket="${esc(id)}">预览</button>`
+            : '';
+          return `<div class="diff-file-row"><span class="mono diff-file-path" title="${esc(f.path)}">${esc(f.path)} <span style="color:var(--text-3)">${f.size}B</span></span><span class="diff-file-acts">${prevBtn}<button type="button" class="mini" data-doc-open="${esc(f.path)}" data-doc-ticket="${esc(id)}">打开</button><button type="button" class="mini" data-doc-reveal="${esc(f.path)}" data-doc-ticket="${esc(id)}">定位</button></span></div>`;
+        }).join('')
         : '<span style="color:var(--text-3)">目录里没有文件</span>';
       liveBox.innerHTML = `
         <div style="margin-bottom:6px;color:var(--text-3)">非 Git 目录：<span class="mono">${esc(d.directory)}</span>${d.source === 'workspace-changes' ? ' · 已捕获文件改动' : ''}</div>
+        ${rbBar}
         ${wcDiff ? `<details open style="margin:2px 0 8px">
           <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这张票改了什么（+${d.added ?? 0} / -${d.deleted ?? 0}）</summary>
           ${wcStat ? `<pre class="diff stat">${esc(wcStat)}</pre>` : ''}
@@ -4652,7 +5151,14 @@ async function loadDiff(id) {
     }
     const commits = (d.commits ?? []).map(c => `<div class="mono" style="font-size:11px;color:var(--text-2)">${esc(c)}</div>`).join('');
     const changes = (d.changes ?? []).length
-      ? (d.changes ?? []).map(c => `<div style="font-size:11px"><span class="mono" style="color:${c.code.includes('M') ? 'var(--warn)' : 'var(--brand)'}">${esc(c.code)}</span> <span class="mono">${esc(c.path)}</span></div>`).join('')
+      ? (d.changes ?? []).map(c => {
+        const isDel = String(c.code || '').includes('D');
+        const prevBtn = !isDel && typeof isPreviewableDocPath === 'function' && isPreviewableDocPath(c.path)
+          ? `<button type="button" class="mini brand" data-doc-preview="${esc(c.path)}" data-doc-ticket="${esc(id)}">预览</button>`
+          : '';
+        const openActs = isDel ? '' : `<span class="diff-file-acts">${prevBtn}<button type="button" class="mini" data-doc-open="${esc(c.path)}" data-doc-ticket="${esc(id)}">打开</button><button type="button" class="mini" data-doc-reveal="${esc(c.path)}" data-doc-ticket="${esc(id)}">定位</button></span>`;
+        return `<div class="diff-file-row"><span class="mono diff-file-path" title="${esc(c.path)}"><span style="color:${c.code.includes('M') ? 'var(--warn)' : 'var(--brand)'}">${esc(c.code)}</span> ${esc(c.path)}</span>${openActs}</div>`;
+      }).join('')
       : '<span style="color:var(--text-3)">工作区干净（改动已提交）</span>';
     const diffText = (d.diff ?? '').trim();
     const statText = (d.stat ?? '').trim();
@@ -5654,6 +6160,95 @@ document.addEventListener("keydown", e => {
   // Only submit modal when Enter originates inside `#modalMask` itself (never from an input outside or behind it).
   if (e.key === "Enter" && e.target && mask.contains(e.target) && e.target.tagName === "INPUT") { e.preventDefault(); document.getElementById("modalOk").click(); }
 }, true);
+
+// ── 产出文档一键预览 / 系统打开 / 定位所在目录 + 空状态示范卡 + 查看改动/一键撤回 ──
+async function rollbackTicketWithPreview(ticketId) {
+  if (!ticketId) return;
+  const plan = await autoCall('/concierge/rollback', { ticket: ticketId, dryRun: true });
+  if (plan === undefined) return;
+  if (plan?.error) { showToast(plan.error, 'err'); return; }
+  const lines = [];
+  if (plan.git) {
+    lines.push('将撤销该任务在独立副本中的全部未合并代码改动（不会影响主分支原文件）。');
+    if (plan.commitsCount) lines.push(`• 丢弃提交：${plan.commitsCount} 个`);
+    if (plan.restored?.length) lines.push(`• 还原改动文件：${plan.restored.slice(0, 6).join('、')}${plan.restored.length > 6 ? ' 等' : ''}`);
+  } else {
+    if (plan.restored?.length) lines.push(`• 还原已修改文件（${plan.restored.length}）：${plan.restored.slice(0, 6).join('、')}${plan.restored.length > 6 ? ' 等' : ''}`);
+    if (plan.deleted?.length) lines.push(`• 删除新建文件（${plan.deleted.length}）：${plan.deleted.slice(0, 6).join('、')}${plan.deleted.length > 6 ? ' 等' : ''}`);
+    if (plan.skipped?.length) lines.push(`• 安全跳过（${plan.skipped.length}）：${plan.skipped.map(s => `${s.path}（${s.reason}）`).join('；')}`);
+  }
+  const ok = await openModal({
+    title: '确认一键撤回本次改动？',
+    message: lines.join('\n') || '将撤回本次任务产生的文件改动。',
+    okText: '确认撤回',
+    danger: true,
+  });
+  if (!ok) return;
+  const res = await autoCall('/concierge/rollback', { ticket: ticketId });
+  if (res === undefined) return;
+  if (res?.error) { showToast(res.error, 'err'); return; }
+  const cnt = (res.restored?.length || 0) + (res.deleted?.length || 0);
+  showToast(cnt ? `已安全撤回 ${cnt} 个文件的改动` : '已撤回本次改动', 'ok');
+  if (drawerTicket === ticketId) void loadDiff(ticketId);
+  void load(true);
+}
+
+document.addEventListener('click', async e => {
+  const diffBtn = e.target.closest?.('[data-view-diff]');
+  if (diffBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    const tid = diffBtn.dataset.viewDiff || '';
+    if (tid && typeof openDrawer === 'function') openDrawer(tid, { focusDiff: true });
+    return;
+  }
+  const rbBtn = e.target.closest?.('[data-rollback-ticket]');
+  if (rbBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    const tid = rbBtn.dataset.rollbackTicket || '';
+    if (tid) await rollbackTicketWithPreview(tid);
+    return;
+  }
+  const starter = e.target.closest?.('[data-starter-prompt]');
+  if (starter) {
+    e.preventDefault();
+    const prompt = starter.dataset.starterPrompt || '';
+    if (prompt && typeof input !== 'undefined' && input) {
+      input.value = prompt;
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+      input.setSelectionRange(prompt.length, prompt.length);
+    }
+    return;
+  }
+  const prevBtn = e.target.closest?.('[data-doc-preview]');
+  if (prevBtn) {
+    e.preventDefault();
+    const docPath = prevBtn.dataset.docPreview || '';
+    const tkId = prevBtn.dataset.docTicket || '';
+    if (docPath && typeof openFileInCanvas === 'function') {
+      await openFileInCanvas(docPath, { ticketId: tkId, workspaceId: wsId || '' });
+    }
+    return;
+  }
+  const openDocBtn = e.target.closest?.('[data-doc-open], [data-doc-reveal]');
+  if (openDocBtn) {
+    e.preventDefault();
+    const reveal = Boolean(openDocBtn.dataset.docReveal);
+    const docPath = openDocBtn.dataset.docReveal || openDocBtn.dataset.docOpen || '';
+    const tkId = openDocBtn.dataset.docTicket || '';
+    if (!docPath) return;
+    const out = await autoCall('/concierge/open', {
+      path: docPath,
+      workspaceId: wsId || '',
+      ...(tkId ? { ticket: tkId } : {}),
+      reveal,
+    });
+    if (out?.error) showToast(out.error, 'err');
+    else showToast(reveal ? '已在文件夹中定位文件' : '已用系统默认程序打开', 'ok');
+  }
+});
 // ── 自动化管理页 ──
 let autoTab = 'schedule'
 let autoSeq = 0
@@ -5756,6 +6351,8 @@ let canvasOpen = false
 let canvasLinked = false
 let studioFiles = []
 let studioPath = ''
+let studioFullPath = ''
+let studioTicketId = ''
 let studioKind = 'doc'
 let studioEditMode = 'preview'
 let studioContent = ''
@@ -5835,6 +6432,11 @@ function renderRichMd(src) {
     })
     outStr = outStr
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+      .replace(/\[([^\]]+)\]\(([^)\s]+?\.(?:md|markdown|html|htm|txt|csv|docx|pptx|xlsx|pdf))\)/gi, (m, label, href) => {
+        if (/^(?:https?|mailto|javascript|data):/i.test(href) || href.includes('..')) return m
+        const attr = /\.(?:md|markdown|html|htm|txt|csv)$/i.test(href) ? 'data-doc-preview' : 'data-doc-open'
+        return `<button type="button" class="inline-doc-link" ${attr}="${href}" title="点击打开 ${href}">📄 ${label}</button>`
+      })
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     return outStr.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codeSpans[Number(i)] || '')
@@ -5909,20 +6511,50 @@ function renderStudioRightBar() {
   const acts = $('studioRightActs')
   if (!acts) return
   if (!studioPath) { acts.innerHTML = ''; return }
+  const osBtns = `<button class="mini" id="studioOpenOs" title="用系统默认软件打开此文件">系统打开</button><button class="mini" id="studioRevealOs" title="在文件夹中定位此文件">所在目录</button>`
   const snapBtn = `<button class="mini" id="studioSaveKb" title="保存当前文档快照到个人知识库">🏷 存为快照</button>`
   if (studioEditMode === 'source') {
-    acts.innerHTML = snapBtn + `<button class="mini brand" id="studioSaveBtn">保存 (Ctrl+S)</button>`
+    acts.innerHTML = osBtns + snapBtn + `<button class="mini brand" id="studioSaveBtn">保存 (Ctrl+S)</button>`
     return
   }
   if (studioKind === 'deck') {
     const themes = [['t-navy','商务深蓝'],['t-ivory','极简象牙'],['t-night','暗夜科技'],['t-emerald','翡翠青绿']]
-    acts.innerHTML = snapBtn + `<select class="studio-sel" id="studioThemeSel" style="min-width:96px">${themes.map(([v,n]) => `<option value="${v}" ${studioPptTheme === v ? 'selected' : ''}>${n}</option>`).join('')}</select>` +
+    acts.innerHTML = osBtns + snapBtn + `<select class="studio-sel" id="studioThemeSel" style="min-width:96px">${themes.map(([v,n]) => `<option value="${v}" ${studioPptTheme === v ? 'selected' : ''}>${n}</option>`).join('')}</select>` +
       `<button class="mini" id="studioFullscreen">放映</button>` +
       `<button class="mini" id="studioExportHtml">导出</button>`
   } else {
-    acts.innerHTML = snapBtn + `<button class="mini" id="studioCopyMd">复制</button>` +
+    acts.innerHTML = osBtns + snapBtn + `<button class="mini" id="studioCopyMd">复制</button>` +
       `<button class="mini" id="studioPrintDoc">打印/PDF</button>`
   }
+}
+
+function renderStudioChatDocs() {
+  const bar = $('studioChatDocs')
+  if (!bar) return
+  if (typeof msgs !== 'function' || typeof extractDocArtifacts !== 'function') { bar.hidden = true; return }
+  const { replies } = msgs()
+  const seen = new Set()
+  const docs = []
+  for (let i = replies.length - 1; i >= 0; i--) {
+    const r = replies[i]
+    for (const d of extractDocArtifacts(r?.text || '')) {
+      const k = d.path.replace(/\\/g, '/').toLowerCase()
+      if (seen.has(k)) continue
+      seen.add(k)
+      docs.push({ ...d, ticketId: r?.ticket || '' })
+      if (docs.length >= 8) break
+    }
+    if (docs.length >= 8) break
+  }
+  if (!docs.length) { bar.hidden = true; bar.innerHTML = ''; return }
+  bar.hidden = false
+  const curNorm = (studioPath || '').replace(/\\/g, '/').toLowerCase()
+  bar.innerHTML = `<span class="scd-lbl">对话产物</span>` + docs.map(d => {
+    const dNorm = d.path.replace(/\\/g, '/').toLowerCase()
+    const active = curNorm && (dNorm === curNorm || dNorm.endsWith('/' + curNorm))
+    const attr = isPreviewableDocPath(d.path) ? 'data-doc-preview' : 'data-doc-open'
+    return `<button type="button" class="scd-chip${active ? ' on' : ''}" ${attr}="${esc(d.path)}"${d.ticketId ? ` data-doc-ticket="${esc(d.ticketId)}"` : ''} title="${esc(d.path)}">${docIconOf(d.path)} ${esc(d.name)}</button>`
+  }).join('')
 }
 
 function renderStudioStage() {
@@ -5933,6 +6565,7 @@ function renderStudioStage() {
   document.querySelectorAll('#studioModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.smode === studioKind))
   document.querySelectorAll('#studioEditSeg button').forEach(b => b.classList.toggle('on', b.dataset.sedit === studioEditMode))
   renderStudioRightBar()
+  renderStudioChatDocs()
   paintCanvasLinkBar()
   if (!studioPath) {
     stage.innerHTML = '<div class="auto-empty">在上方选择一个工作区文档，或点「+ PPT / + 文档」新建；打开后直接在左侧聊天框里发修改要求，这里会自动实时更新预览。</div>'
@@ -5971,21 +6604,29 @@ function renderStudioStage() {
 }
 
 let studioSeq = 0
-async function loadStudioFile(rel, silent = false) {
+async function loadStudioFile(rel, silent = false, ticketId = '') {
   if (silent && (studioDirty || studioEditMode === 'source')) return
-  if (!rel) { studioPath = ''; studioContent = ''; renderStudioStage(); return }
+  if (!rel) { studioPath = ''; studioFullPath = ''; studioTicketId = ''; studioContent = ''; renderStudioStage(); return }
   const seq = ++studioSeq
   const reqWs = wsId
+  const effTicket = ticketId || (studioPath === rel ? studioTicketId : '')
   const mtimeQs = silent && studioPath === rel && studioMtime > 0 ? '&mtime=' + Math.floor(studioMtime) : ''
-  const res = await fetch('/concierge/studio/file?workspaceId=' + encodeURIComponent(reqWs || '') + '&path=' + encodeURIComponent(rel) + mtimeQs)
+  const tkQs = effTicket ? '&ticket=' + encodeURIComponent(effTicket) : ''
+  const res = await fetch('/concierge/studio/file?workspaceId=' + encodeURIComponent(reqWs || '') + '&path=' + encodeURIComponent(rel) + tkQs + mtimeQs)
   if (seq !== studioSeq || wsId !== reqWs) return
   if (res.status === 204) return
-  if (!res.ok) { if (!silent) showToast('读取文档失败', 'err'); return }
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}))
+    if (!silent) showToast(errBody?.error || '读取文档失败', 'err')
+    return false
+  }
   const d = await res.json()
   if (seq !== studioSeq || wsId !== reqWs) return
   if (silent && (studioDirty || studioEditMode === 'source')) return
   const changed = studioPath === d.path && studioMtime > 0 && d.mtimeMs !== studioMtime
   studioPath = d.path
+  studioFullPath = d.fullPath || ''
+  studioTicketId = d.ticketId || effTicket || ''
   studioMtime = d.mtimeMs
   if (!silent || changed) {
     studioContent = d.content || ''
@@ -6000,6 +6641,39 @@ async function loadStudioFile(rel, silent = false) {
       if (pill) { pill.className = 'sys-pill ok'; pill.textContent = '✨ 已同步最新'; }
       showToast('✨ 文件已更新，画布预览已自动刷新', 'ok')
     }
+  }
+  return true
+}
+
+/** 一键在右侧画布中预览指定文档（支持工作区相对路径、绝对路径或工单工作树产物）。 */
+async function openFileInCanvas(filePath, opts = {}) {
+  if (!filePath) return
+  if (view !== 'chat') switchView('chat')
+  canvasLinked = false
+  studioEditMode = 'preview'
+  studioSlideIdx = 0
+  studioDirty = false
+  setCanvasOpen(true)
+  const ok = await loadStudioFile(filePath, false, opts.ticketId || '')
+  if (ok === false) return
+  // 刷新下拉列表并确保当前文档也在选项里
+  try {
+    const res = await fetch('/concierge/studio/files?workspaceId=' + encodeURIComponent(wsId || ''))
+    if (res.ok) {
+      const d = await res.json()
+      studioFiles = d.files || []
+      const sel = $('studioFileSel')
+      if (sel) {
+        const hasCur = studioFiles.some(f => f.rel === studioPath)
+        const list = hasCur ? studioFiles : [{ rel: studioPath, kind: studioKind }, ...studioFiles]
+        sel.innerHTML = list.map(f => `<option value="${esc(f.rel)}" ${f.rel === studioPath ? 'selected' : ''}>${f.kind === 'deck' ? '📊 ' : f.kind === 'html' ? '🌐 ' : '📄 '}${esc(f.rel)}</option>`).join('')
+      }
+    }
+  } catch {}
+  if (!studioPollTimer) {
+    studioPollTimer = setInterval(() => {
+      if (!document.hidden && canvasOpen && studioPath && studioEditMode === 'preview' && !studioDirty) void loadStudioFile(studioPath, true, studioTicketId)
+    }, 2000)
   }
 }
 
@@ -6080,6 +6754,20 @@ $('studioRightActs')?.addEventListener('change', e => {
 $('studioRightActs')?.addEventListener('click', async e => {
   const t = e.target.closest('button')
   if (!t) return
+  if (t.id === 'studioOpenOs' || t.id === 'studioRevealOs') {
+    const targetPath = studioFullPath || studioPath
+    if (!targetPath) return
+    const reveal = t.id === 'studioRevealOs'
+    const out = await autoCall('/concierge/open', {
+      path: targetPath,
+      workspaceId: wsId || '',
+      ...(studioTicketId ? { ticket: studioTicketId } : {}),
+      reveal,
+    })
+    if (out?.error) showToast(out.error, 'err')
+    else showToast(reveal ? '已在文件夹中定位文件' : '已用系统默认程序打开', 'ok')
+    return
+  }
   if (t.id === 'studioSaveKb') {
     const ed = $('studioEditor')
     const content = studioEditMode === 'source' && ed ? ed.value : studioContent
@@ -6845,6 +7533,18 @@ function paintSystemTab() {
         <div class="set-list">
           <div class="set-row">
             <div class="set-info">
+              <b>界面模式</b>
+              <small>简洁模式只保留对话、知识库与设置；专业工作台额外展示工作记录、记忆中心与自动化</small>
+            </div>
+            <div class="set-ctrl">
+              <div class="seg">
+                <button class="${document.documentElement.getAttribute('data-ui-mode') !== 'pro' ? 'on' : ''}" data-sys="uimode" data-val="simple">简洁模式</button>
+                <button class="${document.documentElement.getAttribute('data-ui-mode') === 'pro' ? 'on' : ''}" data-sys="uimode" data-val="pro">专业工作台</button>
+              </div>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-info">
               <b>明暗模式</b>
               <small>可跟随操作系统自动切换，或手动锁定浅色 / 深色</small>
             </div>
@@ -6961,24 +7661,57 @@ function paintSystemTab() {
   }
 
   if (sysTab === 'models') {
-    const ob = lastOnboardingData || { configured: false, provider: 'deepseek', baseUrl: '', model: '', apiKeyMasked: '', envFile: '', hasGit: true }
+    const ob = lastOnboardingData || { configured: false, provider: 'deepseek', baseUrl: '', model: '', reasoningEffort: '', apiKeyMasked: '', envFile: '', hasGit: true }
+    const effVal = ob.reasoningEffort || defModel?.reasoningEffort || ''
+    const evalOv = modelCatalog?.overrides?.evalModel || null
+    const execOv = modelCatalog?.overrides?.executorModel || null
+    const fmtOv = ov => ov ? (ov.model + (ov.reasoningEffort ? ' · ' + effortLabel(ov.reasoningEffort) : '')) : '跟随部署默认'
     body.innerHTML = `<div class="sys-stack">
       <div class="sys-card">
         <div class="sys-card-head">
           <h3>部署默认模型与 API 接入向导</h3>
           <span class="sys-pill ${ob.configured ? 'ok' : 'warn'}">${defModel ? esc(defModel.provider + ' / ' + defModel.model) : (ob.configured ? '已配置密钥' : '待配置 API Key')}</span>
         </div>
-        <div class="dnote">首次使用桌面版或更换模型网关时，可直接在此配置 API Key、测试连通性并一键重启引擎生效（安全保存在本地 <span class="mono">${esc(ob.envFile || (ob.desktopMode ? 'data/.env' : '~/.dsh/.env'))}</span>${ob.desktopMode ? (ob.hasGit ? ' · 桌面便携模式 · Git 已就绪' : ' · 桌面便携模式 · 未检测到 Git') : ''}）。</div>
+        <div class="dnote">首次使用桌面版或更换模型网关时，可直接在此配置 API Key、思考强度、测试连通性并一键重启引擎生效（安全保存在本地 <span class="mono">${esc(ob.envFile || (ob.desktopMode ? 'data/studio.env' : '~/.dsh/.env'))}</span>${ob.desktopMode ? (ob.hasGit ? ' · 桌面便携模式 · Git 已就绪' : ' · 桌面便携模式 · 未检测到 Git') : ''}）。</div>
         <div class="sys-actions">
-          <button class="mini brand" data-sys="onboarding-edit">${ob.configured ? '修改 API Key / 测试连通性' : '⚡ 立即配置 API Key'}</button>
+          <button class="mini brand" data-sys="onboarding-edit">${ob.configured ? '修改模型 / 思考强度 / 密钥' : '⚡ 立即配置 API Key'}</button>
           ${ob.desktopMode ? `<button class="mini" data-sys="restart-engine">🔄 重启后台引擎</button>` : ''}
+          <span class="sys-pill">思考强度：${esc(effVal ? effortLabel(effVal) : '默认（跟随模型）')}</span>
           ${ob.apiKeyMasked ? `<span class="sys-pill">当前密钥：${esc(ob.apiKeyMasked)}</span>` : ''}
           ${ob.baseUrl ? `<span class="sys-pill mono">${esc(ob.baseUrl)}</span>` : ''}
         </div>
       </div>
       <div class="sys-card">
         <div class="sys-card-head">
-          <h3>成员级模型覆盖</h3>
+          <h3>协调者与执行器思考强度分配</h3>
+          <span class="sys-pill">保存即生效</span>
+        </div>
+        <div class="set-list">
+          <div class="set-row">
+            <div class="set-info">
+              <b>主协调者（对话回复与派单）</b>
+              <small>建议设为「关闭」或「轻量思考」，大幅缩短等待首字时间</small>
+            </div>
+            <div class="set-ctrl">
+              <span class="sys-pill">${esc(fmtOv(evalOv))}</span>
+              <button class="mini" data-sys="role-override" data-target="eval">配置</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-info">
+              <b>默认执行器（写代码与任务执行）</b>
+              <small>负责实际开发、调试与排查，可按需选择「适中」或「深度思考」</small>
+            </div>
+            <div class="set-ctrl">
+              <span class="sys-pill">${esc(fmtOv(execOv))}</span>
+              <button class="mini" data-sys="role-override" data-target="executor">配置</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sys-card">
+        <div class="sys-card-head">
+          <h3>成员级模型与思考强度覆盖</h3>
           <span class="sys-pill">${(state.roles || []).length} 位成员</span>
         </div>
         <div class="set-list">
@@ -6991,7 +7724,7 @@ function paintSystemTab() {
               </div>
             </div>
             <div class="set-ctrl">
-              <span class="sys-pill">${esc(role.model ? role.model.model : '跟随默认')}</span>
+              <span class="sys-pill">${esc(role.model ? (role.model.model + (role.model.reasoningEffort ? ' · ' + effortLabel(role.model.reasoningEffort) : '')) : '跟随默认')}</span>
               <button class="mini" data-sys="role-prompt" data-role="${esc(role.id)}">改职责</button>
               <button class="mini" data-sys="role-model" data-role="${esc(role.id)}">改模型</button>
             </div>
@@ -7658,10 +8391,12 @@ $('sysBody')?.addEventListener('click', async e => {
     }
     paintSystemTab(); return
   }
+  if (act === 'uimode') { window.__setUiMode?.(btn.dataset.val, true); paintSystemTab(); return }
   if (act === 'theme') { window.__setThemePref(btn.dataset.val); paintSystemTab(); return }
   if (act === 'skin') { window.__setSkin(btn.dataset.val); paintSystemTab(); return }
   if (act === 'font') { window.__setFont(btn.dataset.val); paintSystemTab(); return }
   if (act === 'fontsize') { window.__setFontSize(Number(btn.dataset.val)); paintSystemTab(); return }
+  if (act === 'role-override') { void setSystemModelOverride(btn.dataset.target); return }
   if (act === 'role-model') { void setRoleModel(btn.dataset.role); return }
   if (act === 'onboarding-edit') { void openOnboardingWizard(); return }
   if (act === 'restart-engine') { void triggerEngineRestart(btn); return }
@@ -8127,6 +8862,46 @@ document.body.appendChild($('schPop'));
     const now = document.documentElement.getAttribute('data-width') === 'full' ? 'fixed' : 'full'
     setWidth(now, true)
   }
+
+  // 界面模式：默认简洁模式（对话 / 知识库 / 设置），一键展开专业工作台（记录 / 记忆 / 自动化 / 高级指令）
+  const UI_MODE_KEY = 'concierge-ui-mode'
+  const applyUiMode = (mode, save) => {
+    const value = mode === 'pro' ? 'pro' : 'simple'
+    document.documentElement.setAttribute('data-ui-mode', value)
+    const toggleBtn = $('railModeToggle')
+    const lbl = $('railModeLbl')
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('on', value === 'pro')
+      toggleBtn.title = value === 'pro' ? '当前：专业工作台（点击切回简洁模式）' : '当前：简洁模式（点击展开专业工作台：记录、记忆与自动化）'
+    }
+    if (lbl) lbl.textContent = value === 'pro' ? '简洁版' : '专业版'
+    if (value === 'simple' && typeof view !== 'undefined' && ['lanes', 'memory', 'automation'].includes(view) && typeof switchView === 'function') {
+      switchView('chat')
+    }
+    if (typeof paintEpoch === 'function') paintEpoch()
+    if (typeof renderChat === 'function' && typeof view !== 'undefined' && view === 'chat') renderChat(true)
+    if (save) {
+      try { localStorage.setItem(UI_MODE_KEY, value) } catch (e) {}
+      if (typeof savePrefsToServer === 'function') savePrefsToServer({ uiMode: value })
+    }
+  }
+  let savedUiMode = 'simple'
+  try { savedUiMode = localStorage.getItem(UI_MODE_KEY) || 'simple' } catch (e) {}
+  applyUiMode(savedUiMode, false)
+  window.__setUiMode = applyUiMode
+  $('railModeToggle')?.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-ui-mode') === 'pro' ? 'pro' : 'simple'
+    const next = cur === 'pro' ? 'simple' : 'pro'
+    applyUiMode(next, true)
+    if (typeof showToast === 'function') showToast(next === 'pro' ? '已展开专业工作台（工作记录 / 记忆 / 自动化）' : '已切回简洁模式', 'ok')
+  })
+  $('quickMoreBtn')?.addEventListener('click', () => {
+    const bar = $('quickBar')
+    if (!bar) return
+    const expanded = bar.classList.toggle('expanded')
+    const btn = $('quickMoreBtn')
+    if (btn) btn.textContent = expanded ? '收起指令' : '⋯ 更多指令'
+  })
 })();
 
 // ── 侧栏宽度：拖动改变，双击复位，记在本地 ──
@@ -8186,14 +8961,14 @@ $('autoOpen') && $('autoOpen').addEventListener('click', () => openAutomation())
 
 // ── 首次启动与模型接入向导（预设下拉 + 密码框 + 连通性测试 + 一键热重启引擎）──
 const OB_PRESET_HINTS = {
-  deepseek: { url: 'https://api.deepseek.com/v1', model: 'deepseek-chat', keyPh: 'sk-...', api: 'openai-completions' },
-  openai: { url: 'https://api.openai.com/v1', model: 'gpt-4o', keyPh: 'sk-...', api: 'openai-completions' },
-  anthropic: { url: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514', keyPh: 'sk-ant-...', api: 'anthropic-messages' },
-  google: { url: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-pro', keyPh: 'AIza...', api: 'google-generative-ai' },
-  openrouter: { url: 'https://openrouter.ai/api/v1', model: 'deepseek/deepseek-chat-v3-0324', keyPh: 'sk-or-v1-...', api: 'openai-completions' },
-  siliconflow: { url: 'https://api.siliconflow.cn/v1', model: 'deepseek-ai/DeepSeek-V3', keyPh: 'sk-...', api: 'openai-completions' },
-  ollama: { url: 'http://127.0.0.1:11434/v1', model: 'qwen2.5-coder:14b', keyPh: '本地 Ollama 可留空（自动填 ollama）', api: 'openai-completions' },
-  custom: { url: 'https://your-gateway/v1', model: 'gpt-4o', keyPh: 'sk-...', api: 'openai-completions' },
+  deepseek: { url: 'https://api.deepseek.com/v1', model: 'deepseek-chat', keyPh: 'sk-...', api: 'openai-completions', keyUrl: 'https://platform.deepseek.com/api_keys' },
+  openai: { url: 'https://api.openai.com/v1', model: 'gpt-4o', keyPh: 'sk-...', api: 'openai-completions', keyUrl: 'https://platform.openai.com/api-keys' },
+  anthropic: { url: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514', keyPh: 'sk-ant-...', api: 'anthropic-messages', keyUrl: 'https://console.anthropic.com/settings/keys' },
+  google: { url: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-pro', keyPh: 'AIza...', api: 'google-generative-ai', keyUrl: 'https://aistudio.google.com/app/apikey' },
+  openrouter: { url: 'https://openrouter.ai/api/v1', model: 'deepseek/deepseek-chat-v3-0324', keyPh: 'sk-or-v1-...', api: 'openai-completions', keyUrl: 'https://openrouter.ai/keys' },
+  siliconflow: { url: 'https://api.siliconflow.cn/v1', model: 'deepseek-ai/DeepSeek-V3', keyPh: 'sk-...', api: 'openai-completions', keyUrl: 'https://cloud.siliconflow.cn/account/ak' },
+  ollama: { url: 'http://127.0.0.1:11434/v1', model: 'qwen2.5-coder:14b', keyPh: '本地 Ollama 可留空（自动填 ollama）', api: 'openai-completions', keyUrl: 'https://ollama.com/download' },
+  custom: { url: 'https://your-gateway/v1', model: 'gpt-4o', keyPh: 'sk-...', api: 'openai-completions', keyUrl: '' },
 }
 const OB_EYE_SVG_SHOW = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>'
 const OB_EYE_SVG_HIDE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>'
@@ -8213,11 +8988,27 @@ function syncObPlaceholders() {
     const masked = lastOnboardingData && lastOnboardingData.provider === prov ? lastOnboardingData.apiKeyMasked : ''
     $('obApiKey').placeholder = masked ? `已保存密钥：${masked}（留空保持不变）` : h.keyPh
   }
+  const helpLink = $('obKeyHelpLink')
+  if (helpLink) {
+    if (h.keyUrl) { helpLink.href = h.keyUrl; helpLink.style.display = 'inline' }
+    else { helpLink.style.display = 'none' }
+  }
 }
 function syncObProxyBadge() {
+  const prov = $('obProvider')?.value || 'deepseek'
+  const h = OB_PRESET_HINTS[prov] || OB_PRESET_HINTS.custom
+  const hasUrl = Boolean(($('obBaseUrl')?.value || '').trim())
+  const hasApiOverride = Boolean(($('obApi')?.value || '') && $('obApi').value !== h.api)
   const hasProxy = Boolean(($('obHttpProxy')?.value || '').trim() || ($('obNoProxy')?.value || '').trim())
   const badge = $('obProxyBadge')
-  if (badge) badge.hidden = !hasProxy
+  if (badge) {
+    const tags = []
+    if (hasUrl || prov === 'custom') tags.push('自定义地址')
+    if (hasApiOverride) tags.push('自定义协议')
+    if (hasProxy) tags.push('代理')
+    badge.textContent = tags.length ? tags.join(' · ') : '已自定义'
+    badge.hidden = !tags.length
+  }
 }
 let obFetchSeq = 0
 function closeOnboardingWizard() { obFetchSeq++; $('obMask')?.classList.remove('on') }
@@ -8354,16 +9145,28 @@ async function openOnboardingWizard() {
   if ($('obEyeBtn')) $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW
   if ($('obBaseUrl')) $('obBaseUrl').value = ob.baseUrl || ''
   if ($('obModel')) $('obModel').value = ob.model || ''
+  if ($('obReasoningEffort')) $('obReasoningEffort').value = ob.reasoningEffort || ''
   if ($('obHttpProxy')) $('obHttpProxy').value = ob.httpProxy || ''
   if ($('obNoProxy')) $('obNoProxy').value = ob.noProxy || ''
   const adv = $('obAdvDetails')
-  if (adv) adv.open = Boolean((ob.httpProxy || '').trim() || (ob.noProxy || '').trim())
+  const hInit = OB_PRESET_HINTS[provKey] || OB_PRESET_HINTS.custom
+  const hasAdv = provKey === 'custom'
+    || Boolean((ob.baseUrl || '').trim())
+    || Boolean(ob.api && ob.api !== hInit.api)
+    || Boolean((ob.httpProxy || '').trim() || (ob.noProxy || '').trim())
+  if (adv) adv.open = hasAdv
   syncObProxyBadge()
   renderObModelPicker([], '')
   const testRes = $('obTestRes')
   if (testRes) { testRes.className = 'ob-test-res'; testRes.textContent = '' }
   const reBtn = $('obRestartBtn')
   if (reBtn) reBtn.style.display = 'none'
+  const autoRow = $('obAutoRestartRow')
+  if (autoRow) autoRow.hidden = !ob.desktopMode
+  const step1 = $('obStep1')
+  const step3 = $('obStep3')
+  if (step1) { step1.classList.toggle('done', Boolean(ob.configured)); step1.classList.toggle('on', !ob.configured) }
+  if (step3) { step3.classList.toggle('on', Boolean(ob.configured)) }
   syncObPlaceholders()
   mask.classList.add('on')
   setTimeout(() => $('obApiKey')?.focus(), 40)
@@ -8381,6 +9184,9 @@ $('obProvider')?.addEventListener('change', () => {
   if ($('obModel')) $('obModel').value = ''
   renderObModelPicker([], '')
   syncObPlaceholders()
+  syncObProxyBadge()
+  const adv = $('obAdvDetails')
+  if (adv && prov === 'custom') adv.open = true
   if (prov === 'ollama') {
     void fetchObModels({ silent: true })
   }
@@ -8389,7 +9195,9 @@ $('obApi')?.addEventListener('change', () => {
   obFetchSeq++
   renderObModelPicker([], '')
   syncObPlaceholders()
+  syncObProxyBadge()
 })
+$('obBaseUrl')?.addEventListener('input', syncObProxyBadge)
 $('obHttpProxy')?.addEventListener('input', syncObProxyBadge)
 $('obNoProxy')?.addEventListener('input', syncObProxyBadge)
 $('obModelSelect')?.addEventListener('change', e => {
@@ -8426,6 +9234,7 @@ $('obSaveBtn')?.addEventListener('click', async e => {
     baseUrl: ($('obBaseUrl')?.value || '').trim(),
     apiKey: ($('obApiKey')?.value || '').trim(),
     model: ($('obModel')?.value || '').trim(),
+    reasoningEffort: ($('obReasoningEffort')?.value || '').trim(),
     httpProxy: ($('obHttpProxy')?.value || '').trim(),
     noProxy: ($('obNoProxy')?.value || '').trim(),
   }))
@@ -8439,6 +9248,9 @@ $('obSaveBtn')?.addEventListener('click', async e => {
   lastOnboardingData = null
   void load(true)
   if (view === 'system') void renderSystem()
+  if (out.desktopMode && $('obAutoRestart')?.checked) {
+    await triggerEngineRestart(btn)
+  }
 })
 $('obRestartBtn')?.addEventListener('click', e => void triggerEngineRestart(e.currentTarget))
 // ── 上下文工程工作台（@文件挂载 / 仓库压缩打包 / Token 预算体检，三状态彻底解耦 + 服务端搜索 + IME 安全）──
@@ -9517,44 +10329,259 @@ function trackTicketNotifications(tickets) {
 }
 
 window.addEventListener('focus', () => updateWindowTitleBadge(state?.tickets || []))
-// ── 等待期实时流式反馈（接收 SSE `live` 事件，在等待气泡与活跃任务卡片内原地更新进度与思考片段）──
-let liveActivity = { master: null, workers: [] }
+// ── 等待期实时流式反馈（接收 SSE `live` 事件 + 1 秒本地精准计时 + 可折叠流式思考过程）──
+let liveActivity = { master: null, workers: [], lastMaster: null }
+let liveThinkCollapsed = false
+const workerThinkCollapsed = new Set()
+/** 把刚结束的协调者思考轨迹关联到对应回复，回复到达后自动收起为「已思考 X 秒 · 查看思考过程」。 */
+const completedTracesByReply = new Map()
+let lastBoundTraceAt = 0
+let liveTickTimer = null
+
+const LIVE_PHASE_BADGE = {
+  queued: '已送达',
+  thinking: '思考中',
+  tool: '执行动作',
+  answering: '组织回复',
+}
+
+function formatLiveElapsed(secs) {
+  const s = Math.max(0, Math.floor(Number(secs) || 0))
+  return '已用 ' + (typeof durText === 'function' ? durText(s * 1000) : (s + ' 秒'))
+}
+
+function captureCompletedTrace(replies) {
+  const trace = liveActivity.lastMaster
+  if (!trace || !trace.at || trace.at === lastBoundTraceAt) return
+  if (!(trace.thinking && trace.thinking.trim()) && !(trace.tools && trace.tools.length)) return
+  const list = Array.isArray(replies) ? replies : []
+  // 找到刚落盘且时间戳接近 trace.at（前后 30 秒内）的最新一条非工单/协调者回复
+  let best = null
+  for (let i = list.length - 1; i >= 0; i--) {
+    const r = list[i]
+    const rt = Date.parse(r?.at || '')
+    if (!Number.isFinite(rt)) continue
+    const diff = rt - trace.at
+    if (diff >= -8000 && diff <= 45000) { best = r; break }
+    if (trace.at - rt > 60000) break
+  }
+  if (!best) return
+  const anchorId = best.id ? String(best.id) : String(best.at ?? '') + '|bot'
+  if (!completedTracesByReply.has(anchorId)) {
+    completedTracesByReply.set(anchorId, {
+      elapsedMs: Math.max(0, Number(trace.elapsedMs) || 0),
+      thinking: trace.thinking || '',
+      tools: Array.isArray(trace.tools) ? trace.tools : [],
+    })
+    if (completedTracesByReply.size > 40) {
+      const oldest = completedTracesByReply.keys().next().value
+      if (oldest) completedTracesByReply.delete(oldest)
+    }
+  }
+  lastBoundTraceAt = trace.at
+}
+
+function renderCompletedTraceHtml(anchorId) {
+  const trace = completedTracesByReply.get(anchorId)
+  if (!trace) return ''
+  const secs = Math.max(1, Math.round((trace.elapsedMs || 0) / 1000))
+  const durStr = typeof durText === 'function' ? durText(secs * 1000) : (secs + ' 秒')
+  const toolCount = Array.isArray(trace.tools) ? trace.tools.length : 0
+  const metaParts = ['已思考 ' + durStr]
+  if (toolCount > 0) metaParts.push(toolCount + ' 个步骤')
+  const toolsHtml = toolCount
+    ? `<div class="live-tools">${trace.tools.map(t => `<span class="live-tool-chip done">✓ ${esc(t.label)}${t.detail ? `<em>${esc(t.detail)}</em>` : ''}</span>`).join('')}</div>`
+    : ''
+  const thinkHtml = trace.thinking
+    ? `<div class="live-think-body static">${esc(trace.thinking)}</div>`
+    : ''
+  return `<details class="think-trace"><summary><span class="think-trace-dot"></span><span>${esc(metaParts.join(' · '))}</span><span class="think-trace-chev">展开过程</span></summary><div class="think-trace-inner">${toolsHtml}${thinkHtml}</div></details>`
+}
+
+function renderToolsHtml(tools) {
+  if (!Array.isArray(tools) || !tools.length) return ''
+  return `<div class="live-tools">${tools.map(t => {
+    const done = Boolean(t.done)
+    return `<span class="live-tool-chip${done ? ' done' : ' active'}">${done ? '✓' : '●'} ${esc(t.label || t.name)}${t.detail ? `<em>${esc(t.detail)}</em>` : ''}</span>`
+  }).join('')}</div>`
+}
+
+function tickLiveClocks() {
+  if (document.hidden || typeof stream === 'undefined' || !stream) return
+  let anyActive = false
+  for (const el of stream.querySelectorAll('.judging[data-since]')) {
+    anyActive = true
+    const secs = waitSec(el.dataset.since)
+    const clock = el.querySelector('.live-elapsed')
+    if (clock) clock.textContent = formatLiveElapsed(secs)
+    const hint = el.querySelector('.live-wait-hint')
+    if (hint) {
+      const m = liveActivity.master
+      const hasContent = Boolean(m && m.status === 'running' && ((m.thinking && m.thinking.trim()) || (m.draft && m.draft.trim()) || (m.tools && m.tools.length)))
+      hint.hidden = hasContent || secs < 18
+    }
+  }
+  for (const durEl of stream.querySelectorAll('.card[data-ticket] .dur.on[data-since]')) {
+    anyActive = true
+    const from = Date.parse(durEl.dataset.since || '')
+    if (Number.isFinite(from)) {
+      const nowMs = typeof syncedNow === 'function' ? syncedNow() : Date.now()
+      const txt = typeof durText === 'function' ? durText(Math.max(0, nowMs - from)) : (Math.max(0, Math.floor((nowMs - from) / 1000)) + ' 秒')
+      durEl.textContent = '⏱ ' + txt + '…'
+    }
+  }
+  if (!anyActive && liveTickTimer) {
+    clearInterval(liveTickTimer)
+    liveTickTimer = null
+  }
+}
+
+function ensureLiveTicker() {
+  if (document.hidden || typeof stream === 'undefined' || !stream) return
+  const hasAny = Boolean(stream.querySelector('.judging[data-since], .card[data-ticket] .dur.on[data-since]'))
+  if (!hasAny) {
+    if (liveTickTimer) { clearInterval(liveTickTimer); liveTickTimer = null }
+    return
+  }
+  if (!liveTickTimer) {
+    liveTickTimer = setInterval(tickLiveClocks, 1000)
+  }
+}
 
 function applyLiveActivity(snap) {
   if (!snap || typeof snap !== 'object') return
+  if (snap.serverNow && typeof syncServerClock === 'function') syncServerClock(snap.serverNow)
   liveActivity = {
     master: snap.master || null,
     workers: Array.isArray(snap.workers) ? snap.workers : [],
+    lastMaster: snap.lastMaster || liveActivity.lastMaster || null,
+  }
+  if (typeof state !== 'undefined' && Array.isArray(state?.replies)) {
+    captureCompletedTrace(state.replies)
   }
   paintLiveFeedback()
 }
 
 function paintLiveFeedback() {
+  if (typeof stream === 'undefined' || !stream) return
   const m = liveActivity.master
   const masterRunning = Boolean(m && m.status === 'running')
+  const phase = masterRunning && m.phase ? m.phase : 'queued'
+  const phaseBadge = LIVE_PHASE_BADGE[phase] || '处理中'
+  const action = masterRunning && m.action ? m.action : '正在理解你的需求…'
+  const thinking = masterRunning && m.thinking ? m.thinking : ''
+  const draft = masterRunning && m.draft ? m.draft : ''
+  const tools = masterRunning && Array.isArray(m.tools) ? m.tools : []
+  const hasDetails = Boolean(thinking.trim() || draft.trim() || tools.length)
+
   for (const el of stream.querySelectorAll('.judging[data-since]')) {
     const secs = waitSec(el.dataset.since)
-    const action = masterRunning && m.action ? m.action : '协调者评估中'
-    const snip = masterRunning && m.snippet ? `<div class="live-snip">${esc(m.snippet)}</div>` : ''
-    el.innerHTML = `<div class="live-head"><span class="pulse-s"></span><span>${esc(action)} · 已等 ${secs} 秒</span></div>${snip}`
+    const prevBody = el.querySelector('.live-think-body')
+    const prevWasNearBottom = !prevBody || (prevBody.scrollHeight - prevBody.scrollTop - prevBody.clientHeight < 28)
+    const prevScrollTop = prevBody ? prevBody.scrollTop : 0
+
+    el.classList.toggle('has-details', hasDetails)
+    const toggleHtml = hasDetails
+      ? `<button type="button" class="live-toggle" data-toggle-live-think="master">${liveThinkCollapsed ? '展开过程' : '收起'}</button>`
+      : ''
+    let bodyHtml = ''
+    if (hasDetails && !liveThinkCollapsed) {
+      const toolsHtml = renderToolsHtml(tools)
+      const thinkBlock = thinking.trim()
+        ? `<div class="live-think-body">${esc(thinking)}${phase === 'thinking' ? '<span class="live-cursor" aria-hidden="true"></span>' : ''}</div>`
+        : ''
+      const draftBlock = draft.trim()
+        ? `<div class="live-draft-body"><span class="live-draft-tag">回复预览</span>${esc(draft)}${phase === 'answering' ? '<span class="live-cursor" aria-hidden="true"></span>' : ''}</div>`
+        : ''
+      bodyHtml = `<div class="live-think-panel">${toolsHtml}${thinkBlock}${draftBlock}</div>`
+    } else if (!hasDetails && masterRunning && m.snippet) {
+      bodyHtml = `<div class="live-snip">${esc(m.snippet)}</div>`
+    }
+    const hintHidden = hasDetails || secs < 18
+    el.innerHTML = `<div class="live-head">
+      <span class="pulse-s"></span>
+      <span class="live-phase">${esc(phaseBadge)}</span>
+      <span class="live-action">${esc(action)}</span>
+      <span class="live-elapsed">${esc(formatLiveElapsed(secs))}</span>
+      ${toggleHtml}
+    </div>${bodyHtml}<div class="live-wait-hint"${hintHidden ? ' hidden' : ''}>模型正在处理上下文或排队中，思考过程将实时显示…</div>`
+
+    const nextBody = el.querySelector('.live-think-body')
+    if (nextBody) {
+      nextBody.scrollTop = prevWasNearBottom ? nextBody.scrollHeight : prevScrollTop
+    }
   }
+
   const byTicket = new Map((liveActivity.workers || []).filter(w => w.ticketId).map(w => [w.ticketId, w]))
   for (const cardEl of stream.querySelectorAll('.card[data-ticket]')) {
     const tid = cardEl.dataset.ticket
     const pulse = byTicket.get(tid)
     let strip = cardEl.querySelector('.live-stream-strip')
-    if (pulse && pulse.status === 'running' && (pulse.action || pulse.snippet)) {
+    const wRunning = Boolean(pulse && pulse.status === 'running')
+    const wThinking = wRunning && pulse.thinking ? pulse.thinking : ''
+    const wDraft = wRunning && pulse.draft ? pulse.draft : ''
+    const wTools = wRunning && Array.isArray(pulse.tools) ? pulse.tools : []
+    const wHasDetails = Boolean(wThinking.trim() || wDraft.trim() || wTools.length)
+    if (wRunning && (pulse.action || pulse.snippet || wHasDetails)) {
       if (!strip) {
         strip = document.createElement('div')
         strip.className = 'live-stream-strip'
         cardEl.querySelector('.card-body')?.appendChild(strip)
       }
-      strip.innerHTML = `<div class="live-head"><span class="pulse-s"></span><span>${esc(pulse.action || '处理中…')}</span></div>${pulse.snippet ? `<div class="live-snip">${esc(pulse.snippet)}</div>` : ''}`
+      const prevBody = strip.querySelector('.live-think-body')
+      const prevWasNearBottom = !prevBody || (prevBody.scrollHeight - prevBody.scrollTop - prevBody.clientHeight < 28)
+      const prevScrollTop = prevBody ? prevBody.scrollTop : 0
+      const collapsed = workerThinkCollapsed.has(tid)
+      const wPhase = LIVE_PHASE_BADGE[pulse.phase] || '执行中'
+      const toggleBtn = wHasDetails
+        ? `<button type="button" class="live-toggle" data-toggle-live-think="${esc(tid)}">${collapsed ? '展开' : '收起'}</button>`
+        : ''
+      let wBody = ''
+      if (wHasDetails && !collapsed) {
+        const toolsHtml = renderToolsHtml(wTools)
+        const thinkHtml = wThinking.trim()
+          ? `<div class="live-think-body compact">${esc(wThinking)}${pulse.phase === 'thinking' ? '<span class="live-cursor" aria-hidden="true"></span>' : ''}</div>`
+          : ''
+        const draftHtml = wDraft.trim()
+          ? `<div class="live-draft-body">${esc(wDraft)}${pulse.phase === 'answering' ? '<span class="live-cursor" aria-hidden="true"></span>' : ''}</div>`
+          : ''
+        wBody = `<div class="live-think-panel">${toolsHtml}${thinkHtml}${draftHtml}</div>`
+      } else if (pulse.snippet) {
+        wBody = `<div class="live-snip">${esc(pulse.snippet)}</div>`
+      }
+      strip.innerHTML = `<div class="live-head"><span class="pulse-s"></span><span class="live-phase">${esc(wPhase)}</span><span class="live-action">${esc(pulse.action || '处理中…')}</span>${toggleBtn}</div>${wBody}`
+      const nextBody = strip.querySelector('.live-think-body')
+      if (nextBody) nextBody.scrollTop = prevWasNearBottom ? nextBody.scrollHeight : prevScrollTop
     } else if (strip) {
       strip.remove()
     }
   }
+  ensureLiveTicker()
 }
+
+if (typeof stream !== 'undefined' && stream) {
+  stream.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('[data-toggle-live-think]')
+    if (!btn) return
+    e.preventDefault()
+    e.stopPropagation()
+    const key = btn.dataset.toggleLiveThink
+    if (key === 'master') liveThinkCollapsed = !liveThinkCollapsed
+    else if (key) {
+      if (workerThinkCollapsed.has(key)) workerThinkCollapsed.delete(key)
+      else workerThinkCollapsed.add(key)
+    }
+    paintLiveFeedback()
+  })
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (liveTickTimer) { clearInterval(liveTickTimer); liveTickTimer = null }
+  } else {
+    tickLiveClocks()
+    ensureLiveTicker()
+  }
+})
 // ── 划词浮条（引用 + 一键存为记忆）──
 let quotes = [];
 function quoteAnchorOf(node) {

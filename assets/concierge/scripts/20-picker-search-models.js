@@ -337,17 +337,78 @@ function paintModels() {
   const pill = document.getElementById("modelPill");
   if (!pill) return;
   const def = modelCatalog?.default;
-  pill.textContent = def ? "模型 · " + def.model : "模型 · 未配置";
+  const effTag = def?.reasoningEffort ? " · " + effortLabel(def.reasoningEffort) : "";
+  pill.textContent = def ? "模型 · " + def.model + effTag : "模型 · 未配置";
   const names = (modelCatalog?.groups ?? []).flatMap(g => (g.models ?? []).map(m => m.id));
-  pill.title = def ? "部署默认：" + def.provider + "/" + def.model + (names.length ? "（可选 " + names.length + " 个；成员可单独覆盖）" : "") : "还没有配置模型";
+  pill.title = def ? "部署默认：" + def.provider + "/" + def.model + (def.reasoningEffort ? "（思考强度：" + effortLabel(def.reasoningEffort) + "）" : "") + (names.length ? "（可选 " + names.length + " 个；成员可单独覆盖）" : "") : "还没有配置模型";
   // 每个成员实际生效的模型写进 title，点成员时能一眼看出差异
   for (const node of nav.querySelectorAll("[data-ch]")) {
     const id = node.dataset.ch;
     const c = (state.channels ?? []).find(x => x.id === id);
     const role = c && c.kind === "dm" ? (state.roles ?? []).find(r => r.id === c.roleIds[0]) : null;
-    if (role?.model) node.title = "模型：" + role.model.model;
+    if (role?.model) node.title = "模型：" + role.model.model + (role.model.reasoningEffort ? " · " + effortLabel(role.model.reasoningEffort) : "");
   }
+  paintQuickEffortPill();
 }
+
+/** 更新输入框工具栏「思考档位」快捷胶囊文本与激活态。 */
+function paintQuickEffortPill() {
+  const btn = document.getElementById("quickEffortBtn");
+  if (!btn) return;
+  const ov = modelCatalog?.overrides?.evalModel;
+  const eff = ov?.reasoningEffort || modelCatalog?.default?.reasoningEffort || "";
+  const map = {
+    "": { ic: "⚡", txt: "思考：默认" },
+    off: { ic: "⚡", txt: "思考：快速" },
+    minimal: { ic: "⚡", txt: "思考：极简" },
+    low: { ic: "💡", txt: "思考：轻量" },
+    medium: { ic: "🧠", txt: "思考：适中" },
+    high: { ic: "🔥", txt: "思考：深度" },
+    xhigh: { ic: "🔥", txt: "思考：超深" },
+  };
+  const spec = map[eff] || { ic: "🧠", txt: "思考：" + effortLabel(eff) };
+  btn.textContent = spec.ic + " " + spec.txt;
+  btn.classList.toggle("on", Boolean(ov?.reasoningEffort));
+  btn.title = ov?.reasoningEffort
+    ? `当前主对话思考强度：${effortLabel(ov.reasoningEffort)}（点击切换）`
+    : "快捷切换主对话思考深度（立即生效，无需重启）";
+}
+
+async function quickSwitchEvalEffort(effort) {
+  if (!modelCatalog) await loadModels();
+  const def = modelCatalog?.default;
+  const cur = modelCatalog?.overrides?.evalModel;
+  if (!def?.provider && !cur?.provider) {
+    showToast("请先配置模型 API Key", "err");
+    void openOnboardingWizard();
+    return;
+  }
+  const provider = cur?.provider || def.provider;
+  const model = cur?.model || def.model;
+  const nextModel = effort ? { provider, model, reasoningEffort: effort } : null;
+  const out = await autoCall('/concierge/model-overrides', { target: 'eval', model: nextModel });
+  if (out === undefined) return;
+  if (out?.error) { showToast(out.error, 'err'); return; }
+  modelCatalog = null;
+  await loadModels();
+  if (view === 'system') void renderSystem();
+  showToast(out?.note || (effort ? `已切换为「${effortLabel(effort)}」，下条消息生效` : "已恢复默认思考强度"), "ok");
+}
+
+document.getElementById("quickEffortBtn")?.addEventListener("click", e => {
+  e.preventDefault();
+  e.stopPropagation();
+  const rect = e.currentTarget.getBoundingClientRect();
+  const curEff = modelCatalog?.overrides?.evalModel?.reasoningEffort || "";
+  const mark = id => (curEff === id ? "✓ " : "　 ");
+  openMenu(rect.left, Math.max(12, rect.top - 180), [
+    { label: mark("") + "默认（跟随模型）", onClick: () => void quickSwitchEvalEffort("") },
+    { label: mark("off") + "⚡ 快速响应（关闭思考）", onClick: () => void quickSwitchEvalEffort("off") },
+    { label: mark("low") + "💡 轻量思考（low）", onClick: () => void quickSwitchEvalEffort("low") },
+    { label: mark("medium") + "🧠 适中思考（medium）", onClick: () => void quickSwitchEvalEffort("medium") },
+    { label: mark("high") + "🔥 深度思考（high）", onClick: () => void quickSwitchEvalEffort("high") },
+  ]);
+});
 
 /** 读一次模型目录，把顶栏的 pill 刷成"当前默认"。 */
 async function loadModels() {
@@ -360,29 +421,53 @@ async function loadModels() {
   try { return await modelsLoading; } finally { modelsLoading = null; }
 }
 
-/** 成员编辑弹窗里可选模型：留空表示跟随部署默认。返回 undefined 表示没改。 */
-async function pickMemberModel(role) {
+function buildModelSelectOptions() {
   const groups = modelCatalog?.groups ?? [];
   const flat = groups.flatMap(g => (g.models ?? []).map(m => ({ id: m.id, name: m.name ?? m.id, provider: g.id })));
-  if (!flat.length) { showToast("没有可选的模型：先在 profile 中配好 provider", "err"); return undefined; }
+  const def = modelCatalog?.default;
+  if (def && !flat.some(m => m.provider === def.provider && m.id === def.model)) {
+    flat.unshift({ id: def.model, name: def.model, provider: def.provider });
+  }
+  return { groups, flat };
+}
+
+/** 成员编辑弹窗里可选模型与思考强度：留空表示跟随部署默认。返回 undefined 表示没改。 */
+async function pickMemberModel(role) {
+  const { groups, flat } = buildModelSelectOptions();
+  if (!flat.length) { showToast("没有可选的模型：先在模型设置中配好 provider", "err"); return undefined; }
+  const def = modelCatalog?.default;
   const current = role?.model ? `${role.model.provider}::${role.model.model}` : "";
+  const curEffort = role?.model?.reasoningEffort || "";
   const options = [
-    { value: "", label: "跟随部署默认" + (modelCatalog?.default ? `（${modelCatalog.default.model}）` : "") },
+    { value: "", label: "跟随部署默认" + (def ? `（${def.model}）` : "") },
     ...flat.map(m => ({ value: `${m.provider}::${m.id}`, label: `${m.name} (${m.provider}/${m.id})` })),
   ];
   const r = await openModal({
-    title: `为「${role.name}」选择模型`,
+    title: `为「${role.name}」选择模型与思考强度`,
     message: "仅对之后新建的工单会话生效，正在运行的任务不受影响。",
-    okText: "保存模型",
-    fields: [{ label: "模型路由", type: "select", value: current, options }],
+    okText: "保存设置",
+    fields: [
+      { label: "模型路由", type: "select", value: current, options },
+      { label: "思考强度（可选）", type: "select", value: curEffort, options: effortSelectOptions("跟随模型默认") },
+    ],
   });
   if (!r) return undefined;
   const val = String(r.f0 || "").trim();
-  if (!val) return null;
-  const idx = val.indexOf("::");
-  if (idx > 0) return { provider: val.slice(0, idx), model: val.slice(idx + 2) };
-  const hit = flat.find(m => m.id === val) ?? flat.find(m => m.name === val);
-  return { provider: hit?.provider ?? groups[0].id, model: hit?.id ?? val };
+  const effort = String(r.f1 || "").trim().toLowerCase();
+  if (!val && !effort) return null;
+  let provider = def?.provider || groups[0]?.id || "";
+  let model = def?.model || flat[0]?.id || "";
+  if (val) {
+    const idx = val.indexOf("::");
+    if (idx > 0) { provider = val.slice(0, idx); model = val.slice(idx + 2); }
+    else {
+      const hit = flat.find(m => m.id === val) ?? flat.find(m => m.name === val);
+      provider = hit?.provider ?? provider;
+      model = hit?.id ?? val;
+    }
+  }
+  if (!provider || !model) return null;
+  return effort ? { provider, model, reasoningEffort: effort } : { provider, model };
 }
 
 /** 成员编辑弹窗里可选模型：留空表示跟随部署默认。返回 null 表示清掉覆盖。 */
@@ -397,7 +482,63 @@ async function setRoleModel(roleId) {
   await saveStore(next);
   await load(true);
   if (view === 'system') void renderSystem();
-  showToast(picked ? `已为「${role.name}」设置模型：${picked.model}` : `「${role.name}」已改回跟随部署默认`, "ok");
+  showToast(picked
+    ? `已为「${role.name}」设置模型：${picked.model}${picked.reasoningEffort ? ' · ' + effortLabel(picked.reasoningEffort) : ''}`
+    : `「${role.name}」已改回跟随部署默认`, "ok");
+}
+
+/** 配置主协调者（eval）或默认执行器（executor）的独立模型与思考强度，保存后立即生效。 */
+async function setSystemModelOverride(target) {
+  if (!modelCatalog) await loadModels();
+  const { groups, flat } = buildModelSelectOptions();
+  if (!flat.length) { showToast("还没有可用模型：请先配置 API Key 并重启引擎", "err"); return; }
+  const isEval = target === 'eval';
+  const def = modelCatalog?.default;
+  const cur = isEval ? modelCatalog?.overrides?.evalModel : modelCatalog?.overrides?.executorModel;
+  const currentVal = cur ? `${cur.provider}::${cur.model}` : "";
+  const curEffort = cur?.reasoningEffort || "";
+  const options = [
+    { value: "", label: "跟随部署默认" + (def ? `（${def.model}）` : "") },
+    ...flat.map(m => ({ value: `${m.provider}::${m.id}`, label: `${m.name} (${m.provider}/${m.id})` })),
+  ];
+  const r = await openModal({
+    title: isEval ? "配置主协调者模型与思考强度" : "配置默认执行器模型与思考强度",
+    message: isEval
+      ? "主协调者负责理解你的消息、直接回答或派发工单。设为「关闭」或「轻量思考」可明显加快首字响应速度。"
+      : "默认执行器负责实际写代码、查资料和运行命令。复杂任务建议保持「适中」或「深度思考」。",
+    okText: "保存并生效",
+    fields: [
+      { label: "模型路由", type: "select", value: currentVal, options },
+      { label: "思考强度", type: "select", value: curEffort, options: effortSelectOptions("跟随部署默认") },
+    ],
+  });
+  if (!r) return;
+  const val = String(r.f0 || "").trim();
+  const effort = String(r.f1 || "").trim().toLowerCase();
+  let nextModel = null;
+  if (val || effort) {
+    let provider = def?.provider || groups[0]?.id || "";
+    let model = def?.model || flat[0]?.id || "";
+    if (val) {
+      const idx = val.indexOf("::");
+      if (idx > 0) { provider = val.slice(0, idx); model = val.slice(idx + 2); }
+      else {
+        const hit = flat.find(m => m.id === val) ?? flat.find(m => m.name === val);
+        provider = hit?.provider ?? provider;
+        model = hit?.id ?? val;
+      }
+    }
+    if (provider && model) nextModel = effort ? { provider, model, reasoningEffort: effort } : { provider, model };
+  }
+  const out = await autoCall('/concierge/model-overrides', { target, model: nextModel });
+  if (out === undefined) return;
+  if (out?.error) { showToast(out.error, 'err'); return; }
+  modelCatalog = null;
+  await loadModels();
+  if (view === 'system') void renderSystem();
+  showToast(out?.note ? out.note : (nextModel
+    ? `已更新${isEval ? '主协调者' : '默认执行器'}：${nextModel.model}${nextModel.reasoningEffort ? ' · ' + effortLabel(nextModel.reasoningEffort) : ''}`
+    : `${isEval ? '主协调者' : '默认执行器'}已恢复跟随部署默认`), "ok");
 }
 
 // ── 归档并新开 ──
@@ -410,16 +551,21 @@ function paintEpoch() {
   if (!btn) return;
   const e = currentEpoch();
   const past = (ws()?.epochs ?? []).length;
-  btn.textContent = "第 " + (viewingEpoch ?? e) + " 轮 ▾";
-  btn.title = past ? "当前第 " + e + " 轮；已归档 " + past + " 代（旧记录只读可查）" : "当前第 " + e + " 轮";
+  const isPro = document.documentElement.getAttribute('data-ui-mode') === 'pro';
+  if (viewingEpoch !== null) {
+    btn.textContent = "历史对话 #" + viewingEpoch + " ▾";
+  } else {
+    btn.textContent = isPro ? ("第 " + e + " 轮 ▾") : (past ? "当前对话 ▾" : "新对话 ▾");
+  }
+  btn.title = past ? "当前第 " + e + " 段对话；已有 " + past + " 段历史记录（只读可查）" : "当前第 " + e + " 段对话；点击可开启新对话";
   btn.classList.toggle("on", viewingEpoch !== null);
   const de = $('dockEpoch');
-  if (de) de.textContent = viewingEpoch !== null ? `第 ${viewingEpoch} 轮（只读）` : `第 ${e} 轮`;
+  if (de) de.textContent = viewingEpoch !== null ? `历史 #${viewingEpoch}（只读）` : (isPro ? `第 ${e} 轮` : '当前对话');
   // 回看旧代时顶部有一条明显的只读横幅，避免有人在里面等新回复
   const banner = document.getElementById("epochBanner");
   if (banner) {
     banner.hidden = viewingEpoch === null;
-    if (viewingEpoch !== null) banner.textContent = "只读归档模式：正在看第 " + viewingEpoch + " 轮的历史，不可派单。";
+    if (viewingEpoch !== null) banner.textContent = "只读模式：正在回看历史对话 #" + viewingEpoch + "，不能继续发送消息。";
   }
   // 旧代里不该有写操作入口
   const arch = document.getElementById("archiveBtn");

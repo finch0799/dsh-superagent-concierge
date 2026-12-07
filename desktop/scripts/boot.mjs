@@ -167,6 +167,7 @@ export function migrateLegacyDotEnv(dataDir, studioEnvFile = join(dataDir, 'stud
   const renameMap = {
     DSH_PROVIDER: 'SUPERAGENT_PROVIDER',
     DSH_DEFAULT_MODEL: 'SUPERAGENT_DEFAULT_MODEL',
+    DSH_REASONING_EFFORT: 'SUPERAGENT_REASONING_EFFORT',
     DSH_BASE_URL: 'SUPERAGENT_BASE_URL',
     DSH_API_KEY: 'SUPERAGENT_API_KEY',
     DSH_PROVIDER_API: 'SUPERAGENT_PROVIDER_API',
@@ -295,6 +296,9 @@ export function buildOnboardingModelYaml(envMap, fallbackEnv = process.env) {
   if (!spec.keyOptional && !preferredKey) return ''
   const envKeyToUse = preferredKey || spec.envKey
   const model = readKey('SUPERAGENT_DEFAULT_MODEL') || readKey('DSH_DEFAULT_MODEL') || spec.defaultModel
+  const rawEffort = String(readKey('SUPERAGENT_REASONING_EFFORT') || readKey('DSH_REASONING_EFFORT') || '').trim().toLowerCase()
+  const validEfforts = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
+  const reasoningEffort = validEfforts.has(rawEffort) ? rawEffort : ''
   const rawApi = String(readKey('SUPERAGENT_PROVIDER_API') || readKey('DSH_PROVIDER_API') || '').trim()
   const apiType = VALID_PROVIDER_APIS.has(rawApi) ? rawApi : spec.api
   const isCatalog = CATALOG_PROVIDERS.has(provider)
@@ -303,6 +307,17 @@ export function buildOnboardingModelYaml(envMap, fallbackEnv = process.env) {
   // cover custom/unknown models without triggering DeepSeek HTTP 400 (`max_tokens > 8192`) or breaking image inputs.
   const safeProvider = /^[a-z0-9_-]+$/.test(provider) ? provider : 'custom'
   const safeEnvKey = /^[A-Z0-9_]+$/.test(envKeyToUse) ? envKeyToUse : spec.envKey
+  const modelEffortLines = reasoningEffort && reasoningEffort !== 'off'
+    ? [
+      '            reasoningEfforts:',
+      '              off: null',
+      '              minimal: minimal',
+      '              low: low',
+      '              medium: medium',
+      '              high: high',
+      ...(reasoningEffort === 'xhigh' || reasoningEffort === 'max' ? [`              ${reasoningEffort}: ${reasoningEffort}`] : []),
+    ]
+    : []
   const routeLines = [
     '- id: llm-pi-ai',
     '  config:',
@@ -312,17 +327,20 @@ export function buildOnboardingModelYaml(envMap, fallbackEnv = process.env) {
     `        apiKeyEnv: ${safeEnvKey}`,
     ...(!isCatalog || VALID_PROVIDER_APIS.has(rawApi) ? [`        api: ${apiType}`] : []),
     `        baseURL: ${JSON.stringify(baseURL)}`,
+    ...(reasoningEffort ? [`        reasoning: ${reasoningEffort}`] : []),
     '        defaultContextWindow: 128000',
     '        defaultMaxTokens: 8192',
     '        defaultInput: [ text, image ]',
     '        models:',
     `          - id: ${JSON.stringify(model)}`,
     `            name: ${JSON.stringify(model)}`,
+    ...modelEffortLines,
     '',
     '- id: agent-default-model',
     '  config:',
     `    provider: ${safeProvider}`,
     `    model: ${JSON.stringify(model)}`,
+    ...(reasoningEffort && reasoningEffort !== 'off' ? [`    reasoningEffort: ${reasoningEffort}`] : []),
   ].join('\n')
   const envSig = sha1Short(routeLines)
   return [
@@ -379,9 +397,10 @@ export function ensureProfile(dataDir, port, envMap = {}) {
   const profileDir = join(dshHome, 'profiles', 'superagent')
   const stateDir = join(dataDir, 'state')
   const chatDir = join(dataDir, 'chat')
+  const workspaceDir = join(dataDir, 'workspace')
   const v8CacheDir = join(dataDir, 'v8-cache')
   const envFile = join(dataDir, 'studio.env')
-  for (const dir of [dshHome, profileDir, stateDir, chatDir, v8CacheDir]) mkdirSync(dir, { recursive: true })
+  for (const dir of [dshHome, profileDir, stateDir, chatDir, workspaceDir, v8CacheDir]) mkdirSync(dir, { recursive: true })
   migrateLegacyDotEnv(dataDir, envFile)
   if (!existsSync(envFile)) {
     writeFileSync(envFile, '# Superagent Studio API configuration\n# Configure via Settings -> Models -> API Setup Wizard\n', { mode: 0o600 })

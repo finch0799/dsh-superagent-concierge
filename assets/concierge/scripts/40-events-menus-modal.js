@@ -974,3 +974,92 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target && mask.contains(e.target) && e.target.tagName === "INPUT") { e.preventDefault(); document.getElementById("modalOk").click(); }
 }, true);
 
+// ── 产出文档一键预览 / 系统打开 / 定位所在目录 + 空状态示范卡 + 查看改动/一键撤回 ──
+async function rollbackTicketWithPreview(ticketId) {
+  if (!ticketId) return;
+  const plan = await autoCall('/concierge/rollback', { ticket: ticketId, dryRun: true });
+  if (plan === undefined) return;
+  if (plan?.error) { showToast(plan.error, 'err'); return; }
+  const lines = [];
+  if (plan.git) {
+    lines.push('将撤销该任务在独立副本中的全部未合并代码改动（不会影响主分支原文件）。');
+    if (plan.commitsCount) lines.push(`• 丢弃提交：${plan.commitsCount} 个`);
+    if (plan.restored?.length) lines.push(`• 还原改动文件：${plan.restored.slice(0, 6).join('、')}${plan.restored.length > 6 ? ' 等' : ''}`);
+  } else {
+    if (plan.restored?.length) lines.push(`• 还原已修改文件（${plan.restored.length}）：${plan.restored.slice(0, 6).join('、')}${plan.restored.length > 6 ? ' 等' : ''}`);
+    if (plan.deleted?.length) lines.push(`• 删除新建文件（${plan.deleted.length}）：${plan.deleted.slice(0, 6).join('、')}${plan.deleted.length > 6 ? ' 等' : ''}`);
+    if (plan.skipped?.length) lines.push(`• 安全跳过（${plan.skipped.length}）：${plan.skipped.map(s => `${s.path}（${s.reason}）`).join('；')}`);
+  }
+  const ok = await openModal({
+    title: '确认一键撤回本次改动？',
+    message: lines.join('\n') || '将撤回本次任务产生的文件改动。',
+    okText: '确认撤回',
+    danger: true,
+  });
+  if (!ok) return;
+  const res = await autoCall('/concierge/rollback', { ticket: ticketId });
+  if (res === undefined) return;
+  if (res?.error) { showToast(res.error, 'err'); return; }
+  const cnt = (res.restored?.length || 0) + (res.deleted?.length || 0);
+  showToast(cnt ? `已安全撤回 ${cnt} 个文件的改动` : '已撤回本次改动', 'ok');
+  if (drawerTicket === ticketId) void loadDiff(ticketId);
+  void load(true);
+}
+
+document.addEventListener('click', async e => {
+  const diffBtn = e.target.closest?.('[data-view-diff]');
+  if (diffBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    const tid = diffBtn.dataset.viewDiff || '';
+    if (tid && typeof openDrawer === 'function') openDrawer(tid, { focusDiff: true });
+    return;
+  }
+  const rbBtn = e.target.closest?.('[data-rollback-ticket]');
+  if (rbBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    const tid = rbBtn.dataset.rollbackTicket || '';
+    if (tid) await rollbackTicketWithPreview(tid);
+    return;
+  }
+  const starter = e.target.closest?.('[data-starter-prompt]');
+  if (starter) {
+    e.preventDefault();
+    const prompt = starter.dataset.starterPrompt || '';
+    if (prompt && typeof input !== 'undefined' && input) {
+      input.value = prompt;
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+      input.setSelectionRange(prompt.length, prompt.length);
+    }
+    return;
+  }
+  const prevBtn = e.target.closest?.('[data-doc-preview]');
+  if (prevBtn) {
+    e.preventDefault();
+    const docPath = prevBtn.dataset.docPreview || '';
+    const tkId = prevBtn.dataset.docTicket || '';
+    if (docPath && typeof openFileInCanvas === 'function') {
+      await openFileInCanvas(docPath, { ticketId: tkId, workspaceId: wsId || '' });
+    }
+    return;
+  }
+  const openDocBtn = e.target.closest?.('[data-doc-open], [data-doc-reveal]');
+  if (openDocBtn) {
+    e.preventDefault();
+    const reveal = Boolean(openDocBtn.dataset.docReveal);
+    const docPath = openDocBtn.dataset.docReveal || openDocBtn.dataset.docOpen || '';
+    const tkId = openDocBtn.dataset.docTicket || '';
+    if (!docPath) return;
+    const out = await autoCall('/concierge/open', {
+      path: docPath,
+      workspaceId: wsId || '',
+      ...(tkId ? { ticket: tkId } : {}),
+      reveal,
+    });
+    if (out?.error) showToast(out.error, 'err');
+    else showToast(reveal ? '已在文件夹中定位文件' : '已用系统默认程序打开', 'ok');
+  }
+});
+
