@@ -1,7 +1,6 @@
 /* ══ 0. Simple / Pro Mode Progressive Disclosure ══ */
 html[data-ui-mode="simple"] .pro-only { display: none !important; }
 html[data-ui-mode="pro"] .simple-only { display: none !important; }
-html[data-ui-mode="simple"] .quick-bar.expanded .pro-only { display: inline-flex !important; }
 
 /* ══ 1. Primary App Rail (Desktop Application Navigation) ══ */
 .rail {

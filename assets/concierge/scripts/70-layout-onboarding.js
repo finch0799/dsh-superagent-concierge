@@ -62,12 +62,25 @@
     applyUiMode(next, true)
     if (typeof showToast === 'function') showToast(next === 'pro' ? '已展开专业工作台（工作记录 / 记忆 / 自动化）' : '已切回简洁模式', 'ok')
   })
-  $('quickMoreBtn')?.addEventListener('click', () => {
-    const bar = $('quickBar')
-    if (!bar) return
-    const expanded = bar.classList.toggle('expanded')
-    const btn = $('quickMoreBtn')
-    if (btn) btn.textContent = expanded ? '收起指令' : '⋯ 更多指令'
+  $('quickMoreBtn')?.addEventListener('click', e => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (typeof openMenu !== 'function') return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const fill = tpl => {
+      if (typeof input === 'undefined' || !input) return
+      input.value = tpl
+      input.dispatchEvent(new Event('input'))
+      input.focus()
+      input.setSelectionRange(tpl.length, tpl.length)
+    }
+    openMenu(rect.left, Math.max(12, rect.top - 185), [
+      { label: '🪑 发起圆桌讨论', onClick: () => fill('圆桌：请各位成员只读评估以下方案的利弊与风险，给出各自 3 条核心结论：\n') },
+      { label: '📋 生成今日汇总', onClick: () => fill('请汇总当前工作区今天已完成、进行中以及待我确认的事项，按简明清单输出。') },
+      { label: '🐛 提交问题修复单', onClick: () => fill('@开发者 请按最小改动修复以下问题，改完说明改动文件和验证结果：\n') },
+      { label: '🔍 代码只读审查', onClick: () => fill('@审计 请只读审查最近一次改动，逐条给出 PASS/BLOCK 与风险点。') },
+      { label: '🛠 只读环境排查', onClick: () => fill('@运维 请只读排查以下异常原因并给出修复建议（不要直接修改文件）：\n') },
+    ])
   })
 })();
 

@@ -344,6 +344,11 @@ html[data-skin="amber"] .row.me .bubble { border-color: var(--warn-line); }
 .quick-chip.quick-effort.on {
   border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand); font-weight: 500;
 }
+.att-pick-btn {
+  border-radius: 999px; border: 1px solid var(--line);
+  background: var(--bg-subtle, rgba(148, 163, 184, .08));
+}
+.att-pick-btn:hover { border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand); }
 .stack > .card { margin-top: 8px; }
 .inline-task-done {
   display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;

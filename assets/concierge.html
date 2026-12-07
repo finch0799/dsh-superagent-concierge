@@ -168,7 +168,6 @@ button { font-family: inherit; }
 /* ══ 0. Simple / Pro Mode Progressive Disclosure ══ */
 html[data-ui-mode="simple"] .pro-only { display: none !important; }
 html[data-ui-mode="pro"] .simple-only { display: none !important; }
-html[data-ui-mode="simple"] .quick-bar.expanded .pro-only { display: inline-flex !important; }
 
 /* ══ 1. Primary App Rail (Desktop Application Navigation) ══ */
 .rail {
@@ -1292,6 +1291,11 @@ html[data-skin="amber"] .row.me .bubble { border-color: var(--warn-line); }
 .quick-chip.quick-effort.on {
   border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand); font-weight: 500;
 }
+.att-pick-btn {
+  border-radius: 999px; border: 1px solid var(--line);
+  background: var(--bg-subtle, rgba(148, 163, 184, .08));
+}
+.att-pick-btn:hover { border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand); }
 .stack > .card { margin-top: 8px; }
 .inline-task-done {
   display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -2432,20 +2436,14 @@ addEventListener('unhandledrejection', (e) => {
     <div class="att-preview-bar" id="attachPreviewBar"></div>
     <div class="canvas-link-bar" id="canvasLinkBar"></div>
     <div class="quick-bar" id="quickBar">
-      <button class="quick-chip" data-tpl="ctx-attach">📎 附带文件</button>
+      <button class="quick-chip quick-effort" id="quickEffortBtn" type="button" title="快捷切换对话思考深度（无需重启，下条消息生效）">⚡ 思考：默认</button>
       <button class="quick-chip" data-tpl="canvas-doc">📄 写文档</button>
       <button class="quick-chip" data-tpl="canvas-ppt">📊 做 PPT</button>
-      <button class="quick-chip quick-effort" id="quickEffortBtn" type="button" title="快捷切换对话思考深度（无需重启，下条消息生效）">⚡ 思考：默认</button>
-      <button class="quick-chip pro-only" data-tpl="roundtable">🪑 发起圆桌</button>
-      <button class="quick-chip pro-only" data-tpl="standup">📋 今日汇总</button>
-      <button class="quick-chip pro-only" data-tpl="fix">🐛 提修复单</button>
-      <button class="quick-chip pro-only" data-tpl="review">🔍 代码审查</button>
-      <button class="quick-chip pro-only" data-tpl="ops">🛠 只读排查</button>
-      <button class="quick-chip simple-only" id="quickMoreBtn" type="button" title="展开或收起更多快捷指令">⋯ 更多指令</button>
+      <button class="quick-chip" id="quickMoreBtn" type="button" title="更多快捷指令（圆桌讨论、今日汇总、修复单、代码审查、排查）">⋯ 更多</button>
     </div>
 <div class="composer-inner" id="composerInner">
       <div class="replybar" id="replybar"><span>回复</span><b id="replyTo"></b><span class="x" id="replyCancel">✕</span></div>
-      <button type="button" class="att-pick-btn" id="attachFileBtn" aria-label="添加截图、图片或文本文件" title="添加截图、图片或文本文件（也支持直接 Ctrl+V 粘贴截图或拖拽）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
+      <button type="button" class="att-pick-btn" id="attachFileBtn" aria-label="添加图片、文件或知识库资料" title="添加图片、本地文件或从当前工作区附带文件（也支持 Ctrl+V 贴图或拖拽）"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       <input type="file" id="attachFileInput" accept="image/png,image/jpeg,image/webp,image/gif,.md,.txt,.json,.log,.csv,.ts,.tsx,.js,.py,.yml,.yaml" multiple hidden />
       <textarea id="input" rows="1" placeholder="直接说你想做什么…（@ 成员/知识库/文件 · Ctrl+V 贴截图）"></textarea>
       <button class="send" id="send" disabled>发送</button>
@@ -8895,12 +8893,25 @@ document.body.appendChild($('schPop'));
     applyUiMode(next, true)
     if (typeof showToast === 'function') showToast(next === 'pro' ? '已展开专业工作台（工作记录 / 记忆 / 自动化）' : '已切回简洁模式', 'ok')
   })
-  $('quickMoreBtn')?.addEventListener('click', () => {
-    const bar = $('quickBar')
-    if (!bar) return
-    const expanded = bar.classList.toggle('expanded')
-    const btn = $('quickMoreBtn')
-    if (btn) btn.textContent = expanded ? '收起指令' : '⋯ 更多指令'
+  $('quickMoreBtn')?.addEventListener('click', e => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (typeof openMenu !== 'function') return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const fill = tpl => {
+      if (typeof input === 'undefined' || !input) return
+      input.value = tpl
+      input.dispatchEvent(new Event('input'))
+      input.focus()
+      input.setSelectionRange(tpl.length, tpl.length)
+    }
+    openMenu(rect.left, Math.max(12, rect.top - 185), [
+      { label: '🪑 发起圆桌讨论', onClick: () => fill('圆桌：请各位成员只读评估以下方案的利弊与风险，给出各自 3 条核心结论：\n') },
+      { label: '📋 生成今日汇总', onClick: () => fill('请汇总当前工作区今天已完成、进行中以及待我确认的事项，按简明清单输出。') },
+      { label: '🐛 提交问题修复单', onClick: () => fill('@开发者 请按最小改动修复以下问题，改完说明改动文件和验证结果：\n') },
+      { label: '🔍 代码只读审查', onClick: () => fill('@审计 请只读审查最近一次改动，逐条给出 PASS/BLOCK 与风险点。') },
+      { label: '🛠 只读环境排查', onClick: () => fill('@运维 请只读排查以下异常原因并给出修复建议（不要直接修改文件）：\n') },
+    ])
   })
 })();
 
@@ -10229,7 +10240,17 @@ composer.addEventListener('drop', e => {
   void uploadAttachmentFiles(files)
 })
 
-$('attachFileBtn')?.addEventListener('click', () => $('attachFileInput')?.click())
+$('attachFileBtn')?.addEventListener('click', e => {
+  e.preventDefault()
+  e.stopPropagation()
+  if (typeof openMenu !== 'function') { $('attachFileInput')?.click(); return }
+  const rect = e.currentTarget.getBoundingClientRect()
+  openMenu(rect.left, Math.max(12, rect.top - 120), [
+    { label: '🖼 上传图片 / 本地文件…', onClick: () => $('attachFileInput')?.click() },
+    { label: '📎 从当前文件夹附带文件…', onClick: () => { if (typeof openContextWorkbench === 'function') void openContextWorkbench('files') } },
+    { label: '📚 引用个人知识库…', onClick: () => { if (typeof openContextWorkbench === 'function') void openContextWorkbench('kb') } },
+  ])
+})
 $('attachFileInput')?.addEventListener('change', e => {
   const files = e.target.files
   if (files?.length) void uploadAttachmentFiles(files)

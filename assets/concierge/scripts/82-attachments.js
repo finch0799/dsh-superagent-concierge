@@ -127,7 +127,17 @@ composer.addEventListener('drop', e => {
   void uploadAttachmentFiles(files)
 })
 
-$('attachFileBtn')?.addEventListener('click', () => $('attachFileInput')?.click())
+$('attachFileBtn')?.addEventListener('click', e => {
+  e.preventDefault()
+  e.stopPropagation()
+  if (typeof openMenu !== 'function') { $('attachFileInput')?.click(); return }
+  const rect = e.currentTarget.getBoundingClientRect()
+  openMenu(rect.left, Math.max(12, rect.top - 120), [
+    { label: '🖼 上传图片 / 本地文件…', onClick: () => $('attachFileInput')?.click() },
+    { label: '📎 从当前文件夹附带文件…', onClick: () => { if (typeof openContextWorkbench === 'function') void openContextWorkbench('files') } },
+    { label: '📚 引用个人知识库…', onClick: () => { if (typeof openContextWorkbench === 'function') void openContextWorkbench('kb') } },
+  ])
+})
 $('attachFileInput')?.addEventListener('change', e => {
   const files = e.target.files
   if (files?.length) void uploadAttachmentFiles(files)
