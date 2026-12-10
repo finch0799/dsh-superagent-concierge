@@ -3,11 +3,14 @@
  * verifies clean unregistration on fiber disposal, and guards the top-level exports imported by tests and callers.
  */
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, posix, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import * as panel from '../src/concierge-panel.ts'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 const EXPECTED_ROUTES = [
   '/concierge',
@@ -112,5 +115,32 @@ describe('concierge-panel route and export contract', () => {
     expect(typeof panel.scheduleNextAt).toBe('function')
     expect(typeof panel.windowsExplorerTarget).toBe('function')
     expect(panel.VALID_REASONING_EFFORTS).toBeInstanceOf(Set)
+  })
+
+  it('keeps the src/concierge-panel/ module graph acyclic', () => {
+    const dir = join(ROOT, 'src', 'concierge-panel')
+    const files = ['src/concierge-panel.ts', ...readdirSync(dir).filter(f => f.endsWith('.ts')).sort().map(f => `src/concierge-panel/${f}`)]
+    const graph = new Map<string, string[]>()
+    for (const rel of files) {
+      const text = readFileSync(join(ROOT, rel), 'utf8')
+      const deps: string[] = []
+      for (const match of text.matchAll(/from\s+'(\.\/[^']+)'/g)) {
+        const target = posix.normalize(posix.join(posix.dirname(rel), match[1]!))
+        if (files.includes(target)) deps.push(target)
+      }
+      graph.set(rel, deps)
+    }
+    const state = new Map<string, number>()
+    const cycles: string[][] = []
+    const visit = (node: string, stack: string[]) => {
+      state.set(node, 1)
+      for (const next of graph.get(node) ?? []) {
+        if (state.get(next) === 1) cycles.push([...stack.slice(stack.indexOf(next)), next])
+        else if (!state.has(next)) visit(next, [...stack, next])
+      }
+      state.set(node, 2)
+    }
+    for (const rel of files) if (!state.has(rel)) visit(rel, [rel])
+    expect(cycles).toEqual([])
   })
 })
