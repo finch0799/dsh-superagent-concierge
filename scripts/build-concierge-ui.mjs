@@ -97,7 +97,8 @@ if (CHECK_ONLY) {
   }
   console.log(`[build-concierge-ui] OK (${styles.length} CSS + ${scripts.length} JS modules verified)`)
 } else {
-  writeFileSync(OUT_FILE, html, 'utf8')
+  const current = existsSync(OUT_FILE) ? readLf(OUT_FILE) : ''
+  if (current !== html) writeFileSync(OUT_FILE, html, 'utf8')
   const kb = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1)
-  console.log(`[build-concierge-ui] Built assets/concierge.html (${kb} KB from ${styles.length} CSS + ${scripts.length} JS modules)`)
+  console.log(`[build-concierge-ui] ${current === html ? 'Up to date' : 'Built'} assets/concierge.html (${kb} KB from ${styles.length} CSS + ${scripts.length} JS modules)`)
 }
