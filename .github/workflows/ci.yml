@@ -37,8 +37,8 @@ jobs:
       - name: Run full check gate
         run: pnpm check
 
-  windows-smoke:
-    name: Windows Typecheck, Build & Key Specs
+  windows-check:
+    name: Windows Full Check (typecheck + test + build)
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -58,10 +58,5 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck & build
-        run: |
-          pnpm typecheck
-          pnpm build
-
-      - name: Run Windows-compatible core specs
-        run: npx vitest run tests/bundle-patch.spec.ts tests/model-surface.spec.ts tests/concierge-automation.spec.ts tests/docs.spec.ts tests/styles.spec.ts tests/class-docs.spec.ts tests/biz-baseline.spec.ts
+      - name: Run full check gate
+        run: pnpm check
