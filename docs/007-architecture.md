@@ -450,6 +450,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/concierge-card.spec.ts` | What a ticket card shows, run against the real page: the question when one waits for a person, the live steps instead of a summary, no id or round count in the reading text, and a clock that stops counting once the ticket waits on an answer |
 | `tests/concierge-lanes.spec.ts` | The "needs a person" group as drawn: every row while it is small, the surplus behind a footer past the window, a heading that counts all of them, and a question sorted ahead of finished work |
 | `tests/concierge-security.spec.ts` | Same-origin / CSRF guards, body limits, hex colour sanitization, `/concierge/answer` sender and conversation routing, and sanitized command-probe environments |
+| `tests/concierge-panel-routes.spec.ts` | Exact route registration inventory, clean route unregistration on fiber disposal, and entry-module exports of the Concierge host plugin |
 | `tests/concierge-automation.spec.ts` | `dailyAt` schedule due checks, probe cooldowns, independent-probe firing and partial recovery receipts, failure backfill, multi-workspace epoch sync on archive, and `task_replies` filtering |
 | `tests/attention-options.spec.ts` | Suggested answers on a question for a person: the choices stay on the question, a malformed set is refused (one option, two recommended), a different set is a different question, and repeating the same set keeps its id |
 | `tests/health.spec.ts` | One health entry per part, each cleared by its own next success |
