@@ -5,9 +5,9 @@
  * Fast & conflict-free startup:
  *  - Sets `DSH_HOME` to `<dataDir>/dsh` (never touches `~/.dsh/`)
  *  - Tracks engine PID in `<dataDir>/engine.pid` and cleans stale `state.lock` after abrupt exit (eliminates 30s lock hangs!)
- *  - Enables Node 22 native V8 bytecode cache (`NODE_COMPILE_CACHE=<dataDir>/v8-cache`) for fast warm boots
+ *  - Enables Node native V8 bytecode cache (`NODE_COMPILE_CACHE=<dataDir>/v8-cache`) for fast warm boots
  *  - Direct JS profile initialization (avoids slow extra `dsh --from-default-profile` process on cold boot)
- *  - Prepends bundled `runtime/` to `PATH` so bundled Node 22 always wins
+ *  - Prepends bundled `runtime/` to `PATH` so bundled Node always wins
  *  - Disables unused GitHub Source by default in desktop mode
  *  - Passes `--no-open` to DSH and polls `/concierge` every 80ms for instant window reveal
  */
@@ -50,7 +50,7 @@ export function resolveDataDir(env = process.env, platform = process.platform, h
   return join(env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'dsh-superagent')
 }
 
-/** Parses a .env file using Node 22's built-in `util.parseEnv` so quoted escapes round-trip cleanly. */
+/** Parses a .env file using Node's built-in `util.parseEnv` so quoted escapes round-trip cleanly. */
 export function loadEnvFile(file) {
   const loaded = {}
   if (!existsSync(file)) return loaded
@@ -666,7 +666,7 @@ async function main() {
     DSH_SUPERAGENT_ENV_FILE: paths.envFile,
     DSH_SUPERAGENT_DATA_DIR: dataDir,
     DSH_SUPERAGENT_LOG_FILE: logFile,
-    // Node 22 native V8 bytecode compile cache — dramatically speeds up subsequent launches!
+    // Node native V8 bytecode compile cache — dramatically speeds up subsequent launches!
     NODE_COMPILE_CACHE: paths.v8CacheDir,
   }
 

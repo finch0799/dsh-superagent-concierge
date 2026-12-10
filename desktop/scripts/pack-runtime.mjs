@@ -118,7 +118,7 @@ if (prodDeps.length && existsSync(join(ROOT, 'node_modules'))) {
   console.log(`[pack-runtime] Bundled ${copied.size} production packages:`, [...copied].join(', '))
 }
 
-// 4. Bundle portable Node 22+ binary (native node:sqlite built-in, zero C++ addons needed)
+// 4. Bundle portable Node 24+ binary (native node:sqlite built-in, zero C++ addons needed)
 if (copyNode) {
   const nodeSrc = explicitNode || process.execPath
   const nodeDest = join(outDir, process.platform === 'win32' ? 'node.exe' : 'node')

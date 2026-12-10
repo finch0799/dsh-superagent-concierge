@@ -37,6 +37,15 @@ Read the numbered documents in order; each builds only on the ones before it.
 - [008 Cookbook](docs/008-cookbook.md): adding a Source
 - [009 Concierge](docs/009-concierge.md): a chat entry instead of GitHub, with the panel that drives it
 - [010 Windows](docs/010-windows.md): what actually runs on a bare Windows Server, measured
+- [011 Business testing](docs/011-business-testing.md): layered business regression and before/after baseline diffs for upgrades (Chinese)
+- [012 UX roadmap](docs/012-ux-roadmap.md): staged beginner-friendliness work on the Concierge page (Chinese)
+
+Design records that are not part of the numbered series live in [docs/plans](docs/plans/README.md).
+
+## Desktop app
+
+[desktop/](desktop/README.md) wraps the bundle in a portable Tauri window that carries its own Node and DSH host.
+`pnpm desktop:portable` assembles it locally; `.github/workflows/release-desktop.yml` builds it on a `v*` tag.
 
 ## Development
 

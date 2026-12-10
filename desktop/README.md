@@ -8,7 +8,7 @@ Superagent-Studio-win-x64/          # （Linux 为 Superagent-Studio-linux-x64/�
 ├── portable.flag                   # 启用绿色便携模式：所有数据固定存在同级 data/
 ├── data/                           # 聊天记录、记忆、提示词、工作履历、.env、SQLite 都在这
 └── runtime/
-    ├── node.exe                    # 内置便携 Node 22（自带 node:sqlite，零 C++ 依赖）
+    ├── node.exe                    # 内置便携 Node 24（自带 node:sqlite，零 C++ 依赖）
     ├── boot.mjs                    # 跨平台进程启动器（DSH_HOME 彻底隔离，不与本机 dsh 冲突）
     ├── bundle/                     # dsh-superagent-concierge 完整构建产物
     └── dsh/                        # 内置 MIT 协议 @deepseek-ai/dsh 宿主（零外部依赖）
