@@ -100,17 +100,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Push-Location desktop/dist
           try {
+            # Pass only the ASCII directory name: Windows tar.exe receives argv in the ANSI code page,
+            # so non-ASCII filenames (使用说明.txt, 详细使用说明.md) on the command line get mangled.
             & tar.exe -a -c -f "../../${{ matrix.archive }}" `
               --exclude="Superagent-Studio-win-x64/data" `
               --exclude="Superagent-Studio-win-x64/data/*" `
-              Superagent-Studio-win-x64/superagent-studio.exe `
-              Superagent-Studio-win-x64/portable.flag `
-              Superagent-Studio-win-x64/使用说明.txt `
-              Superagent-Studio-win-x64/详细使用说明.md `
-              Superagent-Studio-win-x64/LICENSE `
-              Superagent-Studio-win-x64/THIRD_PARTY_NOTICES.txt `
-              Superagent-Studio-win-x64/images `
-              Superagent-Studio-win-x64/runtime
+              Superagent-Studio-win-x64
             if ($LASTEXITCODE -ne 0) { throw "tar.exe failed with exit code $LASTEXITCODE" }
           } finally {
             Pop-Location
