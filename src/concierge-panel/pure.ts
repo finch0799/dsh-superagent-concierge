@@ -151,7 +151,7 @@ export function applyAssistantStreamFrame(
       ...(target.ticketId ? { ticketId: target.ticketId } : {}),
       status: 'running',
       phase: 'thinking',
-      action: isMaster ? '协调者正在思考…' : '模型思考中…',
+      action: isMaster ? '助手正在思考…' : '模型思考中…',
       snippet: prev?.status === 'running' ? (prev.snippet ?? '') : '',
       thinking: carriedThinking,
       draft: '',
@@ -179,7 +179,7 @@ export function applyAssistantStreamFrame(
     ...(target.ticketId ? { ticketId: target.ticketId } : {}),
     status: 'running',
     phase: prev?.phase ?? 'thinking',
-    action: prev?.action || (isMaster ? '协调者正在思考…' : '模型思考中…'),
+    action: prev?.action || (isMaster ? '助手正在思考…' : '模型思考中…'),
     snippet: prev?.snippet ?? '',
     thinking: prev?.status === 'running' ? (prev.thinking ?? '') : '',
     draft: prev?.status === 'running' ? (prev.draft ?? '') : '',
@@ -192,18 +192,18 @@ export function applyAssistantStreamFrame(
     const bt = String(chunk.blockType ?? '')
     if (bt === 'reasoning') {
       next.phase = 'thinking'
-      next.action = isMaster ? '协调者正在思考…' : '正在深度思考…'
+      next.action = isMaster ? '助手正在思考…' : '正在深度思考…'
       if (next.thinking && !next.thinking.endsWith('\n\n')) next.thinking = tailClamp(next.thinking + '\n\n', LIVE_THINKING_MAX)
       return next
     }
     if (bt === 'text') {
       next.phase = 'answering'
-      next.action = isMaster ? '协调者正在组织回复…' : '正在输出回复…'
+      next.action = isMaster ? '助手正在组织回复…' : '正在输出回复…'
       return next
     }
     if (bt === 'tool-call') {
       next.phase = 'tool'
-      next.action = isMaster ? '协调者正在调用工具…' : '正在准备调用工具…'
+      next.action = isMaster ? '助手正在调用工具…' : '正在准备调用工具…'
       return next
     }
     return null
@@ -214,7 +214,7 @@ export function applyAssistantStreamFrame(
     if (!delta) return null
     next.thinking = tailClamp((next.thinking ?? '') + delta, LIVE_THINKING_MAX)
     next.phase = 'thinking'
-    next.action = isMaster ? '协调者正在深度思考…' : '正在深度思考…'
+    next.action = isMaster ? '助手正在深度思考…' : '正在深度思考…'
     const line = latestLineSnippet(next.thinking)
     if (line) next.snippet = line
     return next
@@ -225,7 +225,7 @@ export function applyAssistantStreamFrame(
     if (!delta) return null
     next.draft = tailClamp((next.draft ?? '') + delta, LIVE_DRAFT_MAX)
     next.phase = 'answering'
-    next.action = isMaster ? '协调者正在组织回复…' : '正在输出回复…'
+    next.action = isMaster ? '助手正在组织回复…' : '正在输出回复…'
     const line = latestLineSnippet(next.draft)
     if (line) next.snippet = line
     return next

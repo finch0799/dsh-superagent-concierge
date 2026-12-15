@@ -88,6 +88,13 @@ function tickLiveClocks() {
       const m = liveActivity.master
       const hasContent = Boolean(m && m.status === 'running' && ((m.thinking && m.thinking.trim()) || (m.draft && m.draft.trim()) || (m.tools && m.tools.length)))
       hint.hidden = hasContent || secs < 18
+      const stage = secs >= 45 ? 'long' : 'short'
+      if (hint.dataset.stage !== stage) {
+        hint.dataset.stage = stage
+        hint.innerHTML = stage === 'long'
+          ? '等待有点久，可能是网络较慢或模型配置有问题。 <button type="button" class="mini" data-open-onboarding="1">去检查模型配置</button>'
+          : '模型正在理解你的需求，请稍候…'
+      }
     }
   }
   for (const durEl of stream.querySelectorAll('.card[data-ticket] .dur.on[data-since]')) {
@@ -167,13 +174,17 @@ function paintLiveFeedback() {
       bodyHtml = `<div class="live-snip">${esc(m.snippet)}</div>`
     }
     const hintHidden = hasDetails || secs < 18
+    const longWait = secs >= 45
+    const waitHintHtml = longWait
+      ? '等待有点久，可能是网络较慢或模型配置有问题。 <button type="button" class="mini" data-open-onboarding="1">去检查模型配置</button>'
+      : '模型正在理解你的需求，请稍候…'
     el.innerHTML = `<div class="live-head">
       <span class="pulse-s"></span>
       <span class="live-phase">${esc(phaseBadge)}</span>
       <span class="live-action">${esc(action)}</span>
       <span class="live-elapsed">${esc(formatLiveElapsed(secs))}</span>
       ${toggleHtml}
-    </div>${bodyHtml}<div class="live-wait-hint"${hintHidden ? ' hidden' : ''}>模型正在处理上下文或排队中，思考过程将实时显示…</div>`
+    </div>${bodyHtml}<div class="live-wait-hint" data-stage="${longWait ? 'long' : 'short'}"${hintHidden ? ' hidden' : ''}>${waitHintHtml}</div>`
 
     const nextBody = el.querySelector('.live-think-body')
     if (nextBody) {

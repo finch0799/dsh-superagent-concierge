@@ -178,15 +178,21 @@ export function registerFiles(panel: PanelContext) {
           }
           if (!target && roots[0]) target = resolve(roots[0], segs.join('/'))
         }
-        if (!target || !isAbsolute(target)) throw new Error('请提供绝对路径、工作区相对路径或有效的工单 ID')
+        if (!target || !isAbsolute(target)) throw new Error('请提供绝对路径、工作区相对路径或有效的任务 ID')
         if (!existsSync(target)) throw new Error('目标路径不存在：' + target)
         const canonical = realpathSync(target)
+        const dataDirRoot = process.env.DSH_SUPERAGENT_DATA_DIR?.trim() || stateDir
         const allowedRoots = [
           ...storeVal.workspaces.map(w => w.dir).filter(Boolean),
           ...store.tickets.list().map(t => t.execution?.directory ?? '').filter(Boolean),
           join(stateDir, 'work'),
           ATTACH_DIR,
+          join(dataDirRoot, 'backups'),
+          join(dataDirRoot, 'logs'),
         ]
+          .filter(root => existsSync(root))
+          .map(root => { try { return realpathSync(root) } catch { return resolve(root) } })
+        const allowedExactDirs = [dataDirRoot, stateDir]
           .filter(root => existsSync(root))
           .map(root => { try { return realpathSync(root) } catch { return resolve(root) } })
 
@@ -195,10 +201,11 @@ export function registerFiles(panel: PanelContext) {
           const r = process.platform === 'win32' ? root.toLowerCase() : root
           return c === r || c.startsWith(r.endsWith(sep) ? r : r + sep)
         }
-        if (!allowedRoots.some(root => isInside(canonical, root))) {
-          throw new Error('安全拦截：仅允许打开已登记的工作区、工单工作目录或附件目录内的路径')
-        }
         const isDir = statSync(canonical).isDirectory()
+        const isExactAllowedDir = isDir && allowedExactDirs.some(d => (process.platform === 'win32' ? canonical.toLowerCase() === d.toLowerCase() : canonical === d))
+        if (!isExactAllowedDir && !allowedRoots.some(root => isInside(canonical, root))) {
+          throw new Error('安全拦截：仅允许打开已登记的工作区、数据目录、备份/日志目录或附件目录')
+        }
         const opener = nativeOpenSpec(canonical, { reveal, isDir })
         if (body.dryRun === true) {
           return { ok: true, dryRun: true, path: canonical, isDir, reveal: Boolean(reveal && !isDir), opener: opener.cmd, args: opener.args, windowsHide: opener.windowsHide }
@@ -337,4 +344,3 @@ export function registerFiles(panel: PanelContext) {
 
   return { resolveAttachmentPath }
 }
-

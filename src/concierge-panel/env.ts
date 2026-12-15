@@ -96,8 +96,29 @@ export function registerEnv(panel: PanelContext) {
     return map
   }
   const maskSecret = (val: string): string => !val ? '' : val.length <= 8 ? '••••' : `${val.slice(0, 4)}••••${val.slice(-4)}`
+  const savedKeyForProvider = (envMap: Map<string, string>, prov: string, customBaseUrl?: string): string => {
+    const spec = PROVIDER_PRESETS[prov] ?? PROVIDER_PRESETS.custom!
+    const url = customBaseUrl !== undefined
+      ? customBaseUrl
+      : (envMap.get(spec.urlKey) || (spec.legacyUrlKey ? envMap.get(spec.legacyUrlKey) : '') || '')
+    const isCustomDeepSeek = prov === 'deepseek' && Boolean(url) && !/^https:\/\/api\.deepseek\.com(\/|$)/i.test(url)
+    const raw = (isCustomDeepSeek && spec.customEnvKey ? envMap.get(spec.customEnvKey) : '')
+      || envMap.get(spec.envKey)
+      || (spec.customEnvKey ? envMap.get(spec.customEnvKey) : '')
+      || ''
+    if (!raw || (spec.keyOptional && raw === 'ollama')) return ''
+    return raw
+  }
+  const buildSavedKeyMasks = (envMap: Map<string, string>): Record<string, string> => {
+    const out: Record<string, string> = {}
+    for (const prov of Object.keys(PROVIDER_PRESETS)) {
+      const raw = savedKeyForProvider(envMap, prov) || (PROVIDER_PRESETS[prov]?.keyOptional ? '' : (process.env[PROVIDER_PRESETS[prov]!.envKey] || ''))
+      out[prov] = maskSecret(raw)
+    }
+    return out
+  }
   const readOnboardingSummary = (): {
-    configured: boolean; provider: string; api: string; baseUrl: string; model: string; reasoningEffort: string; apiKey: string; apiKeyMasked: string; envFile: string
+    configured: boolean; provider: string; api: string; baseUrl: string; model: string; reasoningEffort: string; apiKey: string; apiKeyMasked: string; savedKeyMasks: Record<string, string>; envFile: string
     httpProxy: string; noProxy: string
   } => {
     const file = envFilePath()
@@ -135,7 +156,8 @@ export function registerEnv(panel: PanelContext) {
     const noProxy = (envMap.get('SUPERAGENT_NO_PROXY') || '').trim()
     const activeProv = envMap.get('SUPERAGENT_PROVIDER') || envMap.get('DSH_PROVIDER') || ''
     const configured = Boolean(apiKey) || Boolean(spec.keyOptional && (activeProv === 'ollama' || envMap.get('OLLAMA_BASE_URL')))
-    return { configured, provider, api, baseUrl, model, reasoningEffort, apiKey, apiKeyMasked: maskSecret(apiKey), envFile: file, httpProxy, noProxy }
+    const savedKeyMasks = buildSavedKeyMasks(envMap)
+    return { configured, provider, api, baseUrl, model, reasoningEffort, apiKey, apiKeyMasked: maskSecret(apiKey), savedKeyMasks, envFile: file, httpProxy, noProxy }
   }
 
   // ── 模型：只读展示当前默认与可选路由 ──
@@ -173,7 +195,7 @@ export function registerEnv(panel: PanelContext) {
       await send(req, res, async raw => {
         const body = (raw && typeof raw === 'object' ? raw : {}) as { target?: unknown; model?: unknown }
         const target = body.target === 'eval' || body.target === 'executor' ? body.target : ''
-        if (!target) throw new Error('无效的目标角色，仅支持 eval（协调者）或 executor（执行器）')
+        if (!target) throw new Error('无效的目标角色，仅支持 eval（对话助手）或 executor（任务执行）')
         if (!orchestrator.settings?.block || !orchestrator.settings?.save) {
           throw new Error('当前运行时不支持在线修改角色模型覆盖')
         }
@@ -345,9 +367,15 @@ export function registerEnv(panel: PanelContext) {
       if (req.method !== 'POST') { res.writeHead(405); res.end(); return }
       await send(req, res, raw => {
         const body = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-        const allowed = ['skin', 'themePref', 'font', 'fontSize', 'align', 'width', 'sideW']
+        const allowed = ['skin', 'themePref', 'font', 'fontSize', 'align', 'width', 'sideW', 'uiMode', 'onboardingDone', 'closeAction', 'narrowWarnDismissed']
         const patch: Record<string, unknown> = {}
-        for (const k of allowed) if (body[k] !== undefined) patch[k] = body[k]
+        for (const k of allowed) {
+          if (body[k] === undefined) continue
+          if (k === 'uiMode') patch[k] = body[k] === 'pro' ? 'pro' : 'simple'
+          else if (k === 'onboardingDone' || k === 'narrowWarnDismissed') patch[k] = Boolean(body[k])
+          else if (k === 'closeAction') patch[k] = body[k] === 'tray' || body[k] === 'exit' ? body[k] : 'auto'
+          else patch[k] = body[k]
+        }
         return { ok: true, prefs: writeUiPrefs(patch) }
       })
     },
@@ -371,6 +399,7 @@ export function registerEnv(panel: PanelContext) {
           httpProxy: ob.httpProxy,
           noProxy: ob.noProxy,
           apiKeyMasked: ob.apiKeyMasked,
+          savedKeyMasks: ob.savedKeyMasks,
           envFile: ob.envFile,
           presets: PROVIDER_PRESETS,
           supportedApis: [...VALID_PROVIDER_APIS],
@@ -379,6 +408,7 @@ export function registerEnv(panel: PanelContext) {
           hasGit: hasGit(),
           desktopMode: process.env.DSH_SUPERAGENT_DESKTOP === '1',
           logFile: process.env.DSH_SUPERAGENT_LOG_FILE || '',
+          dataDir: process.env.DSH_SUPERAGENT_DATA_DIR?.trim() || stateDir,
           stateDir,
         })
         return
@@ -387,11 +417,44 @@ export function registerEnv(panel: PanelContext) {
       await send(req, res, raw => {
         const body = (raw && typeof raw === 'object' ? raw : {}) as {
           provider?: unknown; api?: unknown; baseUrl?: unknown; apiKey?: unknown; model?: unknown
-          reasoningEffort?: unknown; httpProxy?: unknown; noProxy?: unknown
+          reasoningEffort?: unknown; httpProxy?: unknown; noProxy?: unknown; clearApiKey?: unknown
         }
         const rawProv = String(body.provider ?? '').trim().toLowerCase()
         const provider = PROVIDER_PRESETS[rawProv] ? rawProv : 'custom'
         const spec = PROVIDER_PRESETS[provider]!
+        const envMap = parseEnvMap(envFilePath())
+        for (const key of [...envMap.keys()]) {
+          if (isForbiddenDotEnvKey(key)) envMap.delete(key)
+        }
+        for (const stale of ['SUPERAGENT_BASE_URL', 'SUPERAGENT_API_KEY']) {
+          envMap.delete(stale)
+        }
+        if (body.clearApiKey === true) {
+          envMap.delete(spec.envKey)
+          if (spec.customEnvKey) envMap.delete(spec.customEnvKey)
+          clearShadowingCredentialRef([spec.envKey, ...(spec.customEnvKey ? [spec.customEnvKey] : [])])
+          const lines = ['# Managed by Superagent Studio onboarding']
+          for (const [k, v] of envMap.entries()) {
+            const safeVal = /[\s#"\\']/.test(v) ? JSON.stringify(v) : v
+            lines.push(`${k}=${safeVal}`)
+          }
+          writeTextAtomic(file, lines.join('\n') + '\n', 0o600)
+          const updated = readOnboardingSummary()
+          bumpStateRev()
+          return {
+            ok: true,
+            cleared: true,
+            envFile: file,
+            provider,
+            api: updated.api,
+            reasoningEffort: updated.reasoningEffort,
+            configured: updated.configured,
+            apiKeyMasked: updated.apiKeyMasked,
+            savedKeyMasks: updated.savedKeyMasks,
+            desktopMode: process.env.DSH_SUPERAGENT_DESKTOP === '1',
+            restartHint: '已清除当前服务商的本地 API Key。',
+          }
+        }
         const rawApi = body.api !== undefined ? String(body.api ?? '').trim() : ''
         if (rawApi && !VALID_PROVIDER_APIS.has(rawApi)) {
           throw new Error('不支持的接口协议，仅支持 openai-completions、openai-responses、anthropic-messages 或 google-generative-ai')
@@ -429,14 +492,12 @@ export function registerEnv(panel: PanelContext) {
           : undefined
         const apiKey = String(body.apiKey ?? '').trim()
         const model = String(body.model ?? '').trim()
-        const envMap = parseEnvMap(file)
-        // Strip all 49+ keys forbidden by `@deepseek-ai/dsh-app-boot` in `.env` files, plus legacy shared keys so
-        // switching providers never bleeds an old provider's `SUPERAGENT_API_KEY` or `SUPERAGENT_PROVIDER_API`.
-        for (const key of [...envMap.keys()]) {
-          if (isForbiddenDotEnvKey(key)) envMap.delete(key)
-        }
-        for (const stale of ['SUPERAGENT_BASE_URL', 'SUPERAGENT_API_KEY']) {
-          envMap.delete(stale)
+        const isCustomDeepSeek = provider === 'deepseek' && Boolean(baseUrl) && !/^https:\/\/api\.deepseek\.com(\/|$)/i.test(baseUrl)
+        const keyTarget = isCustomDeepSeek && spec.customEnvKey ? spec.customEnvKey : spec.envKey
+        const existingProviderKey = savedKeyForProvider(envMap, provider, baseUrl)
+          || (!spec.keyOptional ? (process.env[spec.envKey] || '') : '')
+        if (!spec.keyOptional && !apiKey && !existingProviderKey) {
+          throw new Error('请先填写 API Key（留空仅在当前服务商已保存过密钥时可用）')
         }
         envMap.set('SUPERAGENT_PROVIDER', provider)
         if (api && api !== spec.api) envMap.set('SUPERAGENT_PROVIDER_API', api)
@@ -444,8 +505,6 @@ export function registerEnv(panel: PanelContext) {
         else envMap.delete('SUPERAGENT_PROVIDER_API')
         if (baseUrl) envMap.set(spec.urlKey, baseUrl)
         else envMap.delete(spec.urlKey)
-        const isCustomDeepSeek = provider === 'deepseek' && Boolean(baseUrl) && !/^https:\/\/api\.deepseek\.com(\/|$)/i.test(baseUrl)
-        const keyTarget = isCustomDeepSeek && spec.customEnvKey ? spec.customEnvKey : spec.envKey
         if (apiKey) {
           envMap.set(keyTarget, apiKey)
           // Clear any shadowing entry in `$DSH_HOME/.credentials.yaml` so the newly saved key takes effect immediately after restart.
@@ -480,10 +539,11 @@ export function registerEnv(panel: PanelContext) {
           reasoningEffort: updated.reasoningEffort,
           configured: updated.configured,
           apiKeyMasked: updated.apiKeyMasked,
+          savedKeyMasks: updated.savedKeyMasks,
           desktopMode: process.env.DSH_SUPERAGENT_DESKTOP === '1',
           restartHint: process.env.DSH_SUPERAGENT_DESKTOP === '1'
             ? '配置已保存！点击「立即重启引擎生效」即可热重载模型配置。'
-            : '配置已写入 .env（命令行模式需在 DSH 设置或 cordis.patch.yml 中确认供应商路由，并重启 dsh 生效）。',
+            : '配置已写入本地配置文件（命令行模式请重启 dsh 服务使新配置生效）。',
         }
       })
     },
@@ -500,26 +560,29 @@ export function registerEnv(panel: PanelContext) {
         const rawProv = String(body.provider ?? '').trim().toLowerCase()
         const provider = PROVIDER_PRESETS[rawProv] ? rawProv : 'custom'
         const spec = PROVIDER_PRESETS[provider]!
+        const envMap = parseEnvMap(envFilePath())
         const saved = readOnboardingSummary()
         const rawApi = String(body.api ?? '').trim()
         const api = VALID_PROVIDER_APIS.has(rawApi)
           ? rawApi
           : (saved.provider === provider ? saved.api : spec.api)
-        const savedNormUrl = (saved.baseUrl || spec.defaultUrl).replace(/\/+$/, '')
+        const provSavedUrl = envMap.get(spec.urlKey) || (spec.legacyUrlKey ? envMap.get(spec.legacyUrlKey) : '') || ''
+        const savedNormUrl = (provSavedUrl || spec.defaultUrl).replace(/\/+$/, '')
         const requestedUrl = String(body.baseUrl ?? '').trim()
-        const baseUrl = (requestedUrl || (saved.provider === provider ? saved.baseUrl : '') || spec.defaultUrl).replace(/\/+$/, '')
+        const baseUrl = (requestedUrl || provSavedUrl || spec.defaultUrl).replace(/\/+$/, '')
         let parsedUrl: URL
         try { parsedUrl = new URL(baseUrl) } catch { return { ok: false, latencyMs: 0, models: [], detail: '接口地址格式无效，必须以 http:// 或 https:// 开头' } }
         if ((parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') || parsedUrl.username || parsedUrl.password) {
           return { ok: false, latencyMs: 0, models: [], detail: '接口地址仅支持不带凭据的 http:// 或 https:// 协议' }
         }
         const suppliedKey = String(body.apiKey ?? '').trim()
-        // Security boundary: NEVER send stored `saved.apiKey` to a caller-supplied arbitrary `baseUrl` (prevents API key exfiltration + SSRF).
-        const canReuseSavedKey = !suppliedKey && saved.provider === provider
+        const provSavedKey = savedKeyForProvider(envMap, provider, baseUrl) || (saved.provider === provider ? saved.apiKey : '')
+        // Security boundary: NEVER send stored key to a caller-supplied arbitrary `baseUrl` (prevents API key exfiltration + SSRF).
+        const canReuseSavedKey = !suppliedKey && Boolean(provSavedKey)
           && (baseUrl.toLowerCase() === savedNormUrl.toLowerCase() || baseUrl.toLowerCase() === spec.defaultUrl.replace(/\/+$/, '').toLowerCase())
-        const apiKey = suppliedKey || (canReuseSavedKey ? saved.apiKey : '') || (spec.keyOptional ? 'ollama' : '')
+        const apiKey = suppliedKey || (canReuseSavedKey ? provSavedKey : '') || (spec.keyOptional ? 'ollama' : '')
         if (!apiKey) {
-          const detail = !suppliedKey && saved.provider === provider && requestedUrl && !canReuseSavedKey
+          const detail = !suppliedKey && Boolean(provSavedKey) && requestedUrl && !canReuseSavedKey
             ? '修改了自定义接口地址时请重新填写 API Key（出于安全原因，不会将已保存的密钥发送到新地址）'
             : '请先填写 API Key 再测试连通性'
           return { ok: false, latencyMs: 0, models: [], detail }
@@ -592,12 +655,39 @@ export function registerEnv(panel: PanelContext) {
             }
           }
           const errText = await r.text().catch(() => '')
-          const hint = r.status === 401 ? 'API Key 无效或已过期（HTTP 401）'
-            : r.status === 404 ? `接口路径不支持 /models（HTTP 404），请确认 Base URL 是否包含 /v1`
-              : `HTTP ${r.status}${errText ? '：' + errText.slice(0, 120) : ''}`
+          const hint = r.status === 401
+            ? 'API Key 无效、格式有误或已过期（HTTP 401）。请检查是否复制完整、没有多余空格，或到官网重新生成。'
+            : r.status === 402
+              ? '账户余额不足（HTTP 402）。请先前往服务商官网充值（通常充几元即可用很久）后再测试。'
+              : r.status === 403
+                ? '当前 Key 无权访问此接口或所在网络区域受限（HTTP 403）。请检查 Key 权限或网络代理设置。'
+                : r.status === 404
+                  ? '接口地址不支持 /models（HTTP 404）。请展开「高级设置」确认 Base URL 是否正确（通常以 /v1 结尾）。'
+                  : r.status === 429
+                    ? '请求过于频繁或额度已达上限（HTTP 429）。请稍等几秒后重试，或检查账户配额。'
+                    : r.status >= 500
+                      ? `服务商服务器暂时繁忙或不可用（HTTP ${r.status}），请稍后重试。`
+                      : `连接返回 HTTP ${r.status}${errText ? '：' + errText.slice(0, 120) : ''}`
           return { ok: false, status: r.status, latencyMs, models: [], detail: hint }
         } catch (err) {
-          return { ok: false, latencyMs: Date.now() - started, models: [], detail: `无法连接 ${baseUrl}：${err instanceof Error ? err.message : String(err)}` }
+          const msg = err instanceof Error ? err.message : String(err)
+          const causeCode = (err as { cause?: { code?: string }; code?: string })?.cause?.code ?? (err as { code?: string })?.code ?? ''
+          const name = err instanceof Error ? err.name : ''
+          let detail: string
+          if (name === 'TimeoutError' || name === 'AbortError' || /timeout|timed out|ETIMEDOUT/i.test(msg + ' ' + causeCode)) {
+            detail = '连接超时（8 秒未响应）。请检查网络连接；如果访问海外服务（OpenAI / Claude / Gemini），请展开「高级设置」填写本地代理地址。'
+          } else if (/ECONNREFUSED/i.test(msg + ' ' + causeCode)) {
+            detail = provider === 'ollama'
+              ? '无法连接本地 Ollama（连接被拒绝）。请先确认电脑上的 Ollama 程序已经启动。'
+              : `连接被拒绝（${baseUrl}）。请检查服务地址是否填对，或本地代理端口是否已开启。`
+          } else if (/ENOTFOUND|EAI_AGAIN/i.test(msg + ' ' + causeCode)) {
+            detail = '无法解析服务商域名，请检查电脑是否联网，或检查接口地址是否拼写有误。'
+          } else if (/ECONNRESET|UND_ERR_SOCKET/i.test(msg + ' ' + causeCode)) {
+            detail = '网络连接被中途断开，请检查网络环境、防火墙或代理设置后重试。'
+          } else {
+            detail = `无法连接 ${baseUrl}，请检查网络或代理设置（${msg}）`
+          }
+          return { ok: false, latencyMs: Date.now() - started, models: [], detail }
         }
       })
     },
@@ -606,4 +696,3 @@ export function registerEnv(panel: PanelContext) {
   return { readOnboardingSummary, envFilePath, parseEnvMap, PROVIDER_PRESETS }
 }
 export type EnvApi = ReturnType<typeof registerEnv>
-

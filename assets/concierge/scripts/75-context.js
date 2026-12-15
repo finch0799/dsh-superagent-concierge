@@ -195,11 +195,11 @@ function paintContextWorkbench() {
       <div class="dnote">
         1. 需要助手看具体文件时，在聊天框输入 <code>@文件名</code> 或使用「精简结构」，省空间且更聚焦。<br>
         2. 常用偏好放进「长期记忆 → 置顶」，每次对话都会自动生效。<br>
-        3. 当前对话容量超过 70% 时，点下方「归档本轮并新开」带着摘要继续下一轮。
+        3. 当前对话容量超过 70% 时，可以点下方「开启新对话」带着摘要继续聊。
       </div>
       <div class="sys-actions">
         <button class="mini" data-ctx-act="goto-memory">管理长期记忆</button>
-        <button class="mini brand" data-ctx-act="goto-archive">归档本轮并新开</button>
+        <button class="mini brand" data-ctx-act="goto-archive">开启新对话</button>
       </div>
     </div>`
 }
@@ -349,4 +349,3 @@ $('ctxAttachBar')?.addEventListener('click', e => {
   const open = e.target.closest('[data-ctx-open]')
   if (open) void openContextWorkbench(open.dataset.ctxOpen)
 })
-

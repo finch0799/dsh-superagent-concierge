@@ -128,7 +128,7 @@ export function registerArchive(
       const mainBusy = Boolean(orchestrator.mainSessionBusy?.())
       const blocked = [
         ...busy.slice(0, 5).map(t => ({ id: t.id, title: t.title })),
-        ...(mainBusy ? [{ id: 'orchestrator-main', title: '协调者正在处理当前消息' }] : []),
+      ...(mainBusy ? [{ id: 'orchestrator-main', title: '助手正在处理当前消息' }] : []),
       ]
       const preview = previewOf(workspaceId, epoch)
       const load = orchestrator.load
@@ -232,4 +232,3 @@ export function registerArchive(
     },
   }), 'concierge: search')
 }
-

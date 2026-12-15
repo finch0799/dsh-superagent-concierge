@@ -116,7 +116,7 @@ input.addEventListener('input', () => {
   }
   sendBtn.disabled = input.value.trim().length === 0 && (!Array.isArray(pendingAttachments) || pendingAttachments.length === 0);
   const ms = mentionsOf(input.value);
-  const hint = ms.length > 1 ? `@${ms.length} 人 → 会开 ${ms.length} 张票，按顺序一张张跑` : '';
+  const hint = ms.length > 1 ? `@${ms.length} 人 → 会拆成 ${ms.length} 个任务，按顺序逐个处理` : '';
   counter.textContent = hint || (input.value.length > 3600 ? input.value.length + ' / 4000' : '');
   if (hint) counter.style.color = 'var(--warn)'; else counter.style.color = '';
   atUpdate();

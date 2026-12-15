@@ -33,6 +33,10 @@
     </button>
   </div>
   <div class="rail-foot">
+    <button class="rail-btn" id="railGuide" title="重新查看 3 步新手引导">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.6-2.5 2.1-2.5 3.6"/><circle cx="12" cy="17.2" r=".7" fill="currentColor"/></svg>
+      <span class="rail-lbl">引导</span>
+    </button>
     <button class="rail-btn" id="railModeToggle" title="切换简洁模式 / 专业工作台（展开工作记录、记忆中心与自动化）">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
       <span class="rail-lbl" id="railModeLbl">专业版</span>
@@ -62,9 +66,9 @@
     <div class="ws-menu" id="wsMenu"></div>
   </div>
   <div class="nav" id="nav"></div>
-  <div class="side-dock" id="sideDock" title="查看当前对话容量与归档记录">
+  <div class="side-dock pro-only" id="sideDock" title="查看当前对话容量与历史记录">
     <div class="dock-row">
-      <strong><span class="livedot" id="dockDot"></span><span id="dockEpoch">第 1 轮</span></strong>
+      <strong><span class="livedot" id="dockDot"></span><span id="dockEpoch">当前对话</span></strong>
       <span id="dockCtxText" class="mono">上下文 —</span>
     </div>
     <div class="dock-bar"><div class="dock-fill" id="dockFill"></div></div>
@@ -76,8 +80,8 @@
 <main class="main">
   <header class="top">
     <div class="top-title">
-      <span class="top-hash" id="topHash">#</span>
-      <span class="top-name" id="topName">全员群</span>
+      <span class="top-hash" id="topHash">✦</span>
+      <span class="top-name" id="topName">通用助手</span>
       <span class="top-sub" id="topSub"></span>
     </div>
     <button class="search-pill" id="searchBtn" title="全局搜索消息、记忆、履历与文件" aria-label="搜索">
@@ -105,14 +109,19 @@
       <button class="mini" id="canvasToggleBtn" title="在会话右侧打开文档 / PPT 实时预览画布（支持全屏）">📄 文档画布</button>
       <button class="mini" id="epochBtn" title="开启新对话或查看历史对话记录">新对话 ▾</button>
       <button class="mini bar-proxy" id="contextPill" title="主会话的上下文占用" hidden>上下文 —</button>
-      <button class="mini bar-proxy" id="archiveBtn" title="归档当前这一代并新开会话，旧记录只读可查">归档</button>
+      <button class="mini bar-proxy" id="archiveBtn" title="开启新对话并保留摘要，旧记录只读可查">新对话</button>
       <button class="bar-btn bar-proxy" id="moreBtn" title="更多操作" aria-label="更多操作">⋯</button>
       <button class="mini bar-proxy" id="autoOpen">⚙ 自动化</button>
       <button class="mini bar-proxy" id="skinToggle" title="切换视觉风格">风格</button>
     </div>
   </header>
 
-  <!-- 回看旧代时的只读横幅：位置固定在 header 下方，不挤动消息流 -->
+  <!-- 窄屏温和提示条（<640px 视口下提醒建议使用电脑端，可一键关闭记住） -->
+  <div class="narrow-banner" id="narrowBanner" hidden>
+    <span>💻 本工具为电脑端工作台，建议在电脑屏幕上使用以获得更完整体验。</span>
+    <button type="button" class="mini" id="narrowBannerClose">仍然继续</button>
+  </div>
+  <!-- 回看历史对话时的只读横幅：位置固定在 header 下方，不挤动消息流 -->
   <div class="epoch-banner" id="epochBanner" hidden></div>
   <!-- 上下文偏高时的建议条：只说、不拦。宿主自己会压缩，外层抢先拦会把系统锁死 -->
   <div class="epoch-banner" id="contextBanner" hidden></div>
@@ -126,7 +135,7 @@
       <div class="search-row">
         <svg class="sp-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         <input id="searchInput" placeholder="搜索消息、回执、任务，或直接点下方快捷入口…" />
-        <label class="search-scope"><input type="checkbox" id="searchAll" /> 含归档</label>
+      <label class="search-scope"><input type="checkbox" id="searchAll" /> 含历史对话</label>
         <span class="search-close" id="searchClose" title="关闭 (Esc)">ESC</span>
       </div>
       <div class="search-hits" id="searchHits"></div>
@@ -148,19 +157,19 @@
     <div class="att-preview-bar" id="attachPreviewBar"></div>
     <div class="canvas-link-bar" id="canvasLinkBar"></div>
     <div class="quick-bar" id="quickBar">
-      <button class="quick-chip quick-effort" id="quickEffortBtn" type="button" title="快捷切换对话思考深度（无需重启，下条消息生效）">⚡ 思考：默认</button>
+      <button class="quick-chip quick-effort pro-only" id="quickEffortBtn" type="button" title="快捷切换对话思考深度（无需重启，下条消息生效）">⚡ 思考：默认</button>
       <button class="quick-chip" data-tpl="canvas-doc">📄 写文档</button>
       <button class="quick-chip" data-tpl="canvas-ppt">📊 做 PPT</button>
-      <button class="quick-chip" id="quickMoreBtn" type="button" title="更多快捷指令（圆桌讨论、今日汇总、修复单、代码审查、排查）">⋯ 更多</button>
+      <button class="quick-chip" id="quickMoreBtn" type="button" title="更多常用模板与快捷指令">⋯ 更多指令</button>
     </div>
 <div class="composer-inner" id="composerInner">
       <div class="replybar" id="replybar"><span>回复</span><b id="replyTo"></b><span class="x" id="replyCancel">✕</span></div>
       <button type="button" class="att-pick-btn" id="attachFileBtn" aria-label="添加图片、文件或知识库资料" title="添加图片、本地文件或从当前工作区附带文件（也支持 Ctrl+V 贴图或拖拽）"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       <input type="file" id="attachFileInput" accept="image/png,image/jpeg,image/webp,image/gif,.md,.txt,.json,.log,.csv,.ts,.tsx,.js,.py,.yml,.yaml" multiple hidden />
-      <textarea id="input" rows="1" placeholder="直接说你想做什么…（@ 成员/知识库/文件 · Ctrl+V 贴截图）"></textarea>
+      <textarea id="input" rows="1" placeholder="直接说你想做什么…（支持 Ctrl+V 粘贴截图或拖拽文件）"></textarea>
       <button class="send" id="send" disabled>发送</button>
     </div>
-    <div class="tip"><span>Enter 发送 · Shift+Enter 换行 · @ 成员或文件 · /remember 记偏好</span><span id="counter"></span></div>
+    <div class="tip"><span class="simple-only">Enter 发送 · Shift+Enter 换行 · 可直接拖拽或粘贴图片与文件</span><span class="pro-only">Enter 发送 · Shift+Enter 换行 · @ 成员/知识库/文件 · /remember 记偏好</span><span id="counter"></span></div>
   </div>
 
   <section class="lanes-wrap hidden" id="lanesWrap">
@@ -173,7 +182,7 @@
           <span><i style="background:var(--warn)"></i>等回答</span>
           <span><i style="background:var(--err)"></i>受阻/失败</span>
         </div>
-        <button class="mini" id="dailyReportBtn" title="汇总今天完成与进行中的工单为 Markdown 日报">生成今日日报</button>
+        <button class="mini" id="dailyReportBtn" title="汇总今天完成与进行中的任务为 Markdown 日报">生成今日日报</button>
       </div>
     </div>
     <div class="lanes-filter" id="lanesFilter">
@@ -224,14 +233,14 @@
       </div>
       <div class="sys-actions">
         <button class="mini" id="memRefresh">刷新</button>
-        <button class="mini brand" id="memArchiveBtn">归档本轮并新开</button>
+        <button class="mini brand" id="memArchiveBtn">开启新对话</button>
       </div>
     </div>
     <div class="auto-tabs" id="memTabs">
       <button class="auto-tab on" data-memtab="kb">长期记忆</button>
       <button class="auto-tab" data-memtab="intent">全局规则</button>
       <button class="auto-tab" data-memtab="channels">频道记录</button>
-      <button class="auto-tab" data-memtab="ledger">任务履历与归档</button>
+      <button class="auto-tab" data-memtab="ledger">任务履历与历史对话</button>
     </div>
     <div class="sys-body" id="memBody"><div class="auto-empty">读取记忆数据…</div></div>
   </section>
@@ -256,22 +265,24 @@
   <section class="page-wrap hidden" id="sysWrap">
     <div class="page-head">
       <div>
-        <h2>系统与设置</h2>
-        <p class="page-sub">运行状态、外观排版、模型与成员、提示词及环境清理</p>
+        <h2>设置</h2>
+        <p class="page-sub simple-only">管理 AI 模型密钥、界面外观通知以及本地数据备份与维护</p>
+        <p class="page-sub pro-only">模型配置、外观通知、数据备份、运行监控与系统提示词</p>
       </div>
       <div class="sys-actions">
+        <button class="mini" id="sysGuideBtn" title="重新查看 3 步新手引导">💡 新手引导</button>
         <button class="mini" id="sysRefresh">刷新状态</button>
-        <button class="mini" id="openDshConsole">DSH 底层管理台 ↗</button>
+        <button class="mini pro-only" id="openDshConsole">DSH 底层管理台 ↗</button>
       </div>
     </div>
     <div class="auto-tabs" id="sysTabs">
-      <button class="auto-tab on" data-systab="overview">概览与健康</button>
-      <button class="auto-tab" data-systab="appearance">外观与排版</button>
-      <button class="auto-tab" data-systab="models">模型与成员</button>
-      <button class="auto-tab" data-systab="prompts">系统提示词</button>
-      <button class="auto-tab" data-systab="env">清理与环境</button>
+      <button class="auto-tab on" data-systab="models">模型设置</button>
+      <button class="auto-tab" data-systab="appearance">外观与通知</button>
+      <button class="auto-tab" data-systab="env">数据与维护</button>
+      <button class="auto-tab pro-only" data-systab="overview">概览与健康</button>
+      <button class="auto-tab pro-only" data-systab="prompts">系统提示词</button>
     </div>
-    <div class="sys-body" id="sysBody"><div class="auto-empty">读取系统状态…</div></div>
+    <div class="sys-body" id="sysBody"><div class="auto-empty">读取设置中…</div></div>
   </section>
 
   <aside class="drawer" id="drawer">
@@ -332,75 +343,79 @@
   </div>
 </div>
 
-<!-- 首次启动 & 模型 API 配置向导（三大标准协议 + 紧凑双栏布局 + 连通性测试 + 一键重启引擎） -->
+<!-- 首次启动 & 模型 API 配置向导（卡片选厂商 + 3 步拿 Key 指引 + 明文风险提示 + 高级设置折叠 + 测试并保存） -->
 <div class="mask" id="obMask">
-  <div class="modal ob-modal" role="dialog" aria-modal="true" aria-label="模型与 API 配置向导">
+  <div class="modal ob-modal" role="dialog" aria-modal="true" aria-label="AI 模型配置向导">
     <div class="modal-head" style="margin-bottom:0">
       <div>
-        <h2>模型配置</h2>
-        <div class="dnote" id="obSub">3 步快速开始：填入 API Key 保存即可对话，工作空间已自动就绪</div>
+        <h2>配置 AI 模型</h2>
+        <div class="dnote" id="obSub">选一家模型服务商并粘贴 API Key，点「测试并保存」即可开始对话</div>
       </div>
       <button class="modal-x" id="obClose" aria-label="关闭">✕</button>
     </div>
 
-    <div class="ob-steps" id="obSteps">
-      <span class="ob-step on" id="obStep1"><b>1</b> 配置模型密钥</span>
-      <span class="ob-step-sep">→</span>
-      <span class="ob-step done" id="obStep2"><b>2</b> 工作空间已就绪</span>
-      <span class="ob-step-sep">→</span>
-      <span class="ob-step" id="obStep3"><b>3</b> 开始对话</span>
-    </div>
-
-    <label class="modal-field">
-      <span class="ob-field-head"><span>模型服务商</span><small class="ob-hint">选好厂商后填 API Key 即可开始</small></span>
-      <select id="obProvider">
-        <option value="deepseek">DeepSeek 官方（推荐）</option>
+    <div class="modal-field">
+      <span class="ob-field-head"><span>第一步：选择模型服务商</span><small class="ob-hint">国内用户首选 DeepSeek，无需代理</small></span>
+      <div class="ob-prov-grid" id="obProvGrid" role="radiogroup" aria-label="模型服务商"></div>
+      <select id="obProvider" hidden aria-hidden="true">
+        <option value="deepseek">DeepSeek 官方（新手推荐）</option>
         <option value="openai">OpenAI 官方</option>
         <option value="anthropic">Anthropic Claude</option>
         <option value="google">Google Gemini</option>
-        <option value="openrouter">OpenRouter 聚合网关</option>
         <option value="siliconflow">硅基流动 SiliconFlow</option>
-        <option value="ollama">Ollama 本地模型（免 Key）</option>
-        <option value="custom">自定义兼容网关（OneAPI / NewAPI 等）</option>
+        <option value="ollama">本地 Ollama（免 Key）</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="custom">其他兼容服务</option>
       </select>
-    </label>
+    </div>
 
-    <label class="modal-field">
-      <span class="ob-field-head"><span>API Key</span><small class="ob-hint">仅保存于本地，留空保持不变 · <a id="obKeyHelpLink" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">获取 Key ↗</a></small></span>
+    <div class="ob-guide-box" id="obGuideBox">
+      <div class="ob-guide-head">
+        <b id="obGuideTitle">如何获取 API Key（3 步，约 2 分钟）</b>
+        <div class="ob-guide-acts">
+          <a id="obKeyHelpLink" class="mini" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">打开官网获取 ↗</a>
+          <button type="button" class="mini" id="obCopyKeyUrlBtn">复制网址</button>
+        </div>
+      </div>
+      <ol class="ob-guide-steps" id="obGuideSteps"></ol>
+      <div class="ob-guide-cost" id="obGuideCost"></div>
+    </div>
+
+    <label class="modal-field" id="obApiKeyField">
+      <span class="ob-field-head"><span>第二步：粘贴 API Key</span><small class="ob-hint" id="obKeyStatusHint">粘贴后点击下方「测试并保存」</small></span>
       <div class="ob-pw-row">
         <input id="obApiKey" class="mono" type="password" autocomplete="off" placeholder="sk-..." />
         <button type="button" class="mini ob-icon-btn" id="obEyeBtn" aria-label="显示或隐藏密钥" title="显示或隐藏密钥"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
-    </label>
-
-    <div class="modal-field">
-      <span class="ob-field-head"><span>默认模型</span><small class="ob-hint" id="obModelsHint">支持手动输入或拉取后下拉选择</small></span>
-      <div class="ob-model-row">
-        <input id="obModel" class="mono" type="text" list="obModelList" placeholder="deepseek-chat" />
-        <select id="obModelSelect" hidden aria-label="选择已拉取的模型"></select>
-        <button type="button" class="mini ob-icon-btn" id="obFetchModelsBtn" title="拉取可用模型列表"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>拉取</span></button>
-      </div>
-      <datalist id="obModelList"></datalist>
-    </div>
-
-    <label class="modal-field">
-      <span class="ob-field-head"><span>思考强度（Reasoning Effort）</span><small class="ob-hint">控制推理模型的思考深度与响应速度</small></span>
-      <select id="obReasoningEffort">
-        <option value="">默认（跟随模型）</option>
-        <option value="off">关闭（最快响应，不输出长思考链）</option>
-        <option value="minimal">极简思考（minimal）</option>
-        <option value="low">轻量思考（low，推荐日常使用）</option>
-        <option value="medium">适中思考（medium，均衡）</option>
-        <option value="high">深度思考（high，复杂推理）</option>
-        <option value="xhigh">超深思考（xhigh）</option>
-      </select>
+      <div class="ob-privacy-note" id="obPrivacyNote">⚠️ <b>本地明文保存提示</b>：API Key 会以明文形式保存在你电脑的 <span class="mono" id="obEnvPathInline">data/studio.env</span> 中，不会上传给第三方。<b>切勿将整个 data/ 文件夹或 studio.env 分享给别人。</b></div>
     </label>
 
     <details class="ob-adv" id="obAdvDetails">
       <summary>
-        <span>高级设置：接口协议、自定义地址与代理</span>
+        <span>高级设置（默认模型、思考强度、自定义地址、代理与清除密钥）</span>
         <span class="ob-adv-badge" id="obProxyBadge" hidden>已自定义</span>
       </summary>
+      <div class="modal-field" style="margin-top:10px">
+        <span class="ob-field-head"><span>默认模型</span><small class="ob-hint" id="obModelsHint">留空自动使用该厂商推荐模型</small></span>
+        <div class="ob-model-row">
+          <input id="obModel" class="mono" type="text" list="obModelList" placeholder="deepseek-chat" />
+          <select id="obModelSelect" hidden aria-label="选择已拉取的模型"></select>
+          <button type="button" class="mini ob-icon-btn" id="obFetchModelsBtn" title="拉取可用模型列表"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>拉取</span></button>
+        </div>
+        <datalist id="obModelList"></datalist>
+      </div>
+      <label class="modal-field" style="margin-top:8px">
+        <span class="ob-field-head"><span>思考强度（Reasoning Effort）</span><small class="ob-hint">控制推理模型的思考深度与响应速度</small></span>
+        <select id="obReasoningEffort">
+          <option value="">默认（跟随模型）</option>
+          <option value="off">关闭（最快响应，不输出长思考链）</option>
+          <option value="minimal">极简思考（minimal）</option>
+          <option value="low">轻量思考（low，推荐日常使用）</option>
+          <option value="medium">适中思考（medium，均衡）</option>
+          <option value="high">深度思考（high，复杂推理）</option>
+          <option value="xhigh">超深思考（xhigh）</option>
+        </select>
+      </label>
       <div class="ob-grid" style="margin-top:8px">
         <label class="modal-field">
           <span class="ob-field-head"><span>接口协议</span><small class="ob-hint">默认自动匹配</small></span>
@@ -412,7 +427,7 @@
           </select>
         </label>
         <label class="modal-field">
-          <span class="ob-field-head"><span>API Base URL</span><small class="ob-hint">留空使用默认地址</small></span>
+          <span class="ob-field-head"><span>API Base URL</span><small class="ob-hint">留空使用官方默认地址</small></span>
           <input id="obBaseUrl" class="mono" type="text" placeholder="https://api.deepseek.com/v1" />
         </label>
       </div>
@@ -426,6 +441,11 @@
           <input id="obNoProxy" class="mono" type="text" placeholder="internal.corp,10.0.0.0/8" />
         </label>
       </div>
+      <div class="ob-adv-acts">
+        <button type="button" class="mini" id="obTestBtn">仅测试连通</button>
+        <button type="button" class="mini" id="obSaveDirectBtn" title="跳过连通测试直接写入配置">跳过测试直接保存</button>
+        <button type="button" class="mini danger" id="obClearKeyBtn" disabled>清除当前厂商已保存 Key</button>
+      </div>
     </details>
 
     <div class="ob-test-res" id="obTestRes"></div>
@@ -434,11 +454,30 @@
       <span>保存后自动重启引擎并立即生效（推荐）</span>
     </label>
     <div class="modal-foot ob-foot">
-      <button type="button" class="ghost2 ob-icon-btn" id="obPickWs" style="margin-right:auto" title="切换或添加项目工作区目录"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg><span>项目文件夹</span></button>
-      <button type="button" id="obTestBtn">测试连通</button>
-      <button type="button" id="obSaveBtn" class="primary">保存配置</button>
+      <button type="button" class="ghost2 ob-icon-btn" id="obPickWs" style="margin-right:auto" title="切换或添加项目工作区目录"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg><span>切换文件夹</span></button>
+      <button type="button" id="obSaveBtn" class="primary">测试并保存</button>
       <button type="button" id="obRestartBtn" class="primary" style="display:none;background:var(--ok);border-color:var(--ok)">立即重启生效</button>
     </div>
+  </div>
+</div>
+
+<!-- 首次启动 3 步新手引导（是什么 → 怎么用 → 立即去配置 API Key / 先看界面） -->
+<div class="mask" id="guideMask">
+  <div class="modal guide-modal" role="dialog" aria-modal="true" aria-label="新手引导">
+    <div class="modal-head" style="margin-bottom:0">
+      <div>
+        <h2 id="guideHeading">欢迎使用 Superagent Studio</h2>
+        <div class="dnote" id="guideSub">30 秒了解它能帮你做什么</div>
+      </div>
+      <button class="modal-x" id="guideClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="guide-dots" id="guideDots">
+      <span class="guide-dot on" data-gstep="0"><b>1</b> 这是什么</span>
+      <span class="guide-dot" data-gstep="1"><b>2</b> 3 步怎么用</span>
+      <span class="guide-dot" data-gstep="2"><b>3</b> 立即开始</span>
+    </div>
+    <div class="guide-body" id="guideBody"></div>
+    <div class="modal-foot guide-foot" id="guideFoot"></div>
   </div>
 </div>
 
@@ -525,4 +564,3 @@
 </div>
 
 <div class="toast-host" id="toastHost" aria-live="polite"></div>
-

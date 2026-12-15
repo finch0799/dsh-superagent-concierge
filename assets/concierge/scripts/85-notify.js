@@ -1,6 +1,6 @@
 // ── 系统桌面通知（后台任务完成 / 失败 / 等你回答时自动弹出原生通知，点击直达对应任务）──
 const NOTIFY_PREF_KEY = 'concierge-desktop-notify'
-const BASE_DOC_TITLE = 'Superagent Studio · 对话式工程工作台'
+const BASE_DOC_TITLE = 'Superagent Studio · AI 协作助手'
 let notifySeeded = false
 const prevTicketStages = new Map()
 let notifyPermRequested = false

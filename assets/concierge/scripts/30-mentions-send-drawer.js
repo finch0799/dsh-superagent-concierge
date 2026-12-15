@@ -272,7 +272,7 @@ function setReply(id) {
     input.placeholder = '针对这个任务补充说明…'; input.focus();
   } else {
     replybar.classList.remove('on'); composerInner.classList.remove('reply-mode');
-    input.placeholder = '在群里说一句话，或选一个成员单独聊';
+    input.placeholder = isSimpleUiMode() ? '直接说你想做什么…（支持 Ctrl+V 粘贴截图或拖拽文件）' : '在群里说一句话，或选一个成员单独聊';
   }
 }
 
@@ -304,9 +304,9 @@ function verifyHtml(v) {
 /**
  * 全站唯一 Escape 顶层关闭栈（严格按视觉层级从最顶层逐个关闭，一次 Esc 绝不连环误关多层浮层）。
  */
-const OVERLAY_ORDER = ['lightbox', 'modal', 'kbSave', 'ob', 'fb', 'ctx', 'menu', 'search', 'epoch', 'at', 'wsMenu', 'schPop', 'canvas', 'drawer', 'reply'];
+const OVERLAY_ORDER = ['lightbox', 'modal', 'kbSave', 'guide', 'ob', 'fb', 'ctx', 'menu', 'search', 'epoch', 'at', 'wsMenu', 'schPop', 'canvas', 'drawer', 'reply'];
 const overlayEl = {
-  drawer: () => drawer, lightbox: () => $('lightboxMask'), modal: () => $('modalMask'), kbSave: () => $('kbSaveMask'), ob: () => $('obMask'), ctx: () => $('ctxMask'), fb: () => $('fbMask'),
+  drawer: () => drawer, lightbox: () => $('lightboxMask'), modal: () => $('modalMask'), kbSave: () => $('kbSaveMask'), guide: () => $('guideMask'), ob: () => $('obMask'), ctx: () => $('ctxMask'), fb: () => $('fbMask'),
   menu: () => menuEl, wsMenu: () => $('wsMenu'), at: () => $('atMenu'), schPop: () => $('schPop'),
   search: () => $('searchPanel'), epoch: () => $('epochMenu'),
 };
@@ -330,6 +330,7 @@ function setOverlay(name, on) {
   if (name === 'lightbox') { if (!on) closeImageLightbox(); return; }
   if (name === 'modal') { if (!on) closeModal(null); return; }
   if (name === 'kbSave') { if (!on) closeKbSaveModal(); return; }
+  if (name === 'guide') { if (!on) closeBeginnerGuide(true); return; }
   if (name === 'ob') { if (!on) closeOnboardingWizard(); return; }
   if (name === 'ctx') { if (!on) closeContextWorkbench(); return; }
   if (name === 'fb') { if (!on) fbClose(); return; }
@@ -389,7 +390,7 @@ async function openDrawer(id, opts = {}) {
   const isBad = s => badIdx.has((t.steps ?? []).indexOf(s));
   const steps = (t.steps ?? []).map(s => `
     <div class="tl k-${esc(s.kind)}${isBad(s) ? ' bad' : ''}">
-      <div class="tl-h"><b>${esc(STEP[s.kind] ?? s.kind)}</b><span>${hhmm(s.at)}</span>${s.round ? `<span>第 ${s.round} 轮</span>` : ''}</div>
+      <div class="tl-h"><b>${esc(STEP[s.kind] ?? s.kind)}</b><span>${hhmm(s.at)}</span>${s.round ? `<span>第 ${s.round} 次</span>` : ''}</div>
       <div class="tl-b">${esc(s.kind === 'ready' || s.kind === 'progress' ? (summaryZh(s.text).head || s.text) : s.text)}</div>
     </div>`).join('');
   const badSteps = (t.steps ?? []).filter(isBad);
@@ -512,10 +513,10 @@ async function loadDiff(id) {
       const clean = btn.dataset.integrate === 'clean';
       if (isRunning) {
         btn.disabled = true;
-        btn.title = '任务正在执行中，请先等待结束或停止后再验收或清理工作树';
+        btn.title = '任务正在执行中，请先等待结束或停止后再验收或清理临时副本';
       } else {
         btn.disabled = nothing && !clean;
-        if (nothing && !clean) btn.title = '这张票没有代码改动，没有可合并或丢弃的内容';
+        if (nothing && !clean) btn.title = '这次任务没有文件改动，没有可合并或丢弃的内容';
         else btn.removeAttribute('title');
       }
     }
@@ -550,7 +551,7 @@ async function loadDiff(id) {
         <div style="margin-bottom:6px;color:var(--text-3)">非 Git 目录：<span class="mono">${esc(d.directory)}</span>${d.source === 'workspace-changes' ? ' · 已捕获文件改动' : ''}</div>
         ${rbBar}
         ${wcDiff ? `<details open style="margin:2px 0 8px">
-          <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这张票改了什么（+${d.added ?? 0} / -${d.deleted ?? 0}）</summary>
+          <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这次任务改了什么（+${d.added ?? 0} / -${d.deleted ?? 0}）</summary>
           ${wcStat ? `<pre class="diff stat">${esc(wcStat)}</pre>` : ''}
           <pre class="diff">${esc(wcDiff)}</pre>
         </details>` : ''}
@@ -578,7 +579,7 @@ async function loadDiff(id) {
       </div>
       ${diffText
         ? `<details open style="margin:2px 0 8px">
-             <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这张票改了什么${d.base ? `（相对 ${esc(d.base)}）` : ''}</summary>
+             <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这次任务改了什么${d.base ? `（相对 ${esc(d.base)}）` : ''}</summary>
              ${statText ? `<pre class="diff stat">${esc(statText)}</pre>` : ''}
              <pre class="diff">${esc(diffText)}</pre>
            </details>`
@@ -593,4 +594,3 @@ async function loadDiff(id) {
     if (liveBox) liveBox.innerHTML = `<span style="color:var(--err)">读取失败：${esc(e.message)}</span>`;
   }
 }
-

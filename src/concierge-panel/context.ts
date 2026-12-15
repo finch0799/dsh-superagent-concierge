@@ -159,7 +159,7 @@ export function createPanelContext(ctx: Context, config: ConciergeHostConfig) {
 
   const emptyStore = (): Store => ({
     workspaces: [{ id: 'ws-main', name: '我的工作空间', dir: defaultWorkspaceDir(), currentEpoch: orchestrator.epoch ?? 1 }],
-    channels: [{ id: 'ch-main', workspaceId: 'ws-main', kind: 'group', name: '全员群', roleIds: DEFAULT_ROLES.map(r => r.id) }],
+    channels: [{ id: 'ch-main', workspaceId: 'ws-main', kind: 'group', name: '通用助手', roleIds: DEFAULT_ROLES.map(r => r.id) }],
     roles: DEFAULT_ROLES,
   })
 

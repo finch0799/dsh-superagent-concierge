@@ -143,7 +143,7 @@ function renderLedgerListHtml(ledger) {
         <span class="sys-key" style="margin-left:auto">${esc(item.workspace)} · ${esc(String(item.endedAt || item.createdAt || '').slice(0, 16).replace('T', ' '))}</span>
       </div>
       ${item.summary ? `<div class="ledger-sum">${esc(item.summary)}</div>` : ''}
-    </div>`).join('') : '<div class="auto-empty" style="padding:14px 4px">' + (q ? '没有匹配的工作履历。' : '还没有已结束工单录入履历；工单完结或执行清理时会自动记录。') + '</div>'}
+    </div>`).join('') : '<div class="auto-empty" style="padding:14px 4px">' + (q ? '没有匹配的工作履历。' : '还没有已完成任务的记录；任务完成或执行清理时会自动记录。') + '</div>'}
   </div>
   ${filtered.length > LEDGER_PAGE_SIZE ? `<div class="pager">
     <span>显示第 ${(memLedgerPage - 1) * LEDGER_PAGE_SIZE + 1}–${Math.min(filtered.length, memLedgerPage * LEDGER_PAGE_SIZE)} 条，共 ${filtered.length} 条 · 第 ${memLedgerPage} / ${totalPages} 页</span>
@@ -231,7 +231,7 @@ function paintMemoryTab() {
             <button class="mini" data-mem="export-ledger" ${ledger.length ? '' : 'disabled'}>复制 Markdown 履历</button>
           </div>
         </div>
-        <div class="dnote">即使在「系统 → 清理与环境」清理了冗余工作区、旧会话和临时目录，这里依然永久保留每项历史工单的标题、时间与完成摘要。</div>
+        <div class="dnote">即使在「设置 → 数据与维护」清理了临时文件和历史记录，这里依然永久保留每项历史任务的标题、时间与完成摘要。</div>
         <div class="rhythm-row">
           <input id="memLedgerSearch" placeholder="按关键词、工作区或结果筛选历史做过的工作…" value="${esc(memLedgerFilter)}" />
         </div>
@@ -240,16 +240,16 @@ function paintMemoryTab() {
 
       <div class="sys-card">
         <div class="sys-card-head">
-          <h3>跨代归档交接摘要</h3>
-          <span class="sys-pill">${epochs.length} 轮历史</span>
+          <h3>历史对话记录</h3>
+          <span class="sys-pill">${epochs.length} 段历史</span>
         </div>
         ${epochs.length ? `<div class="sys-stack" style="gap:8px">${epochs.slice(0, 10).map(ep => `<div class="hist-item" style="border-color:var(--line)">
           <div class="hist-item-main">
-            <b>${esc(ep.workspaceName)} · 第 ${ep.epoch} 轮归档（${esc(String(ep.archivedAt || '').slice(0, 10))}）</b>
+            <b>${esc(ep.workspaceName)} · 历史对话 #${ep.epoch}（${esc(String(ep.archivedAt || '').slice(0, 10))}）</b>
             <small>${esc(ep.carryOverSummary || ep.note || '无交接摘要')}</small>
           </div>
           <button class="mini" data-mem="view-epoch" data-epoch="${ep.epoch}" data-ws="${esc(ep.workspaceId)}">只读回看</button>
-        </div>`).join('')}</div>` : '<div class="dnote">当前仍是第 1 轮，尚无归档记录。上下文偏高时可点右上角「归档当前代并交接」。</div>'}
+        </div>`).join('')}</div>` : '<div class="dnote">当前还没有历史对话记录。对话太长时可以点右上角「新对话」开启新对话并保留摘要。</div>'}
       </div>
     </div>`
     return
@@ -259,9 +259,9 @@ function paintMemoryTab() {
   body.innerHTML = `<div class="sys-stack view-anim">
     <div class="sys-kpis">
       <div class="sys-kpi">
-        <div class="sys-kpi-label"><span>主会话轮次</span><span class="sys-pill">活跃</span></div>
-        <div class="sys-kpi-val">第 ${d.currentEpoch ?? currentEpoch()} 轮</div>
-        <div class="sys-kpi-sub">归档时自动携带摘要交接</div>
+        <div class="sys-kpi-label"><span>当前对话</span><span class="sys-pill">活跃</span></div>
+        <div class="sys-kpi-val">对话 #${d.currentEpoch ?? currentEpoch()}</div>
+        <div class="sys-kpi-sub">开启新对话时自动携带摘要</div>
       </div>
       <div class="sys-kpi">
         <div class="sys-kpi-label"><span>上下文占用</span></div>
@@ -546,4 +546,3 @@ $('memBody')?.addEventListener('click', async e => {
     else { showToast('已清空该频道记忆', 'ok'); await renderMemory(); }
   }
 })
-

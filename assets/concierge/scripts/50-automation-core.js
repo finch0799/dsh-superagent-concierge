@@ -40,7 +40,7 @@ async function renderAutomation() {
         '<button data-act="toggle" data-id="' + esc(s.id) + '" data-on="' + (s.enabled !== false) + '">' +
         (s.enabled === false ? '启用' : '暂停') + '</button>' +
         '<button class="danger" data-act="remove" data-id="' + esc(s.id) + '">删除</button></div></div>').join('')
-        : '<div class="auto-empty">还没有定时任务。它到点会自己开票干活。</div>'
+    : '<div class="auto-empty">还没有定时任务。到点后会自动帮你完成任务。</div>'
       body.innerHTML += '<div class="auto-foot"><button class="mini brand" data-new="schedule">新建定时任务</button></div>'
     } else if (tab === 'feed') {
       const d = await (await fetch('/concierge/feed')).json()
@@ -67,10 +67,10 @@ async function renderAutomation() {
       body.innerHTML = (repos.length ? repos.map(r2 =>
         '<div class="auto-row">' +
         '<div class="auto-main"><div class="auto-name">' + esc(String(r2.dir || '').split(/[/\\]/).filter(Boolean).pop() || r2.dir) + '</div>' +
-        '<div class="auto-meta">' + esc(r2.dir) + ' · 主分支 ' + esc(r2.base) + ' · 票分支 ' + r2.tickets + ' 个，其中已合并 ' + r2.merged + ' 个</div></div>' +
+    '<div class="auto-meta">' + esc(r2.dir) + ' · 主分支 ' + esc(r2.base) + ' · 任务分支 ' + r2.tickets + ' 个，其中已合并 ' + r2.merged + ' 个</div></div>' +
         '<div class="auto-acts"><button data-act="prune" data-dir="' + esc(r2.dir) + '">清理已合并</button></div></div>').join('')
         : '<div class="auto-empty">没有找到 git 仓库。</div>') +
-        '<p class="auto-note">只删「已经合进主分支」的 ticket/* 分支；没合并的一律不动，工作树占用的会自动跳过。</p>'
+    '<p class="auto-note">只删「已经合进主分支」的任务分支；没合并的一律不动，正在被临时副本占用的会自动跳过。</p>'
     } else {
       const d = await (await fetch('/concierge/feed')).json()
       if (seq !== autoSeq) return
@@ -83,7 +83,7 @@ async function renderAutomation() {
         '<div class="auto-acts"><button data-act="toggle" data-kind="feed" data-id="' + esc(f.id) + '" data-on="' + (f.enabled !== false) + '">' +
         (f.enabled === false ? '启用' : '暂停') + '</button>' +
         '<button class="danger" data-act="remove" data-kind="feed" data-id="' + esc(f.id) + '">删除</button></div></div>').join('')
-        : '<div class="auto-empty">还没有巡检探针。健康时它不说话，异常才开票。</div>'
+    : '<div class="auto-empty">还没有巡检探针。健康时它安静待命，发现异常才会提醒你。</div>'
       body.innerHTML += '<div class="auto-foot"><button class="mini brand" data-new="probe">新建巡检</button></div>'
     }
   } catch (e) {
@@ -95,4 +95,3 @@ async function openAutomation(tab) {
   document.querySelectorAll('#autoTabs .auto-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === autoTab))
   switchView('automation')
 }
-

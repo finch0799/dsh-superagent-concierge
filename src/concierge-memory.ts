@@ -10,7 +10,7 @@
  */
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
-import { chmodSync, mkdirSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { estimateTokens } from './concierge-context.ts'
 
@@ -326,9 +326,11 @@ function rowToEntry(row: MemoryRow): MemoryEntry {
  */
 export class ConciergeMemory {
   private readonly db: DatabaseSync
+  private readonly dbPath: string
   private closed = false
 
   constructor(dbPath: string) {
+    this.dbPath = dbPath
     mkdirSync(dirname(dbPath), { recursive: true })
     this.db = new DatabaseSync(dbPath)
     try { chmodSync(dbPath, 0o600) } catch { /* best-effort on Windows */ }
@@ -1075,6 +1077,20 @@ export class ConciergeMemory {
       .sort((a, b) => (b.count - a.count) || a.label.localeCompare(b.label))
       .map(x => ({ tag: x.label, count: x.count }))
     return { total, starred, organized, unorganized, referenceable, tags }
+  }
+
+  /** Creates a consistent standalone SQLite snapshot at `destPath` via `VACUUM INTO` (with checkpoint + copy fallback). */
+  backupTo(destPath: string): void {
+    this.ensureOpen()
+    mkdirSync(dirname(destPath), { recursive: true })
+    if (existsSync(destPath)) rmSync(destPath, { force: true })
+    try {
+      const escaped = destPath.replaceAll("'", "''")
+      this.db.exec(`VACUUM INTO '${escaped}'`)
+    } catch {
+      try { this.db.exec('PRAGMA wal_checkpoint(TRUNCATE);') } catch { /* best-effort */ }
+      if (existsSync(this.dbPath)) copyFileSync(this.dbPath, destPath)
+    }
   }
 
   /** Closes the underlying SQLite connection cleanly on plugin teardown. */

@@ -72,6 +72,7 @@ pre.diff.stat { color: var(--info); max-height: 130px; }
   background: rgba(4, 7, 12, .62); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
 }
 #modalMask { z-index: 340; }
+#guideMask { z-index: 334; }
 #obMask { z-index: 330; }
 #fbMask { z-index: 328; }
 #ctxMask { z-index: 325; }

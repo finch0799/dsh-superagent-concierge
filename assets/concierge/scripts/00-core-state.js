@@ -175,6 +175,23 @@ const sentMetaById = new Map();
 let prefsSynced = false;
 let onboardingPrompted = false;
 let onboardingDismissed = false;
+let onboardingDonePref = false;
+let narrowWarnDismissed = false;
+let closeActionPref = 'auto';
+try {
+  onboardingDonePref = localStorage.getItem('concierge-onboarding-done') === '1';
+  narrowWarnDismissed = localStorage.getItem('concierge-narrow-dismissed') === '1';
+} catch (e) {}
+
+function isSimpleUiMode() {
+  return document.documentElement.getAttribute('data-ui-mode') !== 'pro';
+}
+/** 简洁模式下弱化「研发群聊」心智：默认主频道统一显示为「通用助手」。 */
+function displayChanName(c) {
+  if (!c) return '';
+  if (isSimpleUiMode() && c.kind === 'group' && (c.id === 'ch-main' || c.name === '全员群' || c.name === '通用助手')) return '通用助手';
+  return c.name;
+}
 /** 正在回看的代数；null 表示就在当前代。只读回看时它是个正整数。 */
 let viewingEpoch = null;
 let replyTarget = null, drawerTicket = null;
@@ -348,6 +365,15 @@ function syncPrefsFromServer(prefs) {
   if (prefs.font && window.__setFont) window.__setFont(prefs.font, true);
   if (prefs.fontSize && window.__setFontSize) window.__setFontSize(prefs.fontSize, true);
   if (prefs.uiMode && window.__setUiMode) window.__setUiMode(prefs.uiMode, false);
+  if (prefs.onboardingDone) {
+    onboardingDonePref = true;
+    try { localStorage.setItem('concierge-onboarding-done', '1'); } catch {}
+  }
+  if (prefs.narrowWarnDismissed) {
+    narrowWarnDismissed = true;
+    try { localStorage.setItem('concierge-narrow-dismissed', '1'); } catch {}
+  }
+  if (prefs.closeAction === 'tray' || prefs.closeAction === 'exit' || prefs.closeAction === 'auto') closeActionPref = prefs.closeAction;
   if (prefs.align) {
     const v = prefs.align === 'left' ? 'left' : 'center';
     document.documentElement.setAttribute('data-align', v);

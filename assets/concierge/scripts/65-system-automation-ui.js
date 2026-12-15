@@ -1,11 +1,12 @@
-// ── 系统与设置视图（分标签页：概览与健康 / 外观与排版 / 模型与成员 / 系统提示词 / 清理与环境）──
+// ── 设置视图（简洁模式：模型设置 / 外观与通知 / 数据与维护；专业模式追加概览与健康 / 系统提示词）──
 let sysSeq = 0
-let sysTab = 'overview'
+let sysTab = 'models'
 let lastSysData = null
 let lastCleanupData = null
 let lastOnboardingData = null
 let lastMcpData = null
 let lastPromptsData = null
+let lastBackupData = null
 let promptDraft = null
 let promptDirty = false
 let promptPartSel = 'runtime/shared'
@@ -14,16 +15,16 @@ let promptShowDefault = false
 let promptPreviewData = null
 let promptPreviewRole = 'orchestrator'
 const PROMPT_PART_META = {
-  'runtime/shared': { title: '全局共享约束', desc: '主协调者与所有执行器共同遵守的底层原则' },
-  'runtime/orchestrator': { title: '主协调者角色', desc: '负责路由决策、评估请求与汇总汇报的主会话人设' },
-  'runtime/worker': { title: '执行器角色', desc: '在独立工作区执行具体任务的后台 Worker 人设' },
+  'runtime/shared': { title: '全局共享约束', desc: '对话助手与所有任务执行共同遵守的底层原则' },
+  'runtime/orchestrator': { title: '对话助手角色', desc: '负责理解需求、评估请求与汇总回复的主会话人设' },
+  'runtime/worker': { title: '任务执行角色', desc: '在独立临时副本中执行具体任务的后台角色人设' },
   'runtime/subscriptions': { title: '线索订阅规范', desc: '如何关联与跟踪相关会话线程上下文' },
   'runtime/replies': { title: '回复与通知规范', desc: '何时发消息、回复字数与表达方式' },
-  'runtime/dispatch': { title: '主协调派单规范', desc: '主协调者如何派发、附着或忽略工单' },
-  'runtime/work': { title: '执行器作业规范', desc: '执行器接单、确认、提问与交接的工作流' },
+  'runtime/dispatch': { title: '任务安排规范', desc: '对话助手如何安排、关联或忽略任务' },
+  'runtime/work': { title: '任务执行规范', desc: '任务执行角色接单、确认、提问与交接的工作流' },
   'runtime/admission': { title: '主动评估准入', desc: '主动候选事件的筛选与忽略标准' },
-  'runtime/handoff/orchestrator': { title: '主协调交接指令', desc: '主协调者处理子任务交接时的指导' },
-  'runtime/handoff/worker': { title: '执行器交接指令', desc: '执行器移交或退回越界请求时的指导' },
+  'runtime/handoff/orchestrator': { title: '对话助手交接指令', desc: '对话助手处理子任务交接时的指导' },
+  'runtime/handoff/worker': { title: '任务执行交接指令', desc: '任务执行角色移交或退回越界请求时的指导' },
   'runtime/environment': { title: '运行环境模板', desc: '动态注入当前环境变量的模板（须保留占位符）' },
   'runtime/policy': { title: '策略规则模板', desc: '启用主动规则时的模板（须保留占位符）' },
   'runtime/policy/none': { title: '无规则策略模板', desc: '未启用任何主动规则时的模板（须保留占位符）' },
@@ -116,6 +117,8 @@ function formatAgeHours(h) {
 function paintSystemTab() {
   const body = $('sysBody')
   if (!body || !lastSysData) return
+  const pro = document.documentElement.getAttribute('data-ui-mode') === 'pro'
+  if (!pro && (sysTab === 'overview' || sysTab === 'prompts')) sysTab = 'models'
   const sys = lastSysData
   const healthEntries = Object.entries(sys.health || {})
   const errCount = healthEntries.filter(([, v]) => v && v.state === 'error').length + (sys.setupProblem ? 1 : 0)
@@ -263,6 +266,19 @@ function paintSystemTab() {
               <button class="mini" data-sys="notify-test">发测试通知</button>
             </div>
           </div>
+          <div class="set-row">
+            <div class="set-info">
+              <b>关闭窗口时（Windows 桌面版）</b>
+              <small>智能模式：没有启用的定时任务或订阅源时，点右上角 × 会直接退出；有任务在后台运行时最小化到系统托盘并提醒你。也可以固定为其中一种。</small>
+            </div>
+            <div class="set-ctrl">
+              <div class="seg">
+                <button class="${closeActionPref === 'auto' ? 'on' : ''}" data-sys="close-action" data-val="auto">智能（推荐）</button>
+                <button class="${closeActionPref === 'tray' ? 'on' : ''}" data-sys="close-action" data-val="tray">最小化到托盘</button>
+                <button class="${closeActionPref === 'exit' ? 'on' : ''}" data-sys="close-action" data-val="exit">直接退出</button>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="preview-box">
           <div class="dnote">实时排版预览</div>
@@ -284,30 +300,31 @@ function paintSystemTab() {
     const evalOv = modelCatalog?.overrides?.evalModel || null
     const execOv = modelCatalog?.overrides?.executorModel || null
     const fmtOv = ov => ov ? (ov.model + (ov.reasoningEffort ? ' · ' + effortLabel(ov.reasoningEffort) : '')) : '跟随部署默认'
+    const envPath = ob.envFile || (ob.desktopMode ? 'data/studio.env' : '~/.dsh/.env')
     body.innerHTML = `<div class="sys-stack">
       <div class="sys-card">
         <div class="sys-card-head">
-          <h3>部署默认模型与 API 接入向导</h3>
+          <h3>AI 模型接入</h3>
           <span class="sys-pill ${ob.configured ? 'ok' : 'warn'}">${defModel ? esc(defModel.provider + ' / ' + defModel.model) : (ob.configured ? '已配置密钥' : '待配置 API Key')}</span>
         </div>
-        <div class="dnote">首次使用桌面版或更换模型网关时，可直接在此配置 API Key、思考强度、测试连通性并一键重启引擎生效（安全保存在本地 <span class="mono">${esc(ob.envFile || (ob.desktopMode ? 'data/studio.env' : '~/.dsh/.env'))}</span>${ob.desktopMode ? (ob.hasGit ? ' · 桌面便携模式 · Git 已就绪' : ' · 桌面便携模式 · 未检测到 Git') : ''}）。</div>
+        <div class="dnote">首次使用或更换模型服务商时，点下方按钮打开配置向导：选厂商 → 粘贴 API Key → 测试并保存。密钥会以<b>明文</b>保存在本机 <span class="mono">${esc(envPath)}</span>，不会上传给第三方；<b>切勿把整个 data/ 文件夹或 studio.env 分享给别人</b>。</div>
         <div class="sys-actions">
-          <button class="mini brand" data-sys="onboarding-edit">${ob.configured ? '修改模型 / 思考强度 / 密钥' : '⚡ 立即配置 API Key'}</button>
-          ${ob.desktopMode ? `<button class="mini" data-sys="restart-engine">🔄 重启后台引擎</button>` : ''}
+          <button class="mini brand" data-sys="onboarding-edit">${ob.configured ? '修改模型 / 密钥' : '⚡ 立即配置 API Key'}</button>
+          ${ob.desktopMode ? `<button class="mini" data-sys="restart-engine">🔄 重启后台服务</button>` : ''}
           <span class="sys-pill">思考强度：${esc(effVal ? effortLabel(effVal) : '默认（跟随模型）')}</span>
           ${ob.apiKeyMasked ? `<span class="sys-pill">当前密钥：${esc(ob.apiKeyMasked)}</span>` : ''}
           ${ob.baseUrl ? `<span class="sys-pill mono">${esc(ob.baseUrl)}</span>` : ''}
         </div>
       </div>
-      <div class="sys-card">
+      ${pro ? `<div class="sys-card">
         <div class="sys-card-head">
-          <h3>协调者与执行器思考强度分配</h3>
+          <h3>对话助手与任务执行的思考强度</h3>
           <span class="sys-pill">保存即生效</span>
         </div>
         <div class="set-list">
           <div class="set-row">
             <div class="set-info">
-              <b>主协调者（对话回复与派单）</b>
+              <b>对话助手（回复与安排任务）</b>
               <small>建议设为「关闭」或「轻量思考」，大幅缩短等待首字时间</small>
             </div>
             <div class="set-ctrl">
@@ -317,7 +334,7 @@ function paintSystemTab() {
           </div>
           <div class="set-row">
             <div class="set-info">
-              <b>默认执行器（写代码与任务执行）</b>
+              <b>任务执行（读写文件与运行命令）</b>
               <small>负责实际开发、调试与排查，可按需选择「适中」或「深度思考」</small>
             </div>
             <div class="set-ctrl">
@@ -348,7 +365,13 @@ function paintSystemTab() {
             </div>
           </div>`).join('')}
         </div>
-      </div>
+      </div>` : `<div class="sys-card">
+        <div class="sys-card-head">
+          <h3>需要更细的模型分配？</h3>
+          <span class="sys-pill">专业版</span>
+        </div>
+        <div class="dnote">切到「专业版」后，可以为对话助手、任务执行器和每位成员分别指定模型与思考强度。</div>
+      </div>`}
     </div>`
     return
   }
@@ -386,7 +409,7 @@ function paintSystemTab() {
     const revisions = pdata.revisions || []
     const teamDefs = [
       { key: 'communication', title: '沟通风格与回复规范', hint: '控制 AI 如何组织语言、何时发言以及是否附带固定前缀说明' },
-      { key: 'scope', title: '任务边界与停手条件', hint: '规定工单可以推进到哪一步、什么时候应暂停并交给人确认' },
+      { key: 'scope', title: '任务边界与停手条件', hint: '规定任务可以推进到哪一步、什么时候应暂停并交给人确认' },
       { key: 'delivery', title: '交付标准与验收要求', hint: '定义代码/文档提交、验证证据与自动合并前必须满足的条件' },
     ]
     body.innerHTML = `<div class="sys-stack">
@@ -409,8 +432,8 @@ function paintSystemTab() {
           <h3>组装后完整系统提示词预览</h3>
           <div class="sys-actions">
             <div class="seg">
-              <button class="${promptPreviewRole === 'orchestrator' ? 'on' : ''}" data-sys="prompt-prev-role" data-val="orchestrator">主协调者 (${(promptPreviewData.orchestrator || '').length} 字)</button>
-              <button class="${promptPreviewRole === 'worker' ? 'on' : ''}" data-sys="prompt-prev-role" data-val="worker">执行器 (${(promptPreviewData.worker || '').length} 字)</button>
+              <button class="${promptPreviewRole === 'orchestrator' ? 'on' : ''}" data-sys="prompt-prev-role" data-val="orchestrator">对话助手 (${(promptPreviewData.orchestrator || '').length} 字)</button>
+              <button class="${promptPreviewRole === 'worker' ? 'on' : ''}" data-sys="prompt-prev-role" data-val="worker">任务执行 (${(promptPreviewData.worker || '').length} 字)</button>
             </div>
             <button class="mini" data-sys="prompt-prev-close">收起预览</button>
           </div>
@@ -423,7 +446,7 @@ function paintSystemTab() {
           <h3>团队行为规则（常用）</h3>
           <span class="sys-pill">下一次模型请求即刻生效 · 无需重启</span>
         </div>
-        <div class="dnote">这三段规则会直接注入主协调者与所有执行器的系统提示词中，且不破坏底层工具权限与安全门禁。</div>
+        <div class="dnote">这三段规则会直接注入对话助手与所有任务执行的系统提示词中，且不破坏底层工具权限与安全门禁。</div>
         <div style="display:flex;flex-direction:column;gap:12px">
           ${teamDefs.map(sec => {
             const val = String(draft[sec.key] ?? '')
@@ -449,8 +472,8 @@ function paintSystemTab() {
           <h3>系统内置模块覆盖（高级）</h3>
           <div class="seg">
             <button class="${promptPartFilter === 'all' ? 'on' : ''}" data-sys="prompt-filter" data-val="all">全部 (${parts.length})</button>
-            <button class="${promptPartFilter === 'orchestrator' ? 'on' : ''}" data-sys="prompt-filter" data-val="orchestrator">主协调者</button>
-            <button class="${promptPartFilter === 'worker' ? 'on' : ''}" data-sys="prompt-filter" data-val="worker">执行器</button>
+            <button class="${promptPartFilter === 'orchestrator' ? 'on' : ''}" data-sys="prompt-filter" data-val="orchestrator">对话助手</button>
+            <button class="${promptPartFilter === 'worker' ? 'on' : ''}" data-sys="prompt-filter" data-val="worker">任务执行</button>
             <button class="${promptPartFilter === 'modified' ? 'on' : ''}" data-sys="prompt-filter" data-val="modified">已修改 (${overrideKeys.size})</button>
           </div>
         </div>
@@ -459,7 +482,7 @@ function paintSystemTab() {
             ${filteredParts.length ? filteredParts.map(p => {
               const meta = PROMPT_PART_META[p.key] || { title: p.key, desc: '' }
               const mod = overrideKeys.has(p.key)
-              const roleTxt = (p.roles || []).length === 2 ? '通用' : (p.roles || []).includes('orchestrator') ? '协调者' : '执行器'
+    const roleTxt = (p.roles || []).length === 2 ? '通用' : (p.roles || []).includes('orchestrator') ? '对话助手' : '任务执行'
               return `<button class="prompt-nav-item ${activePart?.key === p.key ? 'on' : ''}" data-sys="prompt-pick" data-key="${esc(p.key)}">
                 <div class="prompt-nav-top">
                   <span>${esc(meta.title)}</span>
@@ -518,31 +541,76 @@ function paintSystemTab() {
   if (sysTab === 'env') {
     const cl = lastCleanupData || { dshWorkspaces: 0, endedSessions: 0, workDirs: 0, workDirBytes: 0, verifyFiles: 0, verifyBytes: 0 }
     const totalCleanable = (cl.dshWorkspaces || 0) + (cl.endedSessions || 0) + (cl.workDirs || 0) + (cl.verifyFiles || 0)
+    const bk = lastBackupData || {}
+    const dataDir = bk.dataDir || lastOnboardingData?.dataDir || sys.stateDir || '—'
+    const backups = Array.isArray(bk.backups) ? bk.backups : []
+    const backupKind = { auto: '自动备份', 'pre-restore': '恢复前保护备份', manual: '手动备份' }
+    const fmtBackupTime = iso => {
+      const d = new Date(iso)
+      if (isNaN(d.getTime())) return ''
+      const p = n => String(n).padStart(2, '0')
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+    }
     body.innerHTML = `<div class="sys-stack">
-      <div class="sys-card">
+      <div class="sys-card" id="dataHomeCard">
         <div class="sys-card-head">
-          <h3>DSH 工作区与历史清理</h3>
+          <h3>我的数据存在哪里？</h3>
+          <span class="sys-pill ok">只保存在本机</span>
+        </div>
+        <div class="dnote">所有对话、长期记忆、知识库与设置都保存在下面这个文件夹里（API 密钥单独保存在 studio.env）。换电脑时先彻底退出程序，再把整个 data 文件夹复制过去即可；<b>删除这个文件夹会一并清空全部数据</b>，请不要直接删除它。</div>
+        <div class="data-path-row">
+          <code class="data-path" id="dataDirPath">${esc(dataDir)}</code>
           <div class="sys-actions">
-            <span class="sys-pill ${totalCleanable ? 'warn' : 'ok'}">${totalCleanable ? '可清理 ' + totalCleanable + ' 项' : '非常干净'}</span>
-            <button class="mini brand" data-sys="cleanup" data-scope="all" ${totalCleanable ? '' : 'disabled'}>一键全部安全清理</button>
+            <button class="mini" data-sys="data-copy">📋 复制路径</button>
+            <button class="mini brand" data-sys="data-open">📂 打开数据文件夹</button>
           </div>
         </div>
-        <div class="dnote">仅清理已结束工单的残留工作区、旧会话与临时目录；正在运行的工单、当前主会话、你的项目仓库以及有未提交改动的 worktree 会自动跳过保护。</div>
+        <div class="dnote">日志文件：<span class="mono">${esc(lastOnboardingData?.logFile || (String(dataDir).replace(/[\\\\/]$/, '') + '/logs/engine.log'))}</span>（排查问题时使用）</div>
+      </div>
+
+      <div class="sys-card">
+        <div class="sys-card-head">
+          <h3>备份与恢复</h3>
+          <span class="sys-pill">自动备份保留最近 ${bk.maxAutoBackups || 7} 份</span>
+        </div>
+        <div class="dnote">每次启动会自动备份核心数据（对话、记忆、知识库与设置，<b>不含 API Key</b>），只保留最近 ${bk.maxAutoBackups || 7} 份。也可以随时手动备份、导出完整备份文件换电脑使用；恢复前会自动再做一份安全备份。</div>
+        <div class="sys-actions">
+          <button class="mini brand" data-sys="backup-snapshot">💾 立即备份一份</button>
+          <button class="mini" data-sys="backup-export">⬇ 导出全部数据（不含密钥）</button>
+          <button class="mini" data-sys="backup-restore">⬆ 从备份恢复…</button>
+        </div>
+        <div class="backup-list">
+          ${backups.length ? backups.slice(0, 8).map(b => `<div class="backup-row">
+            <span>${esc(backupKind[b.kind] || '备份')} · ${esc(String(b.name || '').replace(/^(auto|pre-restore|manual)-/, ''))}</span>
+            <span>${fmtBytes(b.sizeBytes)} · ${esc(fmtBackupTime(b.createdAt))}</span>
+          </div>`).join('') : '<div class="dnote">还没有本地备份，点击「立即备份一份」即可创建第一份。</div>'}
+        </div>
+      </div>
+
+      <div class="sys-card">
+        <div class="sys-card-head">
+          <h3>清理临时文件与历史记录</h3>
+          <div class="sys-actions">
+            <span class="sys-pill ${totalCleanable ? 'warn' : 'ok'}">${totalCleanable ? '可清理 ' + totalCleanable + ' 项' : '非常干净'}</span>
+            <button class="mini brand" data-sys="cleanup" data-scope="all" ${totalCleanable ? '' : 'disabled'}>一键全部清理</button>
+          </div>
+        </div>
+        <div class="dnote">只清理已经结束的任务留下的临时副本、旧记录和检查缓存；正在运行的任务、你的项目文件夹以及有未保存改动的文件会自动跳过保护。</div>
         <div class="set-list">
           <div class="set-row">
             <div class="set-info">
-              <b>DSH 冗余工单工作区</b>
-              <small>移除 DSH 左侧栏里已结束工单在 <span class="mono">work/</span> 下注册的临时工作区</small>
+              <b>旧任务的临时文件夹</b>
+              <small>移除底层工作区里旧任务留下的临时目录登记（不影响你的项目文件）</small>
             </div>
             <div class="set-ctrl">
               <span class="sys-pill">${cl.dshWorkspaces ?? 0} 个</span>
-              <button class="mini" data-sys="cleanup" data-scope="dsh-workspaces" ${cl.dshWorkspaces ? '' : 'disabled'}>清理工作区</button>
+              <button class="mini" data-sys="cleanup" data-scope="dsh-workspaces" ${cl.dshWorkspaces ? '' : 'disabled'}>清理</button>
             </div>
           </div>
           <div class="set-row">
             <div class="set-info">
-              <b>DSH 已结束会话历史</b>
-              <small>将已结束工单的旧 Session 归档隐藏，不再刷满 DSH 历史列表</small>
+              <b>已完成任务的历史记录</b>
+              <small>把已完成任务的旧记录归档隐藏，不再刷满历史列表</small>
             </div>
             <div class="set-ctrl">
               <span class="sys-pill">${cl.endedSessions ?? 0} 条</span>
@@ -551,18 +619,18 @@ function paintSystemTab() {
           </div>
           <div class="set-row">
             <div class="set-info">
-              <b>已结束工单临时目录（work/）</b>
-              <small>清理已结束工单留下的隔离目录（存在未提交改动时自动跳过）</small>
+              <b>已完成任务的临时副本</b>
+              <small>清理已结束任务留下的临时副本（存在未保存改动时自动跳过）</small>
             </div>
             <div class="set-ctrl">
               <span class="sys-pill">${cl.workDirs ?? 0} 个 · ${fmtBytes(cl.workDirBytes)}</span>
-              <button class="mini" data-sys="cleanup" data-scope="work-dirs" ${cl.workDirs ? '' : 'disabled'}>清理目录</button>
+              <button class="mini" data-sys="cleanup" data-scope="work-dirs" ${cl.workDirs ? '' : 'disabled'}>清理</button>
             </div>
           </div>
           <div class="set-row">
             <div class="set-info">
-              <b>旧回归校验缓存</b>
-              <small>删除已结束工单在 <span class="mono">concierge-verify/</span> 下的历史记录</small>
+              <b>旧的检查结果缓存</b>
+              <small>删除已完成任务留下的历史检查记录</small>
             </div>
             <div class="set-ctrl">
               <span class="sys-pill">${cl.verifyFiles ?? 0} 个 · ${fmtBytes(cl.verifyBytes)}</span>
@@ -572,7 +640,7 @@ function paintSystemTab() {
         </div>
       </div>
 
-      <div class="sys-card">
+      <div class="sys-card pro-only">
         <div class="sys-card-head">
           <h3>MCP 外部工具服务器</h3>
           <div class="sys-actions">
@@ -580,7 +648,7 @@ function paintSystemTab() {
             <button class="mini brand" data-sys="mcp-add" ${lastMcpData?.available ? '' : 'disabled'}>＋ 新增 MCP</button>
           </div>
         </div>
-        <div class="dnote">接入外部 MCP 工具（数据库、文档、浏览器、企业系统等），启用后所有执行器工单自动获得对应的 <span class="mono">mcp__*</span> 工具。</div>
+        <div class="dnote">接入外部 MCP 工具（数据库、文档、浏览器、企业系统等），启用后所有任务自动获得对应的 <span class="mono">mcp__*</span> 工具。</div>
         <div class="set-list">
           ${(lastMcpData?.configured || []).length ? (lastMcpData.configured || []).map(srv => {
             const rt = (lastMcpData?.runtime || []).find(x => x.name === srv.name)
@@ -602,10 +670,10 @@ function paintSystemTab() {
         </div>
       </div>
 
-      <div class="sys-card">
+      <div class="sys-card pro-only">
         <div class="sys-card-head">
           <h3>运行路径与资源统计</h3>
-          <span class="sys-pill">第 ${sys.epoch ?? currentEpoch()} 轮</span>
+          <span class="sys-pill">对话 #${sys.epoch ?? currentEpoch()}</span>
         </div>
         <dl class="sys-kv">
           <dt>状态目录</dt><dd>${esc(sys.stateDir || '—')}</dd>
@@ -614,7 +682,7 @@ function paintSystemTab() {
           <dt>当前规模</dt><dd>工作区 ${sys.counts?.workspaces ?? 0} · 频道 ${sys.counts?.channels ?? 0} · 成员 ${sys.counts?.roles ?? 0} · 定时 ${sys.counts?.schedules ?? 0} · 订阅 ${sys.counts?.feeds ?? 0}</dd>
         </dl>
       </div>
-      ${lastOnboardingData?.desktopMode ? `<div class="sys-card">
+      ${pro ? (lastOnboardingData?.desktopMode ? `<div class="sys-card">
         <div class="sys-card-head">
           <h3>桌面引擎维护与日志</h3>
           <button class="mini" data-sys="restart-engine">🔄 重启后台引擎</button>
@@ -626,7 +694,7 @@ function paintSystemTab() {
           <button class="mini" onclick="document.getElementById('openDshConsole')?.click()">打开管理台 ↗</button>
         </div>
         <div class="dnote">DSH 底层管理台启用了独立启动令牌保护。首次在当前浏览器登录时，请打开服务启动日志里打印的 <span class="mono">dsh web: http://127.0.0.1:3082/?token=...</span> 链接写入 Cookie，此后点击右上角按钮即可免密直达。</div>
-      </div>`}
+      </div>`) : ''}
     </div>`
     return
   }
@@ -673,7 +741,7 @@ function paintSystemTab() {
         <div class="sys-kpi-sub">${errCount ? '请看下方标红组件' : '核心引擎与通道正常'}</div>
       </div>
       <div class="sys-kpi">
-        <div class="sys-kpi-label"><span>上下文占用</span><span class="sys-pill">第 ${sys.epoch ?? currentEpoch()} 轮</span></div>
+        <div class="sys-kpi-label"><span>上下文占用</span><span class="sys-pill">对话 #${sys.epoch ?? currentEpoch()}</span></div>
         <div class="sys-kpi-val">${ctxPct !== null ? ctxPct + '%' : '—'}</div>
         <div class="sys-kpi-sub">${ctx?.compactions ? '已自动压缩 ' + ctx.compactions + ' 次' : '主会话窗口健康'}</div>
       </div>
@@ -691,7 +759,7 @@ function paintSystemTab() {
           <button class="mini ${ex.prepareEnabled ? '' : 'brand'}" data-sys="prepare" data-enable="${!ex.prepareEnabled}">
             ${ex.prepareEnabled ? '关闭独立分支' : '开启独立分支'}
           </button>
-          <button class="mini ${ex.sandbox === 'workspace-write' ? 'brand' : ''}" data-sys="sandbox" data-sandbox="${ex.sandbox === 'workspace-write' ? 'danger-full-access' : 'workspace-write'}" title="切换执行器权限档位：严格写隔离仅允许写入当前工单目录">
+          <button class="mini ${ex.sandbox === 'workspace-write' ? 'brand' : ''}" data-sys="sandbox" data-sandbox="${ex.sandbox === 'workspace-write' ? 'danger-full-access' : 'workspace-write'}" title="切换执行器权限档位：严格写隔离仅允许写入当前任务目录">
             ${ex.sandbox === 'workspace-write' ? '🛡 严格写隔离：已开' : '写隔离：宽松'}
           </button>
           ${ex.persistentPwshSupported ? `<button class="mini ${ex.persistentPwshEnabled ? 'brand' : ''}" data-sys="persistent-pwsh" data-enable="${!ex.persistentPwshEnabled}" title="开启后 Windows 执行器保持同一个 PowerShell 会话（跨命令保留 cd 与环境变量），需重启引擎生效">
@@ -703,13 +771,13 @@ function paintSystemTab() {
       <div class="sys-card">
         <div class="sys-card-head">
           <h3>对话归档与交接</h3>
-          <span class="sys-pill">当前第 ${sys.epoch ?? currentEpoch()} 轮</span>
+          <span class="sys-pill">当前对话 #${sys.epoch ?? currentEpoch()}</span>
         </div>
         <div class="dock-bar" style="height:7px"><div class="dock-fill ${ctxPct !== null && ctxPct >= 80 ? 'hot' : ctxPct !== null && ctxPct >= 60 ? 'warn' : ''}" style="width:${ctxPct !== null ? Math.min(100, Math.max(3, ctxPct)) : 0}%"></div></div>
-        <div class="dnote">将当前对话存为只读记录，带着核心摘要开启新一轮，保持对话轻快。</div>
+        <div class="dnote">将当前对话存为只读记录，带着核心摘要开启一段新对话，保持上下文轻快。</div>
         <div class="sys-actions" style="margin-top:auto">
-          <button class="mini brand" data-sys="archive" ${viewingEpoch !== null ? 'disabled' : ''}>归档本轮并新开</button>
-          ${pastEpochs.slice(0, 4).map(p => `<button class="mini" data-sys="view-epoch" data-epoch="${p.epoch}">回看第 ${p.epoch} 轮</button>`).join('')}
+          <button class="mini brand" data-sys="archive" ${viewingEpoch !== null ? 'disabled' : ''}>开启新对话（保留摘要）</button>
+          ${pastEpochs.slice(0, 4).map(p => `<button class="mini" data-sys="view-epoch" data-epoch="${p.epoch}">回看历史对话 #${p.epoch}</button>`).join('')}
         </div>
       </div>
     </div>
@@ -743,13 +811,14 @@ async function renderSystem() {
   const seq = ++sysSeq
   const body = $('sysBody')
   if (!body) return
-  if (!lastSysData) body.innerHTML = '<div class="auto-empty">读取系统状态…</div>'
+  if (!lastSysData) body.innerHTML = '<div class="auto-empty">读取设置中…</div>'
   try {
-    const [sysRes, clRes, obRes, mcpRes] = await Promise.all([
+    const [sysRes, clRes, obRes, mcpRes, bkRes] = await Promise.all([
       fetch('/concierge/system'),
       fetch('/concierge/cleanup').catch(() => null),
       fetch('/concierge/onboarding').catch(() => null),
       fetch('/concierge/mcp').catch(() => null),
+      fetch('/concierge/backup/info').catch(() => null),
       modelCatalog ? Promise.resolve() : loadModels(),
       // 绝不用 force=true 抹掉未保存的系统提示词草稿！
       sysTab === 'prompts' ? loadPromptsData(false).catch(() => null) : Promise.resolve(),
@@ -760,10 +829,11 @@ async function renderSystem() {
     if (clRes && clRes.ok) lastCleanupData = await clRes.json().catch(() => lastCleanupData)
     if (obRes && obRes.ok) lastOnboardingData = await obRes.json().catch(() => lastOnboardingData)
     if (mcpRes && mcpRes.ok) lastMcpData = await mcpRes.json().catch(() => lastMcpData)
+    if (bkRes && bkRes.ok) lastBackupData = await bkRes.json().catch(() => lastBackupData)
     if (seq !== sysSeq) return
     paintSystemTab()
   } catch (e) {
-    if (seq === sysSeq) body.innerHTML = '<div class="auto-empty" style="color:var(--err)">读取系统状态失败：' + esc(e.message) + '</div>'
+    if (seq === sysSeq) body.innerHTML = '<div class="auto-empty" style="color:var(--err)">读取设置失败：' + esc(e.message) + '</div>'
   }
 }
 $('sysTabs')?.addEventListener('click', e => {
@@ -897,7 +967,7 @@ $('sysBody')?.addEventListener('click', async e => {
     const out = await withBusy(btn, async () => autoCall('/concierge/executor/sandbox', { sandbox: nextMode }))
     if (out === undefined) return
     if (out?.error) { showToast(out.error, 'err'); return }
-    showToast(nextMode === 'workspace-write' ? '已开启严格工作区写隔离（新工单生效）' : '已切回宽松执行模式（新工单生效）', 'ok')
+    showToast(nextMode === 'workspace-write' ? '已开启严格工作区写隔离（新任务生效）' : '已切回宽松执行模式（新任务生效）', 'ok')
     void renderSystem()
     return
   }
@@ -916,7 +986,7 @@ $('sysBody')?.addEventListener('click', async e => {
       const ok = await openModal({
         title: '检测到自定义准备脚本',
         message: '底层管理台当前配置了自定义的 executor.prepare 命令，继续操作会将其覆盖或清空。确认继续？',
-        okText: enable ? '覆盖为托管 Worktree 脚本' : '清空准备脚本',
+        okText: enable ? '覆盖为托管临时副本脚本' : '清空准备脚本',
         danger: true,
       })
       if (!ok) return
@@ -924,7 +994,7 @@ $('sysBody')?.addEventListener('click', async e => {
     const out = await withBusy(btn, async () => autoCall('/concierge/prepare', { action: enable ? 'enable' : 'disable' }))
     if (out === undefined) return
     if (out?.error) showToast(out.error, 'err')
-    else { showToast(enable ? '已开启 Git Worktree 隔离' : '已关闭 Git Worktree 隔离', 'ok'); await renderSystem(); }
+    else { showToast(enable ? '已开启独立副本隔离' : '已关闭独立副本隔离', 'ok'); await renderSystem(); }
     return
   }
   if (act === 'hist-run') {
@@ -948,15 +1018,15 @@ $('sysBody')?.addEventListener('click', async e => {
   if (act === 'cleanup') {
     const scope = btn.dataset.scope || 'all'
     const labelMap = {
-      all: '全部可清理项（冗余工作区、已结束会话、临时目录与旧校验缓存）',
-      'dsh-workspaces': 'DSH 冗余工单工作区',
-      'ended-sessions': 'DSH 已结束会话历史（归档隐藏）',
-      'work-dirs': '已结束工单临时目录（work/）',
-      'verify-cache': '旧回归校验缓存',
+      all: '全部可清理项（旧任务临时文件夹、历史记录、临时副本与旧检查缓存）',
+      'dsh-workspaces': '旧任务的临时文件夹',
+      'ended-sessions': '已完成任务的历史记录（归档隐藏）',
+      'work-dirs': '已完成任务的临时副本',
+      'verify-cache': '旧的检查结果缓存',
     }
     const ok = await openModal({
-      title: '确认安全清理',
-      message: '即将清理：' + (labelMap[scope] || scope) + '。\n\n正在运行的工单、当前主会话、你的项目目录以及存在未提交改动的 worktree 都会自动跳过保护。',
+      title: '确认清理',
+      message: '即将清理：' + (labelMap[scope] || scope) + '。\n\n正在运行的任务、你的项目文件夹以及有未保存改动的文件都会自动跳过保护。',
       okText: '开始清理',
     })
     if (!ok) return
@@ -965,8 +1035,8 @@ $('sysBody')?.addEventListener('click', async e => {
     else {
       const parts = []
       if (out.removedWorkspaces) parts.push('工作区 ' + out.removedWorkspaces + ' 个')
-      if (out.archivedSessions) parts.push('归档会话 ' + out.archivedSessions + ' 条')
-      if (out.removedWorkDirs) parts.push('临时目录 ' + out.removedWorkDirs + ' 个')
+      if (out.archivedSessions) parts.push('归档历史记录 ' + out.archivedSessions + ' 条')
+      if (out.removedWorkDirs) parts.push('临时副本 ' + out.removedWorkDirs + ' 个')
       if (out.removedVerify) parts.push('缓存 ' + out.removedVerify + ' 个')
       if (out.skippedDirty) parts.push('跳过含未提交改动 ' + out.skippedDirty + ' 个')
       showToast(parts.length ? '清理完成：' + parts.join(' · ') : '无需清理，当前很干净', 'ok')
@@ -1009,6 +1079,86 @@ $('sysBody')?.addEventListener('click', async e => {
     }
     paintSystemTab(); return
   }
+  if (act === 'close-action') {
+    const v = ['tray', 'exit', 'auto'].includes(btn.dataset.val) ? btn.dataset.val : 'auto'
+    closeActionPref = v
+    savePrefsToServer({ closeAction: v })
+    paintSystemTab()
+    showToast(v === 'tray' ? '已设置：关闭窗口时最小化到系统托盘'
+      : v === 'exit' ? '已设置：关闭窗口时直接退出'
+        : '已设置：智能判断（有启用的定时任务时最小化到托盘，否则直接退出）', 'ok')
+    return
+  }
+  if (act === 'data-copy') {
+    const dir = lastBackupData?.dataDir || lastOnboardingData?.dataDir || ''
+    if (!dir) { showToast('暂时读不到数据目录路径', 'err'); return }
+    try { await navigator.clipboard.writeText(dir); showToast('数据目录路径已复制', 'ok') }
+    catch { showToast('复制失败，请手动选中上方路径复制', 'err') }
+    return
+  }
+  if (act === 'data-open') {
+    const dir = lastBackupData?.dataDir || lastOnboardingData?.dataDir || ''
+    if (!dir) { showToast('暂时读不到数据目录路径', 'err'); return }
+    const out = await withBusy(btn, () => autoCall('/concierge/open', { path: dir }))
+    if (out === undefined) return
+    if (out?.error) { showToast(out.error, 'err'); return }
+    showToast('已打开数据文件夹', 'ok')
+    return
+  }
+  if (act === 'backup-snapshot') {
+    const out = await withBusy(btn, () => autoCall('/concierge/backup/snapshot', {}))
+    if (out === undefined) return
+    if (out?.error) { showToast(out.error, 'err'); return }
+    if (out?.backups) lastBackupData = { ...(lastBackupData || {}), backups: out.backups, backupsDir: out.backupsDir || lastBackupData?.backupsDir }
+    paintSystemTab()
+    showToast(out?.snapshot ? '已备份一份本地数据' : '没有可备份的数据', out?.snapshot ? 'ok' : 'err')
+    return
+  }
+  if (act === 'backup-export') {
+    const a = document.createElement('a')
+    a.href = '/concierge/backup/export'
+    a.download = ''
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    showToast('正在导出全部数据（不含 API Key）…', 'ok')
+    return
+  }
+  if (act === 'backup-restore') {
+    const picker = document.createElement('input')
+    picker.type = 'file'
+    picker.accept = '.json,application/json'
+    picker.style.display = 'none'
+    picker.addEventListener('change', async () => {
+      const file = picker.files && picker.files[0]
+      picker.remove()
+      if (!file) return
+      let parsed = null
+      try { parsed = JSON.parse(await file.text()) } catch { showToast('备份文件不是有效的 JSON，请选择由本工具导出的备份文件', 'err'); return }
+      if (!parsed || typeof parsed !== 'object') { showToast('备份文件格式无效', 'err'); return }
+      const ok = await openModal({
+        title: '从备份恢复数据？',
+        message: `将把备份文件「${file.name}」中的工作区、角色、知识库、长期记忆与全局规则合并恢复到当前数据中（已存在的条目不会重复）。\n\n恢复前会自动先备份当前数据，你可以随时找回。`,
+        okText: '开始恢复',
+      })
+      if (!ok) return
+      const out = await autoCall('/concierge/backup/restore', parsed)
+      if (out?.error) { showToast('恢复失败：' + out.error, 'err'); return }
+      const r = out?.restored || {}
+      const parts = []
+      if (r.workspaces) parts.push(`工作区 ${r.workspaces}`)
+      if (r.roles) parts.push(`角色 ${r.roles}`)
+      if (r.kbItems) parts.push(`知识库 ${r.kbItems}`)
+      if (r.memories) parts.push(`记忆 ${r.memories}`)
+      if (r.intent) parts.push('全局规则')
+      showToast(parts.length ? '恢复完成：' + parts.join(' · ') : '恢复完成，没有需要新增的数据', 'ok')
+      void load(true)
+      await renderSystem()
+    })
+    document.body.appendChild(picker)
+    picker.click()
+    return
+  }
   if (act === 'uimode') { window.__setUiMode?.(btn.dataset.val, true); paintSystemTab(); return }
   if (act === 'theme') { window.__setThemePref(btn.dataset.val); paintSystemTab(); return }
   if (act === 'skin') { window.__setSkin(btn.dataset.val); paintSystemTab(); return }
@@ -1023,7 +1173,7 @@ $('sysBody')?.addEventListener('click', async e => {
     if (!role) return
     const r = await openModal({
       title: `编辑成员「${role.name}」的职责提示词`,
-      message: '每次 @ 该成员或在单聊里派单时，这段职责规矩都会注入到该任务的执行器提示词中。',
+      message: '每次 @ 该成员或在单聊里安排任务时，这段职责规矩都会注入到该任务的执行提示词中。',
       fields: [
         { label: '成员名称', value: role.name },
         { label: '职责与行为规矩（角色提示词）', multiline: true, rows: 7, value: role.prompt || '' },

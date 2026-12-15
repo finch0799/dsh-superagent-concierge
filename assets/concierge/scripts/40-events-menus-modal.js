@@ -30,10 +30,9 @@ nav.addEventListener('click', e => {
     if (add.dataset.add === 'role') { void addRole(); return; }
     void addChannel(add.dataset.add); return;
   }
-  // 协调者不是"一个 bot"，是这套东西本身：不 @ 人时由它判断怎么派。点它回到全员群，那正是"不 @ 任何人"
-  // 的会话；只换 placeholder 不切频道，点下去会像没反应。
+  // 不 @ 人时由助手自动判断并安排任务；点它回到默认对话频道，也就是“不 @ 任何人”的会话。
   if (e.target.closest('[data-coord]')) {
-    input.placeholder = '不 @ 人直接说 = 协调者接下并分派；@ 某个成员 = 直接派给他';
+    input.placeholder = '直接说你的需求，助手会自动安排；@ 某个成员 = 交给指定成员处理';
     const group = state.channels.find(c => c.workspaceId === wsId && c.kind === 'group');
     if (group && group.id !== chId) {
       chId = group.id;
@@ -71,11 +70,12 @@ nav.addEventListener('click', e => {
 function markCurrent() {
   for (const node of nav.querySelectorAll('[data-ch]')) node.classList.toggle('on', node.dataset.ch === chId);
   const c = ch();
-  topHash.textContent = c ? (c.kind === 'group' ? '#' : '●') : '#';
-  topName.textContent = c ? c.name : '选择一个会话';
+  const simple = isSimpleUiMode();
+  topHash.textContent = c ? (c.kind === 'group' ? (simple ? '✦' : '#') : '●') : '✦';
+  topName.textContent = c ? displayChanName(c) : '通用助手';
   const w = ws();
   topSub.textContent = c && w ? (c.kind === 'group'
-    ? c.roleIds.map(id => roleOf(id)?.name).filter(Boolean).join('、') || '还没加成员'
+    ? (simple ? '直接说你想做什么，我来帮你完成' : (c.roleIds.map(id => roleOf(id)?.name).filter(Boolean).join('、') || '还没加成员'))
     : w.dir) : '';
 }
 
@@ -330,7 +330,7 @@ $('moreBtn').addEventListener('click', e => {
     { label: '消息列对齐：' + (document.documentElement.getAttribute('data-align') === 'center' ? '改为靠左' : '改为居中'),
       onClick: () => { window.__toggleAlign(); } },
     { sep: true },
-    { label: '归档当前代并新开…', onClick: () => void archiveGeneration() },
+    { label: '开启新对话（保留摘要）…', onClick: () => void archiveGeneration() },
     { label: '生成今日工作日报', onClick: () => void openDailyReport() },
     { sep: true },
     { label: '新建工作组…', onClick: () => void addChannel('group') },
@@ -409,7 +409,9 @@ function switchView(nextView) {
     topHash.textContent = '⚙'; topName.textContent = '自动化中心'; topSub.textContent = '定时任务 · 订阅源 · 巡检探针 · 分支清理';
     void renderAutomation();
   } else if (view === 'system') {
-    topHash.textContent = '✦'; topName.textContent = '系统与设置'; topSub.textContent = '健康监控 · 外观排版 · 模型 · 清理维护';
+    const simple = isSimpleUiMode();
+    topHash.textContent = '✦'; topName.textContent = '设置';
+    topSub.textContent = simple ? '模型密钥 · 外观通知 · 数据备份与维护' : '模型 · 外观 · 数据 · 健康与系统提示词';
     void renderSystem();
   }
 }
@@ -420,6 +422,7 @@ $('sideDock')?.addEventListener('click', () => void openContextWorkbench('budget
 $('railType')?.addEventListener('click', () => void openTypographyModal());
 $('onboardingBanner')?.addEventListener('click', e => {
   if (e.target.closest('#obBannerOpenBtn')) { void openOnboardingWizard(); return; }
+  if (e.target.closest('#obBannerGuideBtn')) { openBeginnerGuide(0); return; }
   if (e.target.closest('#obBannerHideBtn')) { onboardingDismissed = true; $('onboardingBanner').hidden = true; }
 });
 $('quickBar')?.addEventListener('click', e => {
@@ -474,7 +477,7 @@ async function openTypographyModal() {
   const fonts = window.__FONT_OPTIONS || [];
   const res = await openModal({
     title: '字体与字号设置',
-    message: '更改后立即全局生效并自动记住，也可在「系统 → 外观与排版」里用滑块微调。',
+    message: '更改后立即全局生效并自动记住，也可在「设置 → 外观与通知」里用滑块微调。',
     okText: '应用',
     fields: [
       { label: '界面字体', type: 'select', value: ap.font, options: fonts.map(f => ({ value: f.id, label: f.name + ' · ' + f.sample })) },
@@ -527,7 +530,7 @@ $('railSkin')?.addEventListener('click', () => {
   window.__setSkin(next);
   showToast('视觉风格：' + (next === 'amber' ? 'Amber 控制台' : 'Studio 现代风'));
 });
-const anyModalMaskOpen = () => ['modalMask', 'obMask', 'fbMask', 'ctxMask'].some(id => $(id)?.classList.contains('on'));
+const anyModalMaskOpen = () => ['modalMask', 'guideMask', 'obMask', 'fbMask', 'ctxMask'].some(id => $(id)?.classList.contains('on'));
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     if (anyModalMaskOpen()) return;
@@ -711,7 +714,7 @@ stream.addEventListener('click', async e => {
   // 选项必须在 data-detail 之前判：按钮在卡片里，先撞上卡片就变成"打开抽屉"了
   const an = e.target.closest('[data-answer]');
   if (an) {
-    if (viewingEpoch !== null) { showToast('只读归档模式，不可回答或操作任务', 'err'); return; }
+    if (viewingEpoch !== null) { showToast('只读历史对话模式，不可回答或操作任务', 'err'); return; }
     const btn = an;
     const others = [...btn.closest('.card-opts')?.querySelectorAll('.card-opt') ?? []];
     others.forEach(b => { b.disabled = true; });
@@ -729,10 +732,10 @@ stream.addEventListener('click', async e => {
     return;
   }
   const d = e.target.closest('[data-detail]'); if (d) { openDrawer(d.dataset.detail); return; }
-  const rp = e.target.closest('[data-reply]'); if (rp) { if (viewingEpoch !== null) { showToast('只读归档模式，不可追问', 'err'); return; } setReply(rp.dataset.reply); return; }
+  const rp = e.target.closest('[data-reply]'); if (rp) { if (viewingEpoch !== null) { showToast('只读历史对话模式，不可追问', 'err'); return; } setReply(rp.dataset.reply); return; }
   const st = e.target.closest('[data-stop]');
   if (st) {
-    if (viewingEpoch !== null) { showToast('只读归档模式，不可停止任务', 'err'); return; }
+    if (viewingEpoch !== null) { showToast('只读历史对话模式，不可停止任务', 'err'); return; }
     if (!await openModal({ title: "停止任务", danger: true, okText: "停止", message: "已经做的改动会保留。" })) return;
     void (async () => {
       try {
@@ -799,7 +802,7 @@ drawer.addEventListener('click', async e => {
   }
   const an = e.target.closest('[data-answer]');
   if (an) {
-    if (viewingEpoch !== null) { showToast('只读归档模式，不可回答或操作任务', 'err'); return; }
+    if (viewingEpoch !== null) { showToast('只读历史对话模式，不可回答或操作任务', 'err'); return; }
     const btn = an;
     const others = [...btn.closest('.card-opts')?.querySelectorAll('.card-opt') ?? []];
     others.forEach(b => { b.disabled = true; });
@@ -826,7 +829,7 @@ drawer.addEventListener('click', async e => {
   }
   const vbtn = e.target.closest('[data-verify]');
   if (vbtn) {
-    if (viewingEpoch !== null) { showToast('只读归档模式，不可触发回归检查', 'err'); return; }
+    if (viewingEpoch !== null) { showToast('只读历史对话模式，不可触发回归检查', 'err'); return; }
     const id = vbtn.dataset.verify;
     const box = document.getElementById('verifyBody');
     if (box) box.innerHTML = '<div class="dnote">正在跑…（类型检查/构建可能要几十秒）</div>';
@@ -857,7 +860,7 @@ drawer.addEventListener('click', async e => {
   }
   const btn = e.target.closest('[data-integrate]');
   if (!btn) return;
-  if (viewingEpoch !== null) { showToast('只读归档模式，不可合并或清理工作树', 'err'); return; }
+  if (viewingEpoch !== null) { showToast('只读历史对话模式，不可合并或清理临时副本', 'err'); return; }
   const action = btn.dataset.integrate;
   const ticket = btn.dataset.ticketId;
   if (action === 'pr') {
@@ -884,7 +887,7 @@ drawer.addEventListener('click', async e => {
     }
     return;
   }
-  const label = { merge: '仅本地合并到主分支', 'merge-push': '合并并推送到远端', discard: '丢弃所有未提交改动', clean: '清理这个工作树（保留分支）' }[action];
+  const label = { merge: '仅本地合并到主分支', 'merge-push': '合并并推送到远端', discard: '丢弃所有未提交改动', clean: '清理临时副本（保留分支）' }[action];
   const record = ticketOf(ticket)?.verify;
   const failed = record && !record.ok;
   if (!await openModal({ title: "确认验收操作", danger: action === "discard", okText: label, message: "任务：" + (ticketOf(ticket)?.title ?? ticket).slice(0, 60) })) return;
@@ -904,7 +907,7 @@ drawer.addEventListener('click', async e => {
     const d = await r.json();
     const okText = d.merged ? `已合并分支 ${d.branch || ''} 到 ${d.into || '主分支'}${d.pushed ? ' 并推送至远端' : ''}`
       : d.discarded ? `已丢弃分支 ${d.branch || ''} 的未提交改动`
-        : d.cleaned ? `已清理工作树（分支 ${d.branch || ''} 已保留）`
+        : d.cleaned ? `已清理临时副本（分支 ${d.branch || ''} 已保留）`
           : '操作已完成';
     if (drawerTicket === ticket) {
       const liveNote = document.getElementById('integrateNote');
@@ -1062,4 +1065,3 @@ document.addEventListener('click', async e => {
     else showToast(reveal ? '已在文件夹中定位文件' : '已用系统默认程序打开', 'ok');
   }
 });
-

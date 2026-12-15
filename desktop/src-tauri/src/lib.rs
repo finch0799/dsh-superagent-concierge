@@ -22,6 +22,7 @@ struct EngineState {
     url: Option<String>,
     data_dir: Option<String>,
     splash_url: Option<String>,
+    log_file: Option<String>,
     generation: u64,
 }
 
@@ -59,6 +60,8 @@ struct ReadyPayload {
     url: String,
     #[serde(rename = "dataDir")]
     data_dir: Option<String>,
+    #[serde(rename = "logFile")]
+    log_file: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -66,6 +69,8 @@ struct ErrorPayload {
     message: String,
     #[serde(rename = "dataDir")]
     data_dir: Option<String>,
+    #[serde(rename = "logFile")]
+    log_file: Option<String>,
 }
 
 fn node_exe_name() -> &'static str {
@@ -175,6 +180,102 @@ fn build_engine_command(rt: &RuntimePaths) -> Command {
         }
     }
     cmd
+}
+
+fn data_dir_for(handle: &AppHandle, state: &Arc<Mutex<EngineState>>) -> Option<PathBuf> {
+    if let Ok(guard) = state.lock() {
+        if let Some(dir) = guard.data_dir.as_ref() {
+            if !dir.trim().is_empty() {
+                return Some(PathBuf::from(dir));
+            }
+        }
+    }
+    let rt = locate_runtime(Some(handle));
+    resolve_expected_data_dir(&rt).map(PathBuf::from)
+}
+
+fn read_close_action(handle: &AppHandle, state: &Arc<Mutex<EngineState>>) -> String {
+    let Some(data_dir) = data_dir_for(handle, state) else {
+        return "auto".into();
+    };
+    let prefs_path = data_dir.join("state").join("concierge-prefs.json");
+    let Ok(text) = std::fs::read_to_string(&prefs_path) else {
+        return "auto".into();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return "auto".into();
+    };
+    match value.get("closeAction").and_then(|v| v.as_str()) {
+        Some("tray") => "tray".into(),
+        Some("exit") => "exit".into(),
+        _ => "auto".into(),
+    }
+}
+
+fn has_enabled_background_tasks(data_dir: &std::path::Path) -> bool {
+    let checks = [
+        ("concierge-schedule.json", "schedules"),
+        ("concierge-feeds.json", "feeds"),
+    ];
+    for (file, key) in checks {
+        let path = data_dir.join("state").join(file);
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        if let Some(list) = value.get(key).and_then(|v| v.as_array()) {
+            if list
+                .iter()
+                .any(|item| item.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn should_minimize_to_tray(action: &str, has_background_tasks: bool) -> bool {
+    match action {
+        "exit" => false,
+        "tray" => true,
+        _ => has_background_tasks,
+    }
+}
+
+#[cfg(target_os = "windows")]
+#[link(name = "user32")]
+extern "system" {
+    fn MessageBoxW(
+        hwnd: *mut std::ffi::c_void,
+        text: *const u16,
+        caption: *const u16,
+        utype: u32,
+    ) -> i32;
+}
+
+#[cfg(target_os = "windows")]
+fn show_close_notice(has_background_tasks: bool) {
+    let msg = if has_background_tasks {
+        "Superagent Studio 已最小化到系统托盘，后台的定时任务/订阅源会继续运行。\n\n如需彻底退出，请右键任务栏托盘图标并选择「彻底退出」，或在「设置 → 外观与通知」中把「关闭窗口时」改为「直接退出」。"
+    } else {
+        "Superagent Studio 已最小化到系统托盘，程序仍在后台运行。\n\n如需彻底退出，请右键任务栏托盘图标并选择「彻底退出」，或在「设置 → 外观与通知」中把「关闭窗口时」改为「直接退出」。"
+    };
+    let text_wide: Vec<u16> = msg.encode_utf16().chain(std::iter::once(0)).collect();
+    let caption_wide: Vec<u16> = "Superagent Studio"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    std::thread::spawn(move || unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text_wide.as_ptr(),
+            caption_wide.as_ptr(),
+            0x0000_0040,
+        );
+    });
 }
 
 /// Runs the local engine in headless mode (e.g. Linux server or `--headless` without X11/Wayland),
@@ -393,6 +494,11 @@ fn spawn_engine(app: AppHandle, sup: EngineSupervisor) {
                                 guard.data_dir = Some(dir);
                             }
                         }
+                        if let Some(log_file) = payload.log_file {
+                            if let Ok(mut guard) = state_err.lock() {
+                                guard.log_file = Some(log_file);
+                            }
+                        }
                         err_reported_stderr.store(true, std::sync::atomic::Ordering::SeqCst);
                         report_boot_error(&app_err, &state_err, &payload.message);
                     }
@@ -444,6 +550,9 @@ fn spawn_engine(app: AppHandle, sup: EngineSupervisor) {
                             if payload.data_dir.is_some() {
                                 guard.data_dir = payload.data_dir.clone();
                             }
+                            if payload.log_file.is_some() {
+                                guard.log_file = payload.log_file.clone();
+                            }
                         }
                         if let (Some(win), Ok(parsed)) = (
                             app_ok.get_webview_window("main"),
@@ -470,6 +579,35 @@ fn spawn_engine(app: AppHandle, sup: EngineSupervisor) {
     }
 }
 
+#[tauri::command]
+fn open_log_folder(app: AppHandle, sup: tauri::State<'_, EngineSupervisor>) {
+    let data_dir = data_dir_for(&app, &sup.state);
+    let log_file = sup
+        .state
+        .lock()
+        .ok()
+        .and_then(|guard| guard.log_file.clone());
+    let log_dir = log_file
+        .as_deref()
+        .and_then(|file| std::path::Path::new(file).parent().map(|p| p.to_path_buf()))
+        .or_else(|| data_dir.map(|dir| dir.join("logs")));
+    if let Some(dir) = log_dir {
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = app.opener().open_path(dir.to_string_lossy().into_owned(), None::<&str>);
+    }
+}
+
+#[tauri::command]
+fn restart_engine_from_splash(app: AppHandle, sup: tauri::State<'_, EngineSupervisor>) {
+    show_main_window(&app);
+    reset_to_splash(&app, &sup.state, "正在重新启动智能体引擎…");
+    let sup_owned = sup.inner().clone();
+    let app_bg = app.clone();
+    std::thread::spawn(move || {
+        spawn_engine(app_bg, sup_owned);
+    });
+}
+
 pub fn run() {
     // Keep Windows WebView2 cache inside `<portable>/data/webview` when running portable so %LOCALAPPDATA% stays clean.
     #[cfg(target_os = "windows")]
@@ -486,22 +624,42 @@ pub fn run() {
     let supervisor = EngineSupervisor::new();
     let sup_for_setup = supervisor.clone();
     let sup_for_exit = supervisor.clone();
+    let sup_for_close = supervisor.clone();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main_window(app);
         }))
-        .on_window_event(|window, event| {
-            // On Windows, minimize to system tray so background schedules/feeds keep running.
+        .manage(supervisor.clone())
+        .invoke_handler(tauri::generate_handler![
+            open_log_folder,
+            restart_engine_from_splash
+        ])
+        .on_window_event(move |window, event| {
+            // Windows: default to a smart close — exit directly when nothing runs in the background,
+            // otherwise minimize to the tray with a clear notice so background schedules keep working.
             // On Linux, GNOME often hides tray icons by default — let close exit cleanly instead of stranding the window.
             #[cfg(target_os = "windows")]
             if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+                let app_handle = window.app_handle();
+                let state = sup_for_close.state.clone();
+                let action = read_close_action(app_handle, &state);
+                let has_background = data_dir_for(app_handle, &state)
+                    .map(|dir| has_enabled_background_tasks(&dir))
+                    .unwrap_or(false);
+                if should_minimize_to_tray(&action, has_background) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    show_close_notice(has_background);
+                } else {
+                    api.prevent_close();
+                    stop_engine(&state);
+                    app_handle.exit(0);
+                }
             }
             #[cfg(not(target_os = "windows"))]
-            let _ = (window, event);
+            let _ = (window, event, &sup_for_close);
         })
         .setup(move |app| {
             let handle = app.handle().clone();

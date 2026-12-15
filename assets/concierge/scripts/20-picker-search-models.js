@@ -187,7 +187,7 @@ function renderSearchShortcuts() {
     <div class="search-hit" data-cmd="cleanup"><span class="sh-kind">维护</span><span class="sh-text">打开工作区与历史清理中心</span></div>
     <div class="search-hit" data-cmd="report"><span class="sh-kind">办公</span><span class="sh-text">一键生成今日 Markdown 工作日报</span></div>
     <div class="search-hit" data-cmd="typography"><span class="sh-kind">外观</span><span class="sh-text">调节字体、字号、主题与消息列布局</span></div>
-    <div class="search-hit" data-cmd="archive"><span class="sh-kind">轮次</span><span class="sh-text">归档当前轮次并携带摘要开启新一轮</span></div>`;
+    <div class="search-hit" data-cmd="archive"><span class="sh-kind">对话</span><span class="sh-text">开启新对话并携带摘要（旧记录可只读回看）</span></div>`;
   searchIdx = 0;
   updateSearchHighlight();
 }
@@ -211,7 +211,7 @@ async function runSearch() {
   box.innerHTML = '<div class="search-sec">匹配结果（' + out.hits.length + ' · ↑↓ 选择 · Enter 直达）</div>' + out.hits.map(h =>
     '<div class="search-hit" data-kind="' + esc(h.kind) + '" data-hit-id="' + esc(h.id || '') + '" data-hit-title="' + esc(h.title || '') + '" data-conv="' + esc(h.conversation || '') + '" data-epoch="' + (h.epoch || 1) + '">' +
     '<span class="sh-kind">' + esc(label[h.kind] ?? h.kind) + "</span>" +
-    (h.kind === 'memory' || h.kind === 'kb' || h.kind === 'file' || h.kind === 'ledger' ? '' : '<span class="sh-epoch">第 ' + h.epoch + " 轮</span>") +
+    (h.kind === 'memory' || h.kind === 'kb' || h.kind === 'file' || h.kind === 'ledger' ? '' : '<span class="sh-epoch">历史对话 #' + h.epoch + '</span>') +
     '<span class="sh-text">' + esc((h.title ? h.title + " — " : "") + h.text) + "</span></div>").join("");
   panel.dataset.scope = scope;
   searchIdx = 0;
@@ -444,7 +444,7 @@ async function pickMemberModel(role) {
   ];
   const r = await openModal({
     title: `为「${role.name}」选择模型与思考强度`,
-    message: "仅对之后新建的工单会话生效，正在运行的任务不受影响。",
+    message: "仅对之后新建的任务生效，正在运行的任务不受影响。",
     okText: "保存设置",
     fields: [
       { label: "模型路由", type: "select", value: current, options },
@@ -502,10 +502,10 @@ async function setSystemModelOverride(target) {
     ...flat.map(m => ({ value: `${m.provider}::${m.id}`, label: `${m.name} (${m.provider}/${m.id})` })),
   ];
   const r = await openModal({
-    title: isEval ? "配置主协调者模型与思考强度" : "配置默认执行器模型与思考强度",
+    title: isEval ? "配置对话助手模型与思考强度" : "配置任务执行模型与思考强度",
     message: isEval
-      ? "主协调者负责理解你的消息、直接回答或派发工单。设为「关闭」或「轻量思考」可明显加快首字响应速度。"
-      : "默认执行器负责实际写代码、查资料和运行命令。复杂任务建议保持「适中」或「深度思考」。",
+      ? "对话助手负责理解你的消息、直接回答或安排任务。设为「关闭」或「轻量思考」可明显加快首字响应速度。"
+      : "任务执行模型负责实际读写文件、查资料和运行命令。复杂任务建议保持「适中」或「深度思考」。",
     okText: "保存并生效",
     fields: [
       { label: "模型路由", type: "select", value: currentVal, options },
@@ -537,8 +537,8 @@ async function setSystemModelOverride(target) {
   await loadModels();
   if (view === 'system') void renderSystem();
   showToast(out?.note ? out.note : (nextModel
-    ? `已更新${isEval ? '主协调者' : '默认执行器'}：${nextModel.model}${nextModel.reasoningEffort ? ' · ' + effortLabel(nextModel.reasoningEffort) : ''}`
-    : `${isEval ? '主协调者' : '默认执行器'}已恢复跟随部署默认`), "ok");
+    ? `已更新${isEval ? '对话助手' : '任务执行'}：${nextModel.model}${nextModel.reasoningEffort ? ' · ' + effortLabel(nextModel.reasoningEffort) : ''}`
+    : `${isEval ? '对话助手' : '任务执行'}已恢复跟随默认设置`), "ok");
 }
 
 // ── 归档并新开 ──
@@ -555,12 +555,12 @@ function paintEpoch() {
   if (viewingEpoch !== null) {
     btn.textContent = "历史对话 #" + viewingEpoch + " ▾";
   } else {
-    btn.textContent = isPro ? ("第 " + e + " 轮 ▾") : (past ? "当前对话 ▾" : "新对话 ▾");
+    btn.textContent = isPro ? ("对话 #" + e + " ▾") : (past ? "当前对话 ▾" : "新对话 ▾");
   }
-  btn.title = past ? "当前第 " + e + " 段对话；已有 " + past + " 段历史记录（只读可查）" : "当前第 " + e + " 段对话；点击可开启新对话";
+  btn.title = past ? "当前是第 " + e + " 段对话；已有 " + past + " 段历史记录（只读可查）" : "当前是第 " + e + " 段对话；点击可开启新对话";
   btn.classList.toggle("on", viewingEpoch !== null);
   const de = $('dockEpoch');
-  if (de) de.textContent = viewingEpoch !== null ? `历史 #${viewingEpoch}（只读）` : (isPro ? `第 ${e} 轮` : '当前对话');
+  if (de) de.textContent = viewingEpoch !== null ? `历史 #${viewingEpoch}（只读）` : (isPro ? `对话 #${e}` : '当前对话');
   // 回看旧代时顶部有一条明显的只读横幅，避免有人在里面等新回复
   const banner = document.getElementById("epochBanner");
   if (banner) {
@@ -611,13 +611,21 @@ function paintContext() {
   // 软红线：只提示，不拦。宿主已开自动压缩，外层红线会抢在它生效前把系统冻死。
   const warn = document.getElementById("contextBanner");
   if (warn) {
-    const hot = (typeof c.ratio === "number" && c.ratio >= 0.75) || (c.compactions ?? 0) >= 2;
+    const simple = isSimpleUiMode();
+    const overLimit = typeof c.ratio === "number" && c.ratio >= 0.75;
+    const hot = simple ? overLimit : (overLimit || (c.compactions ?? 0) >= 2);
     warn.hidden = !hot || viewingEpoch !== null;
     if (!warn.hidden) {
-      warn.textContent = (typeof c.ratio === "number" && c.ratio >= 0.75
-        ? "这一代的上下文已经用了 " + Math.round(c.ratio * 100) + "%；"
-        : "这一代已经自动压缩过 " + c.compactions + " 次，早期细节已被摘要稀释；")
-        + "建议趁没有任务在跑时归档。点「归档并新开」会带上交接摘要。";
+      if (simple) {
+        warn.textContent = overLimit
+          ? "当前对话已经比较长了（" + Math.round(c.ratio * 100) + "%），建议点右上角「新对话」开启一段干净的对话，旧记录仍可回看。"
+          : "当前对话已经自动整理过较早的内容，如果回复变慢，可以点右上角「新对话」重新开始。";
+      } else {
+        warn.textContent = (overLimit
+          ? "当前对话的上下文已经用了 " + Math.round(c.ratio * 100) + "%；"
+          : "当前对话已经自动压缩过 " + c.compactions + " 次，早期细节已被摘要稀释；")
+          + "建议趁没有任务在跑时开启新对话，点「开启新对话（保留摘要）」会带上交接摘要。";
+      }
     }
   }
 }
@@ -625,6 +633,7 @@ function paintContext() {
 /** 点「第 N 轮」：在当前代和已归档的各代之间切换。 */
 function openEpochMenu(anchor) {
   const e = currentEpoch();
+  const isPro = document.documentElement.getAttribute("data-ui-mode") === "pro";
   const past = (ws()?.epochs ?? []).slice().sort((a, b) => b.epoch - a.epoch);
   /** 一代关掉时有多大：这就是"一代能撑多久"的分布，没有它阈值只能拍脑袋。 */
   const size = c => {
@@ -634,15 +643,15 @@ function openEpochMenu(anchor) {
     if (pct === null) return "";
     return " · 关掉时 " + pct + (c.compactions ? " · 压缩 " + c.compactions + " 次" : "");
   };
-  const items = [{ epoch: e, label: "第 " + e + " 轮（当前）" },
-    ...past.filter(p => p.epoch !== e).map(p => ({ epoch: p.epoch, label: "第 " + p.epoch + " 轮 · " + String(p.archivedAt || "").slice(0, 10) + size(p.context) }))];
+  const items = [{ epoch: e, label: "当前对话" + (isPro ? "（#" + e + "）" : "") },
+    ...past.filter(p => p.epoch !== e).map(p => ({ epoch: p.epoch, label: "历史对话 #" + p.epoch + " · " + String(p.archivedAt || "").slice(0, 10) + size(p.context) }))];
   const menu = document.getElementById("epochMenu");
   if (!menu) return;
   menu.innerHTML = items.map(it => '<div class="epoch-item' + ((viewingEpoch ?? e) === it.epoch ? " on" : "") +
     '" data-epoch="' + it.epoch + '">' + esc(it.label) + "</div>").join("") +
     '<div class="menu-sep"></div>' +
-    '<div class="epoch-item" data-epoch-act="archive" style="color:var(--brand);font-weight:500">归档当前代并新开…</div>' +
-    '<div class="epoch-item" data-epoch-act="memory">查看会话记忆中心…</div>';
+    '<div class="epoch-item" data-epoch-act="archive" style="color:var(--brand);font-weight:500">开启新对话（保留摘要）…</div>' +
+    '<div class="epoch-item" data-epoch-act="memory">查看长期记忆…</div>';
   menu.hidden = false;
   const r = anchor.getBoundingClientRect();
   menu.style.left = Math.min(window.innerWidth - 220, Math.max(8, r.left)) + "px";
@@ -684,12 +693,12 @@ async function archiveGeneration() {
     return;
   }
   const r = await openModal({
-    title: "归档第 " + (pre?.epoch ?? currentEpoch()) + " 轮",
-    message: "这一代有 " + (pre?.messages ?? 0) + " 条消息、" + (pre?.tickets ?? 0) + " 个已结束的任务。\n" +
-      "归档后：新消息归入下一轮，主会话换一个干净上下文；旧记录保留，可只读回看。\n" +
-      "下面这段话会作为新会话的第一条消息留下：写事实（在途的票、要守的约定），不要写推测。",
-    fields: [{ label: "留给下一轮的话（会注入新会话，可改）", multiline: true, rows: 8, value: pre?.carryOverSummary ?? "" }],
-    okText: "归档并新开",
+    title: "开启新对话",
+    message: "当前对话里有 " + (pre?.messages ?? 0) + " 条消息、" + (pre?.tickets ?? 0) + " 个已完成的任务。\n" +
+      "开启后：新消息归入一段干净的新对话，助手的上下文更清爽；旧记录会保留，可随时只读回看。\n" +
+      "下面这段话会作为新对话的开场摘要留下：写下正在处理的事和需要遵守的约定，不要猜测。",
+    fields: [{ label: "留给新对话的摘要（可修改，会带入新对话）", multiline: true, rows: 8, value: pre?.carryOverSummary ?? "" }],
+    okText: "开启新对话",
     danger: true,
   });
   if (!r) return;
@@ -714,8 +723,8 @@ async function archiveGeneration() {
     const card = document.createElement("div");
     card.className = "divider";
     // 摘要真的进了新会话才说"已同步"；这一轮空手换的房间，就明说是空的。
-    card.textContent = "已开启第 " + out.epoch + " 轮 · " + (out.handoff ? "交接摘要已注入新会话" : "这一轮没有交接摘要（新会话从空开始）") +
-      " · [回看第 " + out.archived + " 轮]";
+    card.textContent = "已开启新对话" + (out.handoff ? " · 摘要已带入新对话" : " · 没有摘要（从空白开始）") +
+      " · [回看历史对话 #" + out.archived + "]";
     stream.prepend(card);
     stream.scrollTop = stream.scrollHeight;
   } catch (e) {
@@ -724,4 +733,3 @@ async function archiveGeneration() {
     btn.disabled = false;
   }
 }
-

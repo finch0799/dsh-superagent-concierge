@@ -38,16 +38,27 @@ function renderNav() {
   const item = (c, isDm) => {
     const n = unread(c), r = runningN(c);
     const role = isDm ? roleOf(c.roleIds[0]) : null;
+    const simple = isSimpleUiMode();
     return `<div class="nav-item${c.id === chId ? ' on' : ''}" data-ch="${esc(c.id)}">
       ${isDm && role
         ? `<span class="nav-av" style="--role:${esc(safeColor(role.color))}">${esc(role.name[0])}</span>`
-        : '<span class="nav-hash">#</span>'}
-      <span class="nav-name">${esc(c.name)}</span>
+        : `<span class="nav-hash">${simple && c.kind === 'group' ? '✦' : '#'}</span>`}
+      <span class="nav-name">${esc(displayChanName(c))}</span>
       <span class="nav-meta">
         ${n ? `<span class="badge">${n}</span>` : r ? `<span class="dot-r" style="background:var(--info)"></span>` : ''}
       </span>
     </div>`;
   };
+
+  if (isSimpleUiMode()) {
+    // 简洁模式：弱化多角色研发群聊心智，只保留对话入口，研发成员收在专业工作台。
+    nav.innerHTML = `
+      <div class="nav-sec" data-sec="group"><span>我的对话</span></div>
+      ${groups.map(c => item(c, false)).join('') || '<div class="fb-empty" style="padding:10px">还没有对话</div>'}
+      <div class="nav-simple-tip">直接说你想做什么，助手会帮你完成。<br>研发团队与成员可在左下角切到「专业版」。</div>
+    `;
+    return;
+  }
 
   nav.innerHTML = `
     <div class="nav-sec" data-sec="group"><span>工作组</span><button data-add="group" title="新建工作组">+</button></div>
@@ -138,8 +149,8 @@ function renderChat(forceRedraw = false) {
       if (it.o.orphan) {
         const noApi = state.ready && state.ready.apiConfigured === false && !modelCatalog?.default;
         parts.push(`<div class="orphan-wrap"><div class="orphan">
-          <span>${noApi ? '尚未配置模型 API Key，消息无法被协调者处理' : '超过 2 分钟未派单 · 可能是模型超时或意图不明确，可重发或 @ 成员直派'}</span>
-          ${noApi ? '<button class="mini brand" data-open-onboarding="1">去配置 API Key</button>' : ''}
+          <span>${noApi ? '还没有接入 AI 模型，所以这条消息暂时无法处理。配置一次 API Key 就能开始对话。' : '等了 2 分钟还没有开始处理：可能是网络慢、模型超时，或需求还可以再具体一点。'}</span>
+          ${noApi ? '<button class="mini brand" data-open-onboarding="1">去配置模型</button>' : '<button class="mini brand" data-open-onboarding="1">去检查模型配置</button>'}
           <button class="mini" data-retry="${esc(it.o.display ?? '')}">重新编辑</button></div></div>`);
       }
       prev = 'me'; continue;
@@ -166,7 +177,7 @@ function renderChat(forceRedraw = false) {
       continue;
     }
     const bad = t && ['person/blocked','person/failed','person/delivery'].includes(t.stage);
-    parts.push(row('bot', it.o.text, it.at, quote, prev, t ? senderOf(t) : '协调者', it.o.ignored ? 'ignored' : '', it.o.id, null, t ? t.id : ''));
+    parts.push(row('bot', it.o.text, it.at, quote, prev, t ? senderOf(t) : '助手', it.o.ignored ? 'ignored' : '', it.o.id, null, t ? t.id : ''));
     prev = 'bot';
     if (t && t.stage === 'ended' && !endedShown.has(t.id)) {
       endedShown.add(t.id);
@@ -217,7 +228,7 @@ function roleOfTicket(ticket) {
   return state.roles.find(r => ticket.title.includes(r.name) || (ticket.name ?? '').includes(r.id)) ?? null;
 }
 function senderOf(ticket) {
-  return roleOfTicket(ticket)?.name ?? '协调者';
+  return roleOfTicket(ticket)?.name ?? '助手';
 }
 function senderColor(ticket) {
   return safeColor(roleOfTicket(ticket)?.color, 'var(--brand)');
@@ -229,14 +240,16 @@ function row(side, text, at, quote, prev, who, cls, msgId, meta, ticketId, extra
   const anchorId = msgId ? String(msgId) : String(at ?? '') + '|' + side;
   rawMsgText.set(anchorId, String(text ?? ''));
   if (meta) sentMetaById.set(anchorId, meta);
-  const badge = /\bignored\b/.test(cls || '') ? `<span class="nodispatch" title="没派单 · 理由就是它上面那句">!</span>` : '';
+  const badge = /\bignored\b/.test(cls || '') ? `<span class="nodispatch" title="未处理 · 理由就是它上面那句">!</span>` : '';
   const bodyHtml = side === 'bot' ? renderChatMd(text) : atChips(esc(text));
   const metaHtml = side === 'me' && meta ? renderMetaBar(meta, anchorId) : '';
   const docsHtml = side === 'bot' && typeof renderDocArtifactsBar === 'function' ? renderDocArtifactsBar(text, ticketId || '') : '';
   const traceHtml = side === 'bot' && typeof renderCompletedTraceHtml === 'function' ? renderCompletedTraceHtml(anchorId) : '';
+  const modelErr = side === 'bot' && /\b(?:401|402|403|429)\b|API Key (?:无效|已过期|未填写|未配置)|余额不足|请求过于频繁|触发限流|连接模型服务商失败|网络超时|模型接口超时/i.test(String(text ?? ''));
+  const cfgBtn = modelErr ? '<div class="msg-action-row"><button type="button" class="mini brand" data-open-onboarding="1">去检查模型配置</button></div>' : '';
   return `<div class="row ${side}${cls ? ' ' + cls : ''}" data-id="${esc(anchorId)}">
     <div class="av ${side}" style="${side === 'me' ? '' : '--role:' + colorOf(who ?? 'bot')}">${side === 'me' ? '我' : esc((who ?? 'B')[0])}</div>
-    <div class="stack">${nm}${dq}${traceHtml}<div class="bubble${side === 'bot' ? ' md' : ''}">${badge}${bodyHtml}</div>${docsHtml}${extraHtml || ''}${metaHtml}<div class="msg-foot"><span class="stamp">${hhmm(at)}</span><span class="msg-acts"><button class="msg-act" data-copy-msg="${esc(anchorId)}">复制</button><button class="msg-act" data-quote-msg="${esc(anchorId)}">引用</button><button class="msg-act" data-kb-msg="${esc(anchorId)}">🏷 留存</button><button class="msg-act" data-mem-msg="${esc(anchorId)}">📌 存为记忆</button></span></div></div>
+    <div class="stack">${nm}${dq}${traceHtml}<div class="bubble${side === 'bot' ? ' md' : ''}">${badge}${bodyHtml}</div>${cfgBtn}${docsHtml}${extraHtml || ''}${metaHtml}<div class="msg-foot"><span class="stamp">${hhmm(at)}</span><span class="msg-acts"><button class="msg-act" data-copy-msg="${esc(anchorId)}">复制</button><button class="msg-act" data-quote-msg="${esc(anchorId)}">引用</button><button class="msg-act" data-kb-msg="${esc(anchorId)}">🏷 留存</button><button class="msg-act" data-mem-msg="${esc(anchorId)}">📌 存为记忆</button></span></div></div>
   </div>`;
 }
 
@@ -455,11 +468,12 @@ function renderAll() {
   paintContext();
   if (!modelCatalog) void loadModels(); else paintModels();
   const c = ch();
-  topHash.textContent = c ? (c.kind === 'group' ? '#' : '●') : '#';
-  topName.textContent = c ? c.name : '选择一个会话';
+  const simple = isSimpleUiMode();
+  topHash.textContent = c ? (c.kind === 'group' ? (simple ? '✦' : '#') : '●') : '✦';
+  topName.textContent = c ? displayChanName(c) : '通用助手';
   const w = ws();
   topSub.textContent = c && w ? (c.kind === 'group'
-    ? c.roleIds.map(id => roleOf(id)?.name).filter(Boolean).join('、') || '还没加成员'
+    ? (simple ? '直接说你想做什么，我来帮你完成' : (c.roleIds.map(id => roleOf(id)?.name).filter(Boolean).join('、') || '还没加成员'))
     : w.dir) : '';
   const workingCount = state.tickets.filter(t => t.stage === 'working').length;
   const queuedCount = state.tickets.filter(t => t.stage === 'working/queued').length;
@@ -519,12 +533,8 @@ function renderAll() {
     const needsApi = ready.apiConfigured === false && !modelCatalog?.default;
     if (needsApi && !onboardingDismissed) {
       obBanner.hidden = false;
-      obBanner.innerHTML = `<span>⚡ <b>尚未配置模型 API Key</b>：配置后即可开始对话与派单（支持 DeepSeek / OpenAI / OpenRouter / 硅基流动 / Ollama）。</span>
-        <span class="ob-acts"><button class="mini brand" id="obBannerOpenBtn">立即配置</button><button class="mini" id="obBannerHideBtn">稍后再说</button></span>`;
-      if (!onboardingPrompted && ready.desktopMode) {
-        onboardingPrompted = true;
-        setTimeout(() => { void openOnboardingWizard(); }, 350);
-      }
+      obBanner.innerHTML = `<span>👋 <b>还没有接入 AI 模型</b>：配置一次 API Key 就能开始对话（推荐 DeepSeek，2 分钟搞定；密钥只保存在本机）。</span>
+        <span class="ob-acts"><button class="mini brand" id="obBannerOpenBtn">⚡ 立即配置 AI</button><button class="mini" id="obBannerGuideBtn">看新手引导</button><button class="mini" id="obBannerHideBtn">稍后再说</button></span>`;
     } else {
       obBanner.hidden = true;
       obBanner.innerHTML = '';
@@ -540,6 +550,8 @@ function renderAll() {
   const dshBtn = $('openDshConsole');
   if (dshBtn) dshBtn.style.display = state.ready?.desktopMode ? 'none' : '';
   if (state.prefs) syncPrefsFromServer(state.prefs);
+  if (typeof paintNarrowBanner === 'function') paintNarrowBanner();
+  if (typeof maybeOpenBeginnerGuide === 'function') maybeOpenBeginnerGuide();
   if (view === 'chat') { renderChat(); if (atBottom) requestAnimationFrame(() => { stream.scrollTop = stream.scrollHeight; }); }
   else if (view === 'lanes') renderLanes();
   else if (view === 'automation') { /* keep automation view stable during background chat polls */ }
@@ -641,8 +653,7 @@ function refreshCards() {
   if (typeof paintLiveFeedback === 'function') paintLiveFeedback();
   else {
     for (const el of stream.querySelectorAll('.judging[data-since]')) {
-      el.innerHTML = `<span class="pulse-s"></span>协调者评估中 · 已等 ${waitSec(el.dataset.since)} 秒`;
+      el.innerHTML = `<span class="pulse-s"></span>助手正在理解你的需求 · 已等 ${waitSec(el.dataset.since)} 秒`;
     }
   }
 }
-

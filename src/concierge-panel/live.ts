@@ -16,7 +16,7 @@ import type { VerifyApi } from './verify.ts'
 export function registerLive(
   panel: PanelContext,
   deps: {
-    readOnboardingSummary: () => { configured: boolean; provider: string; api: string; baseUrl: string; model: string; reasoningEffort: string; apiKey: string; apiKeyMasked: string; envFile: string; httpProxy: string; noProxy: string }
+    readOnboardingSummary: () => { configured: boolean; provider: string; api: string; baseUrl: string; model: string; reasoningEffort: string; apiKey: string; apiKeyMasked: string; savedKeyMasks?: Record<string, string>; envFile: string; httpProxy: string; noProxy: string }
     verify: VerifyApi
     schedules: SchedulesApi
     feeds: FeedsApi
@@ -31,6 +31,28 @@ export function registerLive(
   const { extractToolSteps, liveSteps, warmLiveSteps, readTicketSessionEvents, readTicketStats, readVerify, autoVerify } = verify
   const { readSchedules, nextAtOf, pendingHistorySummary, schedulerTicks } = schedules
   const { readFeeds, feedTicks } = feeds
+
+  /** 将底层模型/网络原始报错转为小白易懂的中文原因提示（保留原始摘要方便进一步排查）。 */
+  const humanizeFailure = (rawReason: string): string => {
+    const clean = rawReason.replace(/\s+/g, ' ').trim().slice(0, 300)
+    if (!clean) return '执行遇到未知错误，请稍后重试或检查模型配置。'
+    if (/\b401\b|invalid[_ ]api[_ ]key|unauthorized|incorrect api key|authentication/i.test(clean)) {
+      return `模型 API Key 无效或已过期（401），请前往「设置 → 模型设置」重新核对并保存密钥。（原始信息：${clean}）`
+    }
+    if (/\b402\b|insufficient[_ ]balance|insufficient[_ ]quota|billing|payment required/i.test(clean)) {
+      return `模型账户余额不足（402），请到服务商官网充值后再试。（原始信息：${clean}）`
+    }
+    if (/\b403\b|forbidden|permission denied|region|country/i.test(clean)) {
+      return `当前 API Key 无权限访问或所在地区受限（403），请检查密钥权限或网络代理。（原始信息：${clean}）`
+    }
+    if (/\b429\b|rate[_ ]limit|too many requests/i.test(clean)) {
+      return `模型接口请求过于频繁或触发限流（429），请稍等十几秒后再试。（原始信息：${clean}）`
+    }
+    if (/ETIMEDOUT|ECONNREFUSED|ENOTFOUND|ECONNRESET|fetch failed|network|socket hang up|timed out/i.test(clean)) {
+      return `连接模型服务商失败或网络超时，请检查网络连接及「高级设置」中的代理配置。（原始信息：${clean}）`
+    }
+    return `这个任务没跑起来：${clean}`
+  }
 
   /** 票在跑起来之前就失败了（prepare 失败之类），引擎不会产出报告，
    *  于是聊天里连一张卡都没有——失败成了隐形的。这里替它补一条回复。 */
@@ -70,7 +92,7 @@ export function registerLive(
           id: `failed-${raw.id}`, conversation, thread, kind: 'reply',
           ticket: raw.id,
           ...(ticketEpoch ? { epoch: ticketEpoch } : {}),
-          text: '这个任务没跑起来：' + reason.replace(/\s+/g, ' ').slice(0, 300),
+          text: humanizeFailure(reason),
           at: new Date().toISOString(),
         }, conversation, generations)
         known.add(raw.id)
@@ -190,27 +212,27 @@ export function registerLive(
     read: '正在读取文件',
     read_image: '正在查看图片',
     write: '正在写入文件',
-    edit: '正在修改代码',
-    str_replace_editor: '正在修改代码',
+    edit: '正在修改文件',
+    str_replace_editor: '正在修改文件',
     glob: '正在查找文件',
-    grep: '正在检索代码',
+    grep: '正在检索内容',
     bash: '正在执行命令',
     pwsh: '正在执行命令',
     web_search: '正在搜索资料',
     web_fetch: '正在抓取网页',
     skill: '正在调用技能',
     todo_write: '正在整理计划',
-    subagent: '正在调用子代理',
+    subagent: '正在调用子助手',
     job_output: '正在读取任务输出',
     job_list: '正在查看后台任务',
     job_kill: '正在停止后台任务',
     office_render: '正在渲染文档预览',
     office_convert: '正在转换文档格式',
     office_recalculate: '正在重算表格公式',
-    orchestrator_route: '正在决策派单',
+    orchestrator_route: '正在分析任务',
     orchestrator_reply: '正在回复消息',
     orchestrator_read: '正在查询状态',
-    orchestrator_dispatch: '正在分派任务',
+    orchestrator_dispatch: '正在安排处理',
     orchestrator_answer: '正在组织回复',
     orchestrator_report: '正在整理结果',
   }
@@ -247,7 +269,7 @@ export function registerLive(
         scope: 'master',
         status: 'running',
         phase: 'queued',
-        action: '消息已送达，协调者正在接手…',
+        action: '消息已送达，助手正在接手…',
         snippet: '',
         thinking: '',
         draft: '',
@@ -355,7 +377,7 @@ export function registerLive(
           ...(target.ticketId ? { ticketId: target.ticketId } : {}),
           status,
           phase: status === 'running' ? (prev?.status === 'running' && prev.phase && prev.phase !== 'queued' ? prev.phase : 'thinking') : 'idle',
-          action: status === 'running' ? (prev?.status === 'running' && prev.phase !== 'queued' && prev.action ? prev.action : (target.scope === 'master' ? '协调者正在思考…' : '执行中…')) : '',
+          action: status === 'running' ? (prev?.status === 'running' && prev.phase !== 'queued' && prev.action ? prev.action : (target.scope === 'master' ? '助手正在思考…' : '执行中…')) : '',
           snippet: status === 'running' ? (prev?.snippet ?? '') : '',
           thinking: status === 'running' ? (prev?.thinking ?? '') : '',
           draft: status === 'running' ? (prev?.draft ?? '') : '',
@@ -740,4 +762,3 @@ export function registerLive(
     },
   }), 'concierge: messages')
 }
-

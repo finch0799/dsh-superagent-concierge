@@ -6,6 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { registerArchive } from './concierge-panel/archive.ts'
+import { registerBackup } from './concierge-panel/backup.ts'
 import { registerCleanup } from './concierge-panel/cleanup.ts'
 import { createPanelContext } from './concierge-panel/context.ts'
 import { registerEnv } from './concierge-panel/env.ts'
@@ -76,6 +77,7 @@ export function apply(ctx: Context, config: ConciergeHostConfig): void {
   registerPageRoutes(ctx)
 
   const env = registerEnv(panel)
+  registerBackup(panel)
   const cleanup = registerCleanup(panel)
   const files = registerFiles(panel)
   registerMcp(panel)

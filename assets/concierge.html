@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Superagent Studio · 对话式工程工作台</title>
+<title>Superagent Studio · AI 协作助手</title>
 <style id="studio-design-system">
 /* ══════════════════════════════════════════════════════════════════════════════
    Superagent Studio · Unified Design System
@@ -1764,6 +1764,7 @@ pre.diff.stat { color: var(--info); max-height: 130px; }
   background: rgba(4, 7, 12, .62); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
 }
 #modalMask { z-index: 340; }
+#guideMask { z-index: 334; }
 #obMask { z-index: 330; }
 #fbMask { z-index: 328; }
 #ctxMask { z-index: 325; }
@@ -2068,8 +2069,76 @@ pre.diff.stat { color: var(--info); max-height: 130px; }
 .ob-test-res.on { display: block; }
 .ob-test-res.ok { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok); }
 .ob-test-res.err { border-color: var(--err-line); background: var(--err-bg); color: var(--err); }
+.ob-prov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.ob-prov-card {
+  display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px 10px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--bg-sys);
+  color: var(--text); cursor: pointer; font: inherit; transition: border-color .14s, background-color .14s;
+}
+.ob-prov-card:hover { border-color: var(--line-strong); background: var(--bg-hover); }
+.ob-prov-card.on { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 2px var(--brand-soft); }
+.modal-field .ob-prov-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; }
+.ob-prov-top b { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.modal-field .ob-prov-badge {
+  font-style: normal; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
+  background: var(--brand); color: var(--brand-fg); white-space: nowrap;
+  display: inline-flex; align-items: center; margin: 0; line-height: 1.5;
+}
+.modal-field .ob-prov-desc { display: block; margin: 0; font-size: 10.5px; line-height: 1.4; font-weight: 400; color: var(--text-3); }
+.ob-guide-box {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--bg-sys);
+}
+.ob-guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ob-guide-head b { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.ob-guide-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ob-guide-acts .mini { text-decoration: none; display: inline-flex; align-items: center; }
+.ob-guide-steps { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.65; color: var(--text-2); }
+.ob-guide-steps li { margin: 1px 0; }
+.ob-guide-cost { font-size: 11.5px; line-height: 1.55; color: var(--text-3); }
+.ob-privacy-note {
+  margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+  background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-fg);
+  font-size: 11.5px; font-weight: 400; line-height: 1.55; white-space: normal;
+}
+.ob-privacy-note span { display: inline !important; margin: 0 !important; font-size: inherit !important; font-weight: inherit !important; color: inherit !important; }
+.ob-adv-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+/* 3-step beginner guide modal */
+.guide-modal {
+  width: min(560px, calc(100vw - 24px)); max-height: 90vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.guide-dots { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.guide-dot {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+  font-size: 11.5px; color: var(--text-3); background: var(--bg-sys); border: 1px solid var(--line);
+  cursor: pointer; user-select: none;
+}
+.guide-dot b { width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; background: var(--line); color: var(--text-2); }
+.guide-dot.on { color: var(--brand); border-color: var(--brand-line); background: var(--brand-soft); font-weight: 600; }
+.guide-dot.on b { background: var(--brand); color: var(--brand-fg); }
+.guide-dot.done { color: var(--ok); border-color: var(--ok-line); }
+.guide-body { display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.65; color: var(--text-2); }
+.guide-hero { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.guide-hero-ic { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: var(--brand-soft); border: 1px solid var(--brand-line); color: var(--brand); font-size: 20px; }
+.guide-hero p { margin: 0; max-width: 420px; }
+.guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.guide-card { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-sys); }
+.guide-card b { font-size: 12.5px; color: var(--text); }
+.guide-card span { font-size: 11.5px; line-height: 1.5; color: var(--text-3); }
+.guide-note { text-align: center; font-size: 11.5px; color: var(--text-3); }
+.guide-steps-big { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.guide-steps-big li b { display: block; font-size: 13px; color: var(--text); }
+.guide-steps-big li span { font-size: 12px; color: var(--text-2); }
+.guide-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.guide-start-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-sys); }
+.guide-start-card b { font-size: 12.5px; color: var(--text); }
+.guide-start-card span { font-size: 11.5px; line-height: 1.5; color: var(--text-3); }
+.guide-foot { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 560px) {
   .ob-grid { grid-template-columns: 1fr; }
+  .ob-prov-grid { grid-template-columns: 1fr; }
   .ob-model-row { flex-wrap: wrap; }
   .ob-model-row input, .ob-model-row select { flex: 1 1 100%; }
 }
@@ -2100,6 +2169,33 @@ pre.diff.stat { color: var(--info); max-height: 130px; }
 .m-search { display: none; }
 @media (max-width: 760px) { .m-search { display: inline-flex; } }
 .send.doc-mode { background: var(--warn); }
+.narrow-banner {
+  display: flex; align-items: center; justify-content: center; gap: 8px 10px; flex-wrap: wrap;
+  padding: 7px 12px; font-size: 12px; line-height: 1.5; color: var(--text-2);
+  background: var(--info-bg); border-bottom: 1px solid var(--info-line);
+}
+.narrow-banner .mini { flex: none; }
+.nav-simple-tip {
+  margin: 14px 8px 0; padding: 10px 11px; border-radius: 9px;
+  background: var(--bg-sys); border: 1px solid var(--line-soft);
+  font-size: 11.5px; line-height: 1.65; color: var(--text-3);
+}
+.msg-action-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.data-path-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: var(--radius); background: var(--bg-sys); border: 1px solid var(--line-strong);
+}
+.data-path {
+  flex: 1 1 260px; min-width: 0; font-family: var(--mono); font-size: 12px; line-height: 1.55;
+  color: var(--text); overflow-wrap: anywhere; word-break: break-all; user-select: all;
+}
+.backup-list { display: flex; flex-direction: column; gap: 4px; }
+.backup-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap;
+  padding: 5px 8px; border-radius: 7px; background: var(--bg-sys);
+  font-size: 11.5px; color: var(--text-2);
+}
+.backup-row span:last-child { color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ══ 10. Responsive Mobile Layout ══ */
 .mnav {
@@ -2125,6 +2221,32 @@ pre.diff.stat { color: var(--info); max-height: 130px; }
   .drawer { width: 100% !important; max-width: 100%; }
   .sch-pop { display: none; }
   .tip span:first-child { display: none; }
+}
+@media (max-width: 640px) {
+  header.top { padding-left: 50px; padding-right: 8px; gap: 6px; }
+  .top-title { max-width: 34%; }
+  .tabs { margin: 0; }
+  .tab { padding: 0 8px; font-size: 12px; }
+  .top-meta { gap: 4px; }
+  .top-meta .mini { padding: 0 8px; font-size: 11.5px; }
+  .top-meta #canvasToggleBtn, .top-meta #modelPill, .top-meta #contextPill,
+  .top-meta #archiveBtn, .top-meta #autoOpen, .top-meta #skinToggle, .top-meta #moreBtn { display: none !important; }
+  .page-head, .auto-body, .sys-body { padding-left: 12px; padding-right: 12px; }
+  .sys-card { padding: 14px 12px; }
+  .modal { padding: 14px 12px; }
+  .guide-grid, .guide-start { grid-template-columns: 1fr; }
+  .data-path-row { align-items: stretch; }
+  .data-path-row .sys-actions { width: 100%; }
+  .data-path { flex-basis: 100%; }
+  .set-row { gap: 8px; }
+  .set-ctrl { max-width: 100%; }
+  .seg { flex-wrap: wrap; }
+  .modal-foot button { white-space: normal; }
+  .stream { padding-left: 10px; padding-right: 10px; }
+  .hero { padding: 24px 16px; max-width: 100%; }
+  .stack { max-width: 100%; }
+  .row { gap: 7px; }
+  .av { width: 28px; height: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
@@ -2321,6 +2443,10 @@ addEventListener('unhandledrejection', (e) => {
     </button>
   </div>
   <div class="rail-foot">
+    <button class="rail-btn" id="railGuide" title="重新查看 3 步新手引导">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.6-2.5 2.1-2.5 3.6"/><circle cx="12" cy="17.2" r=".7" fill="currentColor"/></svg>
+      <span class="rail-lbl">引导</span>
+    </button>
     <button class="rail-btn" id="railModeToggle" title="切换简洁模式 / 专业工作台（展开工作记录、记忆中心与自动化）">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
       <span class="rail-lbl" id="railModeLbl">专业版</span>
@@ -2350,9 +2476,9 @@ addEventListener('unhandledrejection', (e) => {
     <div class="ws-menu" id="wsMenu"></div>
   </div>
   <div class="nav" id="nav"></div>
-  <div class="side-dock" id="sideDock" title="查看当前对话容量与归档记录">
+  <div class="side-dock pro-only" id="sideDock" title="查看当前对话容量与历史记录">
     <div class="dock-row">
-      <strong><span class="livedot" id="dockDot"></span><span id="dockEpoch">第 1 轮</span></strong>
+      <strong><span class="livedot" id="dockDot"></span><span id="dockEpoch">当前对话</span></strong>
       <span id="dockCtxText" class="mono">上下文 —</span>
     </div>
     <div class="dock-bar"><div class="dock-fill" id="dockFill"></div></div>
@@ -2364,8 +2490,8 @@ addEventListener('unhandledrejection', (e) => {
 <main class="main">
   <header class="top">
     <div class="top-title">
-      <span class="top-hash" id="topHash">#</span>
-      <span class="top-name" id="topName">全员群</span>
+      <span class="top-hash" id="topHash">✦</span>
+      <span class="top-name" id="topName">通用助手</span>
       <span class="top-sub" id="topSub"></span>
     </div>
     <button class="search-pill" id="searchBtn" title="全局搜索消息、记忆、履历与文件" aria-label="搜索">
@@ -2393,14 +2519,19 @@ addEventListener('unhandledrejection', (e) => {
       <button class="mini" id="canvasToggleBtn" title="在会话右侧打开文档 / PPT 实时预览画布（支持全屏）">📄 文档画布</button>
       <button class="mini" id="epochBtn" title="开启新对话或查看历史对话记录">新对话 ▾</button>
       <button class="mini bar-proxy" id="contextPill" title="主会话的上下文占用" hidden>上下文 —</button>
-      <button class="mini bar-proxy" id="archiveBtn" title="归档当前这一代并新开会话，旧记录只读可查">归档</button>
+      <button class="mini bar-proxy" id="archiveBtn" title="开启新对话并保留摘要，旧记录只读可查">新对话</button>
       <button class="bar-btn bar-proxy" id="moreBtn" title="更多操作" aria-label="更多操作">⋯</button>
       <button class="mini bar-proxy" id="autoOpen">⚙ 自动化</button>
       <button class="mini bar-proxy" id="skinToggle" title="切换视觉风格">风格</button>
     </div>
   </header>
 
-  <!-- 回看旧代时的只读横幅：位置固定在 header 下方，不挤动消息流 -->
+  <!-- 窄屏温和提示条（<640px 视口下提醒建议使用电脑端，可一键关闭记住） -->
+  <div class="narrow-banner" id="narrowBanner" hidden>
+    <span>💻 本工具为电脑端工作台，建议在电脑屏幕上使用以获得更完整体验。</span>
+    <button type="button" class="mini" id="narrowBannerClose">仍然继续</button>
+  </div>
+  <!-- 回看历史对话时的只读横幅：位置固定在 header 下方，不挤动消息流 -->
   <div class="epoch-banner" id="epochBanner" hidden></div>
   <!-- 上下文偏高时的建议条：只说、不拦。宿主自己会压缩，外层抢先拦会把系统锁死 -->
   <div class="epoch-banner" id="contextBanner" hidden></div>
@@ -2414,7 +2545,7 @@ addEventListener('unhandledrejection', (e) => {
       <div class="search-row">
         <svg class="sp-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         <input id="searchInput" placeholder="搜索消息、回执、任务，或直接点下方快捷入口…" />
-        <label class="search-scope"><input type="checkbox" id="searchAll" /> 含归档</label>
+      <label class="search-scope"><input type="checkbox" id="searchAll" /> 含历史对话</label>
         <span class="search-close" id="searchClose" title="关闭 (Esc)">ESC</span>
       </div>
       <div class="search-hits" id="searchHits"></div>
@@ -2436,19 +2567,19 @@ addEventListener('unhandledrejection', (e) => {
     <div class="att-preview-bar" id="attachPreviewBar"></div>
     <div class="canvas-link-bar" id="canvasLinkBar"></div>
     <div class="quick-bar" id="quickBar">
-      <button class="quick-chip quick-effort" id="quickEffortBtn" type="button" title="快捷切换对话思考深度（无需重启，下条消息生效）">⚡ 思考：默认</button>
+      <button class="quick-chip quick-effort pro-only" id="quickEffortBtn" type="button" title="快捷切换对话思考深度（无需重启，下条消息生效）">⚡ 思考：默认</button>
       <button class="quick-chip" data-tpl="canvas-doc">📄 写文档</button>
       <button class="quick-chip" data-tpl="canvas-ppt">📊 做 PPT</button>
-      <button class="quick-chip" id="quickMoreBtn" type="button" title="更多快捷指令（圆桌讨论、今日汇总、修复单、代码审查、排查）">⋯ 更多</button>
+      <button class="quick-chip" id="quickMoreBtn" type="button" title="更多常用模板与快捷指令">⋯ 更多指令</button>
     </div>
 <div class="composer-inner" id="composerInner">
       <div class="replybar" id="replybar"><span>回复</span><b id="replyTo"></b><span class="x" id="replyCancel">✕</span></div>
       <button type="button" class="att-pick-btn" id="attachFileBtn" aria-label="添加图片、文件或知识库资料" title="添加图片、本地文件或从当前工作区附带文件（也支持 Ctrl+V 贴图或拖拽）"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       <input type="file" id="attachFileInput" accept="image/png,image/jpeg,image/webp,image/gif,.md,.txt,.json,.log,.csv,.ts,.tsx,.js,.py,.yml,.yaml" multiple hidden />
-      <textarea id="input" rows="1" placeholder="直接说你想做什么…（@ 成员/知识库/文件 · Ctrl+V 贴截图）"></textarea>
+      <textarea id="input" rows="1" placeholder="直接说你想做什么…（支持 Ctrl+V 粘贴截图或拖拽文件）"></textarea>
       <button class="send" id="send" disabled>发送</button>
     </div>
-    <div class="tip"><span>Enter 发送 · Shift+Enter 换行 · @ 成员或文件 · /remember 记偏好</span><span id="counter"></span></div>
+    <div class="tip"><span class="simple-only">Enter 发送 · Shift+Enter 换行 · 可直接拖拽或粘贴图片与文件</span><span class="pro-only">Enter 发送 · Shift+Enter 换行 · @ 成员/知识库/文件 · /remember 记偏好</span><span id="counter"></span></div>
   </div>
 
   <section class="lanes-wrap hidden" id="lanesWrap">
@@ -2461,7 +2592,7 @@ addEventListener('unhandledrejection', (e) => {
           <span><i style="background:var(--warn)"></i>等回答</span>
           <span><i style="background:var(--err)"></i>受阻/失败</span>
         </div>
-        <button class="mini" id="dailyReportBtn" title="汇总今天完成与进行中的工单为 Markdown 日报">生成今日日报</button>
+        <button class="mini" id="dailyReportBtn" title="汇总今天完成与进行中的任务为 Markdown 日报">生成今日日报</button>
       </div>
     </div>
     <div class="lanes-filter" id="lanesFilter">
@@ -2512,14 +2643,14 @@ addEventListener('unhandledrejection', (e) => {
       </div>
       <div class="sys-actions">
         <button class="mini" id="memRefresh">刷新</button>
-        <button class="mini brand" id="memArchiveBtn">归档本轮并新开</button>
+        <button class="mini brand" id="memArchiveBtn">开启新对话</button>
       </div>
     </div>
     <div class="auto-tabs" id="memTabs">
       <button class="auto-tab on" data-memtab="kb">长期记忆</button>
       <button class="auto-tab" data-memtab="intent">全局规则</button>
       <button class="auto-tab" data-memtab="channels">频道记录</button>
-      <button class="auto-tab" data-memtab="ledger">任务履历与归档</button>
+      <button class="auto-tab" data-memtab="ledger">任务履历与历史对话</button>
     </div>
     <div class="sys-body" id="memBody"><div class="auto-empty">读取记忆数据…</div></div>
   </section>
@@ -2544,22 +2675,24 @@ addEventListener('unhandledrejection', (e) => {
   <section class="page-wrap hidden" id="sysWrap">
     <div class="page-head">
       <div>
-        <h2>系统与设置</h2>
-        <p class="page-sub">运行状态、外观排版、模型与成员、提示词及环境清理</p>
+        <h2>设置</h2>
+        <p class="page-sub simple-only">管理 AI 模型密钥、界面外观通知以及本地数据备份与维护</p>
+        <p class="page-sub pro-only">模型配置、外观通知、数据备份、运行监控与系统提示词</p>
       </div>
       <div class="sys-actions">
+        <button class="mini" id="sysGuideBtn" title="重新查看 3 步新手引导">💡 新手引导</button>
         <button class="mini" id="sysRefresh">刷新状态</button>
-        <button class="mini" id="openDshConsole">DSH 底层管理台 ↗</button>
+        <button class="mini pro-only" id="openDshConsole">DSH 底层管理台 ↗</button>
       </div>
     </div>
     <div class="auto-tabs" id="sysTabs">
-      <button class="auto-tab on" data-systab="overview">概览与健康</button>
-      <button class="auto-tab" data-systab="appearance">外观与排版</button>
-      <button class="auto-tab" data-systab="models">模型与成员</button>
-      <button class="auto-tab" data-systab="prompts">系统提示词</button>
-      <button class="auto-tab" data-systab="env">清理与环境</button>
+      <button class="auto-tab on" data-systab="models">模型设置</button>
+      <button class="auto-tab" data-systab="appearance">外观与通知</button>
+      <button class="auto-tab" data-systab="env">数据与维护</button>
+      <button class="auto-tab pro-only" data-systab="overview">概览与健康</button>
+      <button class="auto-tab pro-only" data-systab="prompts">系统提示词</button>
     </div>
-    <div class="sys-body" id="sysBody"><div class="auto-empty">读取系统状态…</div></div>
+    <div class="sys-body" id="sysBody"><div class="auto-empty">读取设置中…</div></div>
   </section>
 
   <aside class="drawer" id="drawer">
@@ -2620,75 +2753,79 @@ addEventListener('unhandledrejection', (e) => {
   </div>
 </div>
 
-<!-- 首次启动 & 模型 API 配置向导（三大标准协议 + 紧凑双栏布局 + 连通性测试 + 一键重启引擎） -->
+<!-- 首次启动 & 模型 API 配置向导（卡片选厂商 + 3 步拿 Key 指引 + 明文风险提示 + 高级设置折叠 + 测试并保存） -->
 <div class="mask" id="obMask">
-  <div class="modal ob-modal" role="dialog" aria-modal="true" aria-label="模型与 API 配置向导">
+  <div class="modal ob-modal" role="dialog" aria-modal="true" aria-label="AI 模型配置向导">
     <div class="modal-head" style="margin-bottom:0">
       <div>
-        <h2>模型配置</h2>
-        <div class="dnote" id="obSub">3 步快速开始：填入 API Key 保存即可对话，工作空间已自动就绪</div>
+        <h2>配置 AI 模型</h2>
+        <div class="dnote" id="obSub">选一家模型服务商并粘贴 API Key，点「测试并保存」即可开始对话</div>
       </div>
       <button class="modal-x" id="obClose" aria-label="关闭">✕</button>
     </div>
 
-    <div class="ob-steps" id="obSteps">
-      <span class="ob-step on" id="obStep1"><b>1</b> 配置模型密钥</span>
-      <span class="ob-step-sep">→</span>
-      <span class="ob-step done" id="obStep2"><b>2</b> 工作空间已就绪</span>
-      <span class="ob-step-sep">→</span>
-      <span class="ob-step" id="obStep3"><b>3</b> 开始对话</span>
-    </div>
-
-    <label class="modal-field">
-      <span class="ob-field-head"><span>模型服务商</span><small class="ob-hint">选好厂商后填 API Key 即可开始</small></span>
-      <select id="obProvider">
-        <option value="deepseek">DeepSeek 官方（推荐）</option>
+    <div class="modal-field">
+      <span class="ob-field-head"><span>第一步：选择模型服务商</span><small class="ob-hint">国内用户首选 DeepSeek，无需代理</small></span>
+      <div class="ob-prov-grid" id="obProvGrid" role="radiogroup" aria-label="模型服务商"></div>
+      <select id="obProvider" hidden aria-hidden="true">
+        <option value="deepseek">DeepSeek 官方（新手推荐）</option>
         <option value="openai">OpenAI 官方</option>
         <option value="anthropic">Anthropic Claude</option>
         <option value="google">Google Gemini</option>
-        <option value="openrouter">OpenRouter 聚合网关</option>
         <option value="siliconflow">硅基流动 SiliconFlow</option>
-        <option value="ollama">Ollama 本地模型（免 Key）</option>
-        <option value="custom">自定义兼容网关（OneAPI / NewAPI 等）</option>
+        <option value="ollama">本地 Ollama（免 Key）</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="custom">其他兼容服务</option>
       </select>
-    </label>
+    </div>
 
-    <label class="modal-field">
-      <span class="ob-field-head"><span>API Key</span><small class="ob-hint">仅保存于本地，留空保持不变 · <a id="obKeyHelpLink" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">获取 Key ↗</a></small></span>
+    <div class="ob-guide-box" id="obGuideBox">
+      <div class="ob-guide-head">
+        <b id="obGuideTitle">如何获取 API Key（3 步，约 2 分钟）</b>
+        <div class="ob-guide-acts">
+          <a id="obKeyHelpLink" class="mini" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">打开官网获取 ↗</a>
+          <button type="button" class="mini" id="obCopyKeyUrlBtn">复制网址</button>
+        </div>
+      </div>
+      <ol class="ob-guide-steps" id="obGuideSteps"></ol>
+      <div class="ob-guide-cost" id="obGuideCost"></div>
+    </div>
+
+    <label class="modal-field" id="obApiKeyField">
+      <span class="ob-field-head"><span>第二步：粘贴 API Key</span><small class="ob-hint" id="obKeyStatusHint">粘贴后点击下方「测试并保存」</small></span>
       <div class="ob-pw-row">
         <input id="obApiKey" class="mono" type="password" autocomplete="off" placeholder="sk-..." />
         <button type="button" class="mini ob-icon-btn" id="obEyeBtn" aria-label="显示或隐藏密钥" title="显示或隐藏密钥"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
-    </label>
-
-    <div class="modal-field">
-      <span class="ob-field-head"><span>默认模型</span><small class="ob-hint" id="obModelsHint">支持手动输入或拉取后下拉选择</small></span>
-      <div class="ob-model-row">
-        <input id="obModel" class="mono" type="text" list="obModelList" placeholder="deepseek-chat" />
-        <select id="obModelSelect" hidden aria-label="选择已拉取的模型"></select>
-        <button type="button" class="mini ob-icon-btn" id="obFetchModelsBtn" title="拉取可用模型列表"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>拉取</span></button>
-      </div>
-      <datalist id="obModelList"></datalist>
-    </div>
-
-    <label class="modal-field">
-      <span class="ob-field-head"><span>思考强度（Reasoning Effort）</span><small class="ob-hint">控制推理模型的思考深度与响应速度</small></span>
-      <select id="obReasoningEffort">
-        <option value="">默认（跟随模型）</option>
-        <option value="off">关闭（最快响应，不输出长思考链）</option>
-        <option value="minimal">极简思考（minimal）</option>
-        <option value="low">轻量思考（low，推荐日常使用）</option>
-        <option value="medium">适中思考（medium，均衡）</option>
-        <option value="high">深度思考（high，复杂推理）</option>
-        <option value="xhigh">超深思考（xhigh）</option>
-      </select>
+      <div class="ob-privacy-note" id="obPrivacyNote">⚠️ <b>本地明文保存提示</b>：API Key 会以明文形式保存在你电脑的 <span class="mono" id="obEnvPathInline">data/studio.env</span> 中，不会上传给第三方。<b>切勿将整个 data/ 文件夹或 studio.env 分享给别人。</b></div>
     </label>
 
     <details class="ob-adv" id="obAdvDetails">
       <summary>
-        <span>高级设置：接口协议、自定义地址与代理</span>
+        <span>高级设置（默认模型、思考强度、自定义地址、代理与清除密钥）</span>
         <span class="ob-adv-badge" id="obProxyBadge" hidden>已自定义</span>
       </summary>
+      <div class="modal-field" style="margin-top:10px">
+        <span class="ob-field-head"><span>默认模型</span><small class="ob-hint" id="obModelsHint">留空自动使用该厂商推荐模型</small></span>
+        <div class="ob-model-row">
+          <input id="obModel" class="mono" type="text" list="obModelList" placeholder="deepseek-chat" />
+          <select id="obModelSelect" hidden aria-label="选择已拉取的模型"></select>
+          <button type="button" class="mini ob-icon-btn" id="obFetchModelsBtn" title="拉取可用模型列表"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>拉取</span></button>
+        </div>
+        <datalist id="obModelList"></datalist>
+      </div>
+      <label class="modal-field" style="margin-top:8px">
+        <span class="ob-field-head"><span>思考强度（Reasoning Effort）</span><small class="ob-hint">控制推理模型的思考深度与响应速度</small></span>
+        <select id="obReasoningEffort">
+          <option value="">默认（跟随模型）</option>
+          <option value="off">关闭（最快响应，不输出长思考链）</option>
+          <option value="minimal">极简思考（minimal）</option>
+          <option value="low">轻量思考（low，推荐日常使用）</option>
+          <option value="medium">适中思考（medium，均衡）</option>
+          <option value="high">深度思考（high，复杂推理）</option>
+          <option value="xhigh">超深思考（xhigh）</option>
+        </select>
+      </label>
       <div class="ob-grid" style="margin-top:8px">
         <label class="modal-field">
           <span class="ob-field-head"><span>接口协议</span><small class="ob-hint">默认自动匹配</small></span>
@@ -2700,7 +2837,7 @@ addEventListener('unhandledrejection', (e) => {
           </select>
         </label>
         <label class="modal-field">
-          <span class="ob-field-head"><span>API Base URL</span><small class="ob-hint">留空使用默认地址</small></span>
+          <span class="ob-field-head"><span>API Base URL</span><small class="ob-hint">留空使用官方默认地址</small></span>
           <input id="obBaseUrl" class="mono" type="text" placeholder="https://api.deepseek.com/v1" />
         </label>
       </div>
@@ -2714,6 +2851,11 @@ addEventListener('unhandledrejection', (e) => {
           <input id="obNoProxy" class="mono" type="text" placeholder="internal.corp,10.0.0.0/8" />
         </label>
       </div>
+      <div class="ob-adv-acts">
+        <button type="button" class="mini" id="obTestBtn">仅测试连通</button>
+        <button type="button" class="mini" id="obSaveDirectBtn" title="跳过连通测试直接写入配置">跳过测试直接保存</button>
+        <button type="button" class="mini danger" id="obClearKeyBtn" disabled>清除当前厂商已保存 Key</button>
+      </div>
     </details>
 
     <div class="ob-test-res" id="obTestRes"></div>
@@ -2722,11 +2864,30 @@ addEventListener('unhandledrejection', (e) => {
       <span>保存后自动重启引擎并立即生效（推荐）</span>
     </label>
     <div class="modal-foot ob-foot">
-      <button type="button" class="ghost2 ob-icon-btn" id="obPickWs" style="margin-right:auto" title="切换或添加项目工作区目录"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg><span>项目文件夹</span></button>
-      <button type="button" id="obTestBtn">测试连通</button>
-      <button type="button" id="obSaveBtn" class="primary">保存配置</button>
+      <button type="button" class="ghost2 ob-icon-btn" id="obPickWs" style="margin-right:auto" title="切换或添加项目工作区目录"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg><span>切换文件夹</span></button>
+      <button type="button" id="obSaveBtn" class="primary">测试并保存</button>
       <button type="button" id="obRestartBtn" class="primary" style="display:none;background:var(--ok);border-color:var(--ok)">立即重启生效</button>
     </div>
+  </div>
+</div>
+
+<!-- 首次启动 3 步新手引导（是什么 → 怎么用 → 立即去配置 API Key / 先看界面） -->
+<div class="mask" id="guideMask">
+  <div class="modal guide-modal" role="dialog" aria-modal="true" aria-label="新手引导">
+    <div class="modal-head" style="margin-bottom:0">
+      <div>
+        <h2 id="guideHeading">欢迎使用 Superagent Studio</h2>
+        <div class="dnote" id="guideSub">30 秒了解它能帮你做什么</div>
+      </div>
+      <button class="modal-x" id="guideClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="guide-dots" id="guideDots">
+      <span class="guide-dot on" data-gstep="0"><b>1</b> 这是什么</span>
+      <span class="guide-dot" data-gstep="1"><b>2</b> 3 步怎么用</span>
+      <span class="guide-dot" data-gstep="2"><b>3</b> 立即开始</span>
+    </div>
+    <div class="guide-body" id="guideBody"></div>
+    <div class="modal-foot guide-foot" id="guideFoot"></div>
   </div>
 </div>
 
@@ -2991,6 +3152,23 @@ const sentMetaById = new Map();
 let prefsSynced = false;
 let onboardingPrompted = false;
 let onboardingDismissed = false;
+let onboardingDonePref = false;
+let narrowWarnDismissed = false;
+let closeActionPref = 'auto';
+try {
+  onboardingDonePref = localStorage.getItem('concierge-onboarding-done') === '1';
+  narrowWarnDismissed = localStorage.getItem('concierge-narrow-dismissed') === '1';
+} catch (e) {}
+
+function isSimpleUiMode() {
+  return document.documentElement.getAttribute('data-ui-mode') !== 'pro';
+}
+/** 简洁模式下弱化「研发群聊」心智：默认主频道统一显示为「通用助手」。 */
+function displayChanName(c) {
+  if (!c) return '';
+  if (isSimpleUiMode() && c.kind === 'group' && (c.id === 'ch-main' || c.name === '全员群' || c.name === '通用助手')) return '通用助手';
+  return c.name;
+}
 /** 正在回看的代数；null 表示就在当前代。只读回看时它是个正整数。 */
 let viewingEpoch = null;
 let replyTarget = null, drawerTicket = null;
@@ -3164,6 +3342,15 @@ function syncPrefsFromServer(prefs) {
   if (prefs.font && window.__setFont) window.__setFont(prefs.font, true);
   if (prefs.fontSize && window.__setFontSize) window.__setFontSize(prefs.fontSize, true);
   if (prefs.uiMode && window.__setUiMode) window.__setUiMode(prefs.uiMode, false);
+  if (prefs.onboardingDone) {
+    onboardingDonePref = true;
+    try { localStorage.setItem('concierge-onboarding-done', '1'); } catch {}
+  }
+  if (prefs.narrowWarnDismissed) {
+    narrowWarnDismissed = true;
+    try { localStorage.setItem('concierge-narrow-dismissed', '1'); } catch {}
+  }
+  if (prefs.closeAction === 'tray' || prefs.closeAction === 'exit' || prefs.closeAction === 'auto') closeActionPref = prefs.closeAction;
   if (prefs.align) {
     const v = prefs.align === 'left' ? 'left' : 'center';
     document.documentElement.setAttribute('data-align', v);
@@ -3255,16 +3442,27 @@ function renderNav() {
   const item = (c, isDm) => {
     const n = unread(c), r = runningN(c);
     const role = isDm ? roleOf(c.roleIds[0]) : null;
+    const simple = isSimpleUiMode();
     return `<div class="nav-item${c.id === chId ? ' on' : ''}" data-ch="${esc(c.id)}">
       ${isDm && role
         ? `<span class="nav-av" style="--role:${esc(safeColor(role.color))}">${esc(role.name[0])}</span>`
-        : '<span class="nav-hash">#</span>'}
-      <span class="nav-name">${esc(c.name)}</span>
+        : `<span class="nav-hash">${simple && c.kind === 'group' ? '✦' : '#'}</span>`}
+      <span class="nav-name">${esc(displayChanName(c))}</span>
       <span class="nav-meta">
         ${n ? `<span class="badge">${n}</span>` : r ? `<span class="dot-r" style="background:var(--info)"></span>` : ''}
       </span>
     </div>`;
   };
+
+  if (isSimpleUiMode()) {
+    // 简洁模式：弱化多角色研发群聊心智，只保留对话入口，研发成员收在专业工作台。
+    nav.innerHTML = `
+      <div class="nav-sec" data-sec="group"><span>我的对话</span></div>
+      ${groups.map(c => item(c, false)).join('') || '<div class="fb-empty" style="padding:10px">还没有对话</div>'}
+      <div class="nav-simple-tip">直接说你想做什么，助手会帮你完成。<br>研发团队与成员可在左下角切到「专业版」。</div>
+    `;
+    return;
+  }
 
   nav.innerHTML = `
     <div class="nav-sec" data-sec="group"><span>工作组</span><button data-add="group" title="新建工作组">+</button></div>
@@ -3355,8 +3553,8 @@ function renderChat(forceRedraw = false) {
       if (it.o.orphan) {
         const noApi = state.ready && state.ready.apiConfigured === false && !modelCatalog?.default;
         parts.push(`<div class="orphan-wrap"><div class="orphan">
-          <span>${noApi ? '尚未配置模型 API Key，消息无法被协调者处理' : '超过 2 分钟未派单 · 可能是模型超时或意图不明确，可重发或 @ 成员直派'}</span>
-          ${noApi ? '<button class="mini brand" data-open-onboarding="1">去配置 API Key</button>' : ''}
+          <span>${noApi ? '还没有接入 AI 模型，所以这条消息暂时无法处理。配置一次 API Key 就能开始对话。' : '等了 2 分钟还没有开始处理：可能是网络慢、模型超时，或需求还可以再具体一点。'}</span>
+          ${noApi ? '<button class="mini brand" data-open-onboarding="1">去配置模型</button>' : '<button class="mini brand" data-open-onboarding="1">去检查模型配置</button>'}
           <button class="mini" data-retry="${esc(it.o.display ?? '')}">重新编辑</button></div></div>`);
       }
       prev = 'me'; continue;
@@ -3383,7 +3581,7 @@ function renderChat(forceRedraw = false) {
       continue;
     }
     const bad = t && ['person/blocked','person/failed','person/delivery'].includes(t.stage);
-    parts.push(row('bot', it.o.text, it.at, quote, prev, t ? senderOf(t) : '协调者', it.o.ignored ? 'ignored' : '', it.o.id, null, t ? t.id : ''));
+    parts.push(row('bot', it.o.text, it.at, quote, prev, t ? senderOf(t) : '助手', it.o.ignored ? 'ignored' : '', it.o.id, null, t ? t.id : ''));
     prev = 'bot';
     if (t && t.stage === 'ended' && !endedShown.has(t.id)) {
       endedShown.add(t.id);
@@ -3434,7 +3632,7 @@ function roleOfTicket(ticket) {
   return state.roles.find(r => ticket.title.includes(r.name) || (ticket.name ?? '').includes(r.id)) ?? null;
 }
 function senderOf(ticket) {
-  return roleOfTicket(ticket)?.name ?? '协调者';
+  return roleOfTicket(ticket)?.name ?? '助手';
 }
 function senderColor(ticket) {
   return safeColor(roleOfTicket(ticket)?.color, 'var(--brand)');
@@ -3446,14 +3644,16 @@ function row(side, text, at, quote, prev, who, cls, msgId, meta, ticketId, extra
   const anchorId = msgId ? String(msgId) : String(at ?? '') + '|' + side;
   rawMsgText.set(anchorId, String(text ?? ''));
   if (meta) sentMetaById.set(anchorId, meta);
-  const badge = /\bignored\b/.test(cls || '') ? `<span class="nodispatch" title="没派单 · 理由就是它上面那句">!</span>` : '';
+  const badge = /\bignored\b/.test(cls || '') ? `<span class="nodispatch" title="未处理 · 理由就是它上面那句">!</span>` : '';
   const bodyHtml = side === 'bot' ? renderChatMd(text) : atChips(esc(text));
   const metaHtml = side === 'me' && meta ? renderMetaBar(meta, anchorId) : '';
   const docsHtml = side === 'bot' && typeof renderDocArtifactsBar === 'function' ? renderDocArtifactsBar(text, ticketId || '') : '';
   const traceHtml = side === 'bot' && typeof renderCompletedTraceHtml === 'function' ? renderCompletedTraceHtml(anchorId) : '';
+  const modelErr = side === 'bot' && /\b(?:401|402|403|429)\b|API Key (?:无效|已过期|未填写|未配置)|余额不足|请求过于频繁|触发限流|连接模型服务商失败|网络超时|模型接口超时/i.test(String(text ?? ''));
+  const cfgBtn = modelErr ? '<div class="msg-action-row"><button type="button" class="mini brand" data-open-onboarding="1">去检查模型配置</button></div>' : '';
   return `<div class="row ${side}${cls ? ' ' + cls : ''}" data-id="${esc(anchorId)}">
     <div class="av ${side}" style="${side === 'me' ? '' : '--role:' + colorOf(who ?? 'bot')}">${side === 'me' ? '我' : esc((who ?? 'B')[0])}</div>
-    <div class="stack">${nm}${dq}${traceHtml}<div class="bubble${side === 'bot' ? ' md' : ''}">${badge}${bodyHtml}</div>${docsHtml}${extraHtml || ''}${metaHtml}<div class="msg-foot"><span class="stamp">${hhmm(at)}</span><span class="msg-acts"><button class="msg-act" data-copy-msg="${esc(anchorId)}">复制</button><button class="msg-act" data-quote-msg="${esc(anchorId)}">引用</button><button class="msg-act" data-kb-msg="${esc(anchorId)}">🏷 留存</button><button class="msg-act" data-mem-msg="${esc(anchorId)}">📌 存为记忆</button></span></div></div>
+    <div class="stack">${nm}${dq}${traceHtml}<div class="bubble${side === 'bot' ? ' md' : ''}">${badge}${bodyHtml}</div>${cfgBtn}${docsHtml}${extraHtml || ''}${metaHtml}<div class="msg-foot"><span class="stamp">${hhmm(at)}</span><span class="msg-acts"><button class="msg-act" data-copy-msg="${esc(anchorId)}">复制</button><button class="msg-act" data-quote-msg="${esc(anchorId)}">引用</button><button class="msg-act" data-kb-msg="${esc(anchorId)}">🏷 留存</button><button class="msg-act" data-mem-msg="${esc(anchorId)}">📌 存为记忆</button></span></div></div>
   </div>`;
 }
 
@@ -3672,11 +3872,12 @@ function renderAll() {
   paintContext();
   if (!modelCatalog) void loadModels(); else paintModels();
   const c = ch();
-  topHash.textContent = c ? (c.kind === 'group' ? '#' : '●') : '#';
-  topName.textContent = c ? c.name : '选择一个会话';
+  const simple = isSimpleUiMode();
+  topHash.textContent = c ? (c.kind === 'group' ? (simple ? '✦' : '#') : '●') : '✦';
+  topName.textContent = c ? displayChanName(c) : '通用助手';
   const w = ws();
   topSub.textContent = c && w ? (c.kind === 'group'
-    ? c.roleIds.map(id => roleOf(id)?.name).filter(Boolean).join('、') || '还没加成员'
+    ? (simple ? '直接说你想做什么，我来帮你完成' : (c.roleIds.map(id => roleOf(id)?.name).filter(Boolean).join('、') || '还没加成员'))
     : w.dir) : '';
   const workingCount = state.tickets.filter(t => t.stage === 'working').length;
   const queuedCount = state.tickets.filter(t => t.stage === 'working/queued').length;
@@ -3736,12 +3937,8 @@ function renderAll() {
     const needsApi = ready.apiConfigured === false && !modelCatalog?.default;
     if (needsApi && !onboardingDismissed) {
       obBanner.hidden = false;
-      obBanner.innerHTML = `<span>⚡ <b>尚未配置模型 API Key</b>：配置后即可开始对话与派单（支持 DeepSeek / OpenAI / OpenRouter / 硅基流动 / Ollama）。</span>
-        <span class="ob-acts"><button class="mini brand" id="obBannerOpenBtn">立即配置</button><button class="mini" id="obBannerHideBtn">稍后再说</button></span>`;
-      if (!onboardingPrompted && ready.desktopMode) {
-        onboardingPrompted = true;
-        setTimeout(() => { void openOnboardingWizard(); }, 350);
-      }
+      obBanner.innerHTML = `<span>👋 <b>还没有接入 AI 模型</b>：配置一次 API Key 就能开始对话（推荐 DeepSeek，2 分钟搞定；密钥只保存在本机）。</span>
+        <span class="ob-acts"><button class="mini brand" id="obBannerOpenBtn">⚡ 立即配置 AI</button><button class="mini" id="obBannerGuideBtn">看新手引导</button><button class="mini" id="obBannerHideBtn">稍后再说</button></span>`;
     } else {
       obBanner.hidden = true;
       obBanner.innerHTML = '';
@@ -3757,6 +3954,8 @@ function renderAll() {
   const dshBtn = $('openDshConsole');
   if (dshBtn) dshBtn.style.display = state.ready?.desktopMode ? 'none' : '';
   if (state.prefs) syncPrefsFromServer(state.prefs);
+  if (typeof paintNarrowBanner === 'function') paintNarrowBanner();
+  if (typeof maybeOpenBeginnerGuide === 'function') maybeOpenBeginnerGuide();
   if (view === 'chat') { renderChat(); if (atBottom) requestAnimationFrame(() => { stream.scrollTop = stream.scrollHeight; }); }
   else if (view === 'lanes') renderLanes();
   else if (view === 'automation') { /* keep automation view stable during background chat polls */ }
@@ -3858,7 +4057,7 @@ function refreshCards() {
   if (typeof paintLiveFeedback === 'function') paintLiveFeedback();
   else {
     for (const el of stream.querySelectorAll('.judging[data-since]')) {
-      el.innerHTML = `<span class="pulse-s"></span>协调者评估中 · 已等 ${waitSec(el.dataset.since)} 秒`;
+      el.innerHTML = `<span class="pulse-s"></span>助手正在理解你的需求 · 已等 ${waitSec(el.dataset.since)} 秒`;
     }
   }
 }
@@ -4051,7 +4250,7 @@ function renderSearchShortcuts() {
     <div class="search-hit" data-cmd="cleanup"><span class="sh-kind">维护</span><span class="sh-text">打开工作区与历史清理中心</span></div>
     <div class="search-hit" data-cmd="report"><span class="sh-kind">办公</span><span class="sh-text">一键生成今日 Markdown 工作日报</span></div>
     <div class="search-hit" data-cmd="typography"><span class="sh-kind">外观</span><span class="sh-text">调节字体、字号、主题与消息列布局</span></div>
-    <div class="search-hit" data-cmd="archive"><span class="sh-kind">轮次</span><span class="sh-text">归档当前轮次并携带摘要开启新一轮</span></div>`;
+    <div class="search-hit" data-cmd="archive"><span class="sh-kind">对话</span><span class="sh-text">开启新对话并携带摘要（旧记录可只读回看）</span></div>`;
   searchIdx = 0;
   updateSearchHighlight();
 }
@@ -4075,7 +4274,7 @@ async function runSearch() {
   box.innerHTML = '<div class="search-sec">匹配结果（' + out.hits.length + ' · ↑↓ 选择 · Enter 直达）</div>' + out.hits.map(h =>
     '<div class="search-hit" data-kind="' + esc(h.kind) + '" data-hit-id="' + esc(h.id || '') + '" data-hit-title="' + esc(h.title || '') + '" data-conv="' + esc(h.conversation || '') + '" data-epoch="' + (h.epoch || 1) + '">' +
     '<span class="sh-kind">' + esc(label[h.kind] ?? h.kind) + "</span>" +
-    (h.kind === 'memory' || h.kind === 'kb' || h.kind === 'file' || h.kind === 'ledger' ? '' : '<span class="sh-epoch">第 ' + h.epoch + " 轮</span>") +
+    (h.kind === 'memory' || h.kind === 'kb' || h.kind === 'file' || h.kind === 'ledger' ? '' : '<span class="sh-epoch">历史对话 #' + h.epoch + '</span>') +
     '<span class="sh-text">' + esc((h.title ? h.title + " — " : "") + h.text) + "</span></div>").join("");
   panel.dataset.scope = scope;
   searchIdx = 0;
@@ -4308,7 +4507,7 @@ async function pickMemberModel(role) {
   ];
   const r = await openModal({
     title: `为「${role.name}」选择模型与思考强度`,
-    message: "仅对之后新建的工单会话生效，正在运行的任务不受影响。",
+    message: "仅对之后新建的任务生效，正在运行的任务不受影响。",
     okText: "保存设置",
     fields: [
       { label: "模型路由", type: "select", value: current, options },
@@ -4366,10 +4565,10 @@ async function setSystemModelOverride(target) {
     ...flat.map(m => ({ value: `${m.provider}::${m.id}`, label: `${m.name} (${m.provider}/${m.id})` })),
   ];
   const r = await openModal({
-    title: isEval ? "配置主协调者模型与思考强度" : "配置默认执行器模型与思考强度",
+    title: isEval ? "配置对话助手模型与思考强度" : "配置任务执行模型与思考强度",
     message: isEval
-      ? "主协调者负责理解你的消息、直接回答或派发工单。设为「关闭」或「轻量思考」可明显加快首字响应速度。"
-      : "默认执行器负责实际写代码、查资料和运行命令。复杂任务建议保持「适中」或「深度思考」。",
+      ? "对话助手负责理解你的消息、直接回答或安排任务。设为「关闭」或「轻量思考」可明显加快首字响应速度。"
+      : "任务执行模型负责实际读写文件、查资料和运行命令。复杂任务建议保持「适中」或「深度思考」。",
     okText: "保存并生效",
     fields: [
       { label: "模型路由", type: "select", value: currentVal, options },
@@ -4401,8 +4600,8 @@ async function setSystemModelOverride(target) {
   await loadModels();
   if (view === 'system') void renderSystem();
   showToast(out?.note ? out.note : (nextModel
-    ? `已更新${isEval ? '主协调者' : '默认执行器'}：${nextModel.model}${nextModel.reasoningEffort ? ' · ' + effortLabel(nextModel.reasoningEffort) : ''}`
-    : `${isEval ? '主协调者' : '默认执行器'}已恢复跟随部署默认`), "ok");
+    ? `已更新${isEval ? '对话助手' : '任务执行'}：${nextModel.model}${nextModel.reasoningEffort ? ' · ' + effortLabel(nextModel.reasoningEffort) : ''}`
+    : `${isEval ? '对话助手' : '任务执行'}已恢复跟随默认设置`), "ok");
 }
 
 // ── 归档并新开 ──
@@ -4419,12 +4618,12 @@ function paintEpoch() {
   if (viewingEpoch !== null) {
     btn.textContent = "历史对话 #" + viewingEpoch + " ▾";
   } else {
-    btn.textContent = isPro ? ("第 " + e + " 轮 ▾") : (past ? "当前对话 ▾" : "新对话 ▾");
+    btn.textContent = isPro ? ("对话 #" + e + " ▾") : (past ? "当前对话 ▾" : "新对话 ▾");
   }
-  btn.title = past ? "当前第 " + e + " 段对话；已有 " + past + " 段历史记录（只读可查）" : "当前第 " + e + " 段对话；点击可开启新对话";
+  btn.title = past ? "当前是第 " + e + " 段对话；已有 " + past + " 段历史记录（只读可查）" : "当前是第 " + e + " 段对话；点击可开启新对话";
   btn.classList.toggle("on", viewingEpoch !== null);
   const de = $('dockEpoch');
-  if (de) de.textContent = viewingEpoch !== null ? `历史 #${viewingEpoch}（只读）` : (isPro ? `第 ${e} 轮` : '当前对话');
+  if (de) de.textContent = viewingEpoch !== null ? `历史 #${viewingEpoch}（只读）` : (isPro ? `对话 #${e}` : '当前对话');
   // 回看旧代时顶部有一条明显的只读横幅，避免有人在里面等新回复
   const banner = document.getElementById("epochBanner");
   if (banner) {
@@ -4475,13 +4674,21 @@ function paintContext() {
   // 软红线：只提示，不拦。宿主已开自动压缩，外层红线会抢在它生效前把系统冻死。
   const warn = document.getElementById("contextBanner");
   if (warn) {
-    const hot = (typeof c.ratio === "number" && c.ratio >= 0.75) || (c.compactions ?? 0) >= 2;
+    const simple = isSimpleUiMode();
+    const overLimit = typeof c.ratio === "number" && c.ratio >= 0.75;
+    const hot = simple ? overLimit : (overLimit || (c.compactions ?? 0) >= 2);
     warn.hidden = !hot || viewingEpoch !== null;
     if (!warn.hidden) {
-      warn.textContent = (typeof c.ratio === "number" && c.ratio >= 0.75
-        ? "这一代的上下文已经用了 " + Math.round(c.ratio * 100) + "%；"
-        : "这一代已经自动压缩过 " + c.compactions + " 次，早期细节已被摘要稀释；")
-        + "建议趁没有任务在跑时归档。点「归档并新开」会带上交接摘要。";
+      if (simple) {
+        warn.textContent = overLimit
+          ? "当前对话已经比较长了（" + Math.round(c.ratio * 100) + "%），建议点右上角「新对话」开启一段干净的对话，旧记录仍可回看。"
+          : "当前对话已经自动整理过较早的内容，如果回复变慢，可以点右上角「新对话」重新开始。";
+      } else {
+        warn.textContent = (overLimit
+          ? "当前对话的上下文已经用了 " + Math.round(c.ratio * 100) + "%；"
+          : "当前对话已经自动压缩过 " + c.compactions + " 次，早期细节已被摘要稀释；")
+          + "建议趁没有任务在跑时开启新对话，点「开启新对话（保留摘要）」会带上交接摘要。";
+      }
     }
   }
 }
@@ -4489,6 +4696,7 @@ function paintContext() {
 /** 点「第 N 轮」：在当前代和已归档的各代之间切换。 */
 function openEpochMenu(anchor) {
   const e = currentEpoch();
+  const isPro = document.documentElement.getAttribute("data-ui-mode") === "pro";
   const past = (ws()?.epochs ?? []).slice().sort((a, b) => b.epoch - a.epoch);
   /** 一代关掉时有多大：这就是"一代能撑多久"的分布，没有它阈值只能拍脑袋。 */
   const size = c => {
@@ -4498,15 +4706,15 @@ function openEpochMenu(anchor) {
     if (pct === null) return "";
     return " · 关掉时 " + pct + (c.compactions ? " · 压缩 " + c.compactions + " 次" : "");
   };
-  const items = [{ epoch: e, label: "第 " + e + " 轮（当前）" },
-    ...past.filter(p => p.epoch !== e).map(p => ({ epoch: p.epoch, label: "第 " + p.epoch + " 轮 · " + String(p.archivedAt || "").slice(0, 10) + size(p.context) }))];
+  const items = [{ epoch: e, label: "当前对话" + (isPro ? "（#" + e + "）" : "") },
+    ...past.filter(p => p.epoch !== e).map(p => ({ epoch: p.epoch, label: "历史对话 #" + p.epoch + " · " + String(p.archivedAt || "").slice(0, 10) + size(p.context) }))];
   const menu = document.getElementById("epochMenu");
   if (!menu) return;
   menu.innerHTML = items.map(it => '<div class="epoch-item' + ((viewingEpoch ?? e) === it.epoch ? " on" : "") +
     '" data-epoch="' + it.epoch + '">' + esc(it.label) + "</div>").join("") +
     '<div class="menu-sep"></div>' +
-    '<div class="epoch-item" data-epoch-act="archive" style="color:var(--brand);font-weight:500">归档当前代并新开…</div>' +
-    '<div class="epoch-item" data-epoch-act="memory">查看会话记忆中心…</div>';
+    '<div class="epoch-item" data-epoch-act="archive" style="color:var(--brand);font-weight:500">开启新对话（保留摘要）…</div>' +
+    '<div class="epoch-item" data-epoch-act="memory">查看长期记忆…</div>';
   menu.hidden = false;
   const r = anchor.getBoundingClientRect();
   menu.style.left = Math.min(window.innerWidth - 220, Math.max(8, r.left)) + "px";
@@ -4548,12 +4756,12 @@ async function archiveGeneration() {
     return;
   }
   const r = await openModal({
-    title: "归档第 " + (pre?.epoch ?? currentEpoch()) + " 轮",
-    message: "这一代有 " + (pre?.messages ?? 0) + " 条消息、" + (pre?.tickets ?? 0) + " 个已结束的任务。\n" +
-      "归档后：新消息归入下一轮，主会话换一个干净上下文；旧记录保留，可只读回看。\n" +
-      "下面这段话会作为新会话的第一条消息留下：写事实（在途的票、要守的约定），不要写推测。",
-    fields: [{ label: "留给下一轮的话（会注入新会话，可改）", multiline: true, rows: 8, value: pre?.carryOverSummary ?? "" }],
-    okText: "归档并新开",
+    title: "开启新对话",
+    message: "当前对话里有 " + (pre?.messages ?? 0) + " 条消息、" + (pre?.tickets ?? 0) + " 个已完成的任务。\n" +
+      "开启后：新消息归入一段干净的新对话，助手的上下文更清爽；旧记录会保留，可随时只读回看。\n" +
+      "下面这段话会作为新对话的开场摘要留下：写下正在处理的事和需要遵守的约定，不要猜测。",
+    fields: [{ label: "留给新对话的摘要（可修改，会带入新对话）", multiline: true, rows: 8, value: pre?.carryOverSummary ?? "" }],
+    okText: "开启新对话",
     danger: true,
   });
   if (!r) return;
@@ -4578,8 +4786,8 @@ async function archiveGeneration() {
     const card = document.createElement("div");
     card.className = "divider";
     // 摘要真的进了新会话才说"已同步"；这一轮空手换的房间，就明说是空的。
-    card.textContent = "已开启第 " + out.epoch + " 轮 · " + (out.handoff ? "交接摘要已注入新会话" : "这一轮没有交接摘要（新会话从空开始）") +
-      " · [回看第 " + out.archived + " 轮]";
+    card.textContent = "已开启新对话" + (out.handoff ? " · 摘要已带入新对话" : " · 没有摘要（从空白开始）") +
+      " · [回看历史对话 #" + out.archived + "]";
     stream.prepend(card);
     stream.scrollTop = stream.scrollHeight;
   } catch (e) {
@@ -4862,7 +5070,7 @@ function setReply(id) {
     input.placeholder = '针对这个任务补充说明…'; input.focus();
   } else {
     replybar.classList.remove('on'); composerInner.classList.remove('reply-mode');
-    input.placeholder = '在群里说一句话，或选一个成员单独聊';
+    input.placeholder = isSimpleUiMode() ? '直接说你想做什么…（支持 Ctrl+V 粘贴截图或拖拽文件）' : '在群里说一句话，或选一个成员单独聊';
   }
 }
 
@@ -4894,9 +5102,9 @@ function verifyHtml(v) {
 /**
  * 全站唯一 Escape 顶层关闭栈（严格按视觉层级从最顶层逐个关闭，一次 Esc 绝不连环误关多层浮层）。
  */
-const OVERLAY_ORDER = ['lightbox', 'modal', 'kbSave', 'ob', 'fb', 'ctx', 'menu', 'search', 'epoch', 'at', 'wsMenu', 'schPop', 'canvas', 'drawer', 'reply'];
+const OVERLAY_ORDER = ['lightbox', 'modal', 'kbSave', 'guide', 'ob', 'fb', 'ctx', 'menu', 'search', 'epoch', 'at', 'wsMenu', 'schPop', 'canvas', 'drawer', 'reply'];
 const overlayEl = {
-  drawer: () => drawer, lightbox: () => $('lightboxMask'), modal: () => $('modalMask'), kbSave: () => $('kbSaveMask'), ob: () => $('obMask'), ctx: () => $('ctxMask'), fb: () => $('fbMask'),
+  drawer: () => drawer, lightbox: () => $('lightboxMask'), modal: () => $('modalMask'), kbSave: () => $('kbSaveMask'), guide: () => $('guideMask'), ob: () => $('obMask'), ctx: () => $('ctxMask'), fb: () => $('fbMask'),
   menu: () => menuEl, wsMenu: () => $('wsMenu'), at: () => $('atMenu'), schPop: () => $('schPop'),
   search: () => $('searchPanel'), epoch: () => $('epochMenu'),
 };
@@ -4920,6 +5128,7 @@ function setOverlay(name, on) {
   if (name === 'lightbox') { if (!on) closeImageLightbox(); return; }
   if (name === 'modal') { if (!on) closeModal(null); return; }
   if (name === 'kbSave') { if (!on) closeKbSaveModal(); return; }
+  if (name === 'guide') { if (!on) closeBeginnerGuide(true); return; }
   if (name === 'ob') { if (!on) closeOnboardingWizard(); return; }
   if (name === 'ctx') { if (!on) closeContextWorkbench(); return; }
   if (name === 'fb') { if (!on) fbClose(); return; }
@@ -4979,7 +5188,7 @@ async function openDrawer(id, opts = {}) {
   const isBad = s => badIdx.has((t.steps ?? []).indexOf(s));
   const steps = (t.steps ?? []).map(s => `
     <div class="tl k-${esc(s.kind)}${isBad(s) ? ' bad' : ''}">
-      <div class="tl-h"><b>${esc(STEP[s.kind] ?? s.kind)}</b><span>${hhmm(s.at)}</span>${s.round ? `<span>第 ${s.round} 轮</span>` : ''}</div>
+      <div class="tl-h"><b>${esc(STEP[s.kind] ?? s.kind)}</b><span>${hhmm(s.at)}</span>${s.round ? `<span>第 ${s.round} 次</span>` : ''}</div>
       <div class="tl-b">${esc(s.kind === 'ready' || s.kind === 'progress' ? (summaryZh(s.text).head || s.text) : s.text)}</div>
     </div>`).join('');
   const badSteps = (t.steps ?? []).filter(isBad);
@@ -5102,10 +5311,10 @@ async function loadDiff(id) {
       const clean = btn.dataset.integrate === 'clean';
       if (isRunning) {
         btn.disabled = true;
-        btn.title = '任务正在执行中，请先等待结束或停止后再验收或清理工作树';
+        btn.title = '任务正在执行中，请先等待结束或停止后再验收或清理临时副本';
       } else {
         btn.disabled = nothing && !clean;
-        if (nothing && !clean) btn.title = '这张票没有代码改动，没有可合并或丢弃的内容';
+        if (nothing && !clean) btn.title = '这次任务没有文件改动，没有可合并或丢弃的内容';
         else btn.removeAttribute('title');
       }
     }
@@ -5140,7 +5349,7 @@ async function loadDiff(id) {
         <div style="margin-bottom:6px;color:var(--text-3)">非 Git 目录：<span class="mono">${esc(d.directory)}</span>${d.source === 'workspace-changes' ? ' · 已捕获文件改动' : ''}</div>
         ${rbBar}
         ${wcDiff ? `<details open style="margin:2px 0 8px">
-          <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这张票改了什么（+${d.added ?? 0} / -${d.deleted ?? 0}）</summary>
+          <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这次任务改了什么（+${d.added ?? 0} / -${d.deleted ?? 0}）</summary>
           ${wcStat ? `<pre class="diff stat">${esc(wcStat)}</pre>` : ''}
           <pre class="diff">${esc(wcDiff)}</pre>
         </details>` : ''}
@@ -5168,7 +5377,7 @@ async function loadDiff(id) {
       </div>
       ${diffText
         ? `<details open style="margin:2px 0 8px">
-             <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这张票改了什么${d.base ? `（相对 ${esc(d.base)}）` : ''}</summary>
+             <summary style="cursor:pointer;font-size:11px;color:var(--brand)">这次任务改了什么${d.base ? `（相对 ${esc(d.base)}）` : ''}</summary>
              ${statText ? `<pre class="diff stat">${esc(statText)}</pre>` : ''}
              <pre class="diff">${esc(diffText)}</pre>
            </details>`
@@ -5215,10 +5424,9 @@ nav.addEventListener('click', e => {
     if (add.dataset.add === 'role') { void addRole(); return; }
     void addChannel(add.dataset.add); return;
   }
-  // 协调者不是"一个 bot"，是这套东西本身：不 @ 人时由它判断怎么派。点它回到全员群，那正是"不 @ 任何人"
-  // 的会话；只换 placeholder 不切频道，点下去会像没反应。
+  // 不 @ 人时由助手自动判断并安排任务；点它回到默认对话频道，也就是“不 @ 任何人”的会话。
   if (e.target.closest('[data-coord]')) {
-    input.placeholder = '不 @ 人直接说 = 协调者接下并分派；@ 某个成员 = 直接派给他';
+    input.placeholder = '直接说你的需求，助手会自动安排；@ 某个成员 = 交给指定成员处理';
     const group = state.channels.find(c => c.workspaceId === wsId && c.kind === 'group');
     if (group && group.id !== chId) {
       chId = group.id;
@@ -5256,11 +5464,12 @@ nav.addEventListener('click', e => {
 function markCurrent() {
   for (const node of nav.querySelectorAll('[data-ch]')) node.classList.toggle('on', node.dataset.ch === chId);
   const c = ch();
-  topHash.textContent = c ? (c.kind === 'group' ? '#' : '●') : '#';
-  topName.textContent = c ? c.name : '选择一个会话';
+  const simple = isSimpleUiMode();
+  topHash.textContent = c ? (c.kind === 'group' ? (simple ? '✦' : '#') : '●') : '✦';
+  topName.textContent = c ? displayChanName(c) : '通用助手';
   const w = ws();
   topSub.textContent = c && w ? (c.kind === 'group'
-    ? c.roleIds.map(id => roleOf(id)?.name).filter(Boolean).join('、') || '还没加成员'
+    ? (simple ? '直接说你想做什么，我来帮你完成' : (c.roleIds.map(id => roleOf(id)?.name).filter(Boolean).join('、') || '还没加成员'))
     : w.dir) : '';
 }
 
@@ -5515,7 +5724,7 @@ $('moreBtn').addEventListener('click', e => {
     { label: '消息列对齐：' + (document.documentElement.getAttribute('data-align') === 'center' ? '改为靠左' : '改为居中'),
       onClick: () => { window.__toggleAlign(); } },
     { sep: true },
-    { label: '归档当前代并新开…', onClick: () => void archiveGeneration() },
+    { label: '开启新对话（保留摘要）…', onClick: () => void archiveGeneration() },
     { label: '生成今日工作日报', onClick: () => void openDailyReport() },
     { sep: true },
     { label: '新建工作组…', onClick: () => void addChannel('group') },
@@ -5594,7 +5803,9 @@ function switchView(nextView) {
     topHash.textContent = '⚙'; topName.textContent = '自动化中心'; topSub.textContent = '定时任务 · 订阅源 · 巡检探针 · 分支清理';
     void renderAutomation();
   } else if (view === 'system') {
-    topHash.textContent = '✦'; topName.textContent = '系统与设置'; topSub.textContent = '健康监控 · 外观排版 · 模型 · 清理维护';
+    const simple = isSimpleUiMode();
+    topHash.textContent = '✦'; topName.textContent = '设置';
+    topSub.textContent = simple ? '模型密钥 · 外观通知 · 数据备份与维护' : '模型 · 外观 · 数据 · 健康与系统提示词';
     void renderSystem();
   }
 }
@@ -5605,6 +5816,7 @@ $('sideDock')?.addEventListener('click', () => void openContextWorkbench('budget
 $('railType')?.addEventListener('click', () => void openTypographyModal());
 $('onboardingBanner')?.addEventListener('click', e => {
   if (e.target.closest('#obBannerOpenBtn')) { void openOnboardingWizard(); return; }
+  if (e.target.closest('#obBannerGuideBtn')) { openBeginnerGuide(0); return; }
   if (e.target.closest('#obBannerHideBtn')) { onboardingDismissed = true; $('onboardingBanner').hidden = true; }
 });
 $('quickBar')?.addEventListener('click', e => {
@@ -5659,7 +5871,7 @@ async function openTypographyModal() {
   const fonts = window.__FONT_OPTIONS || [];
   const res = await openModal({
     title: '字体与字号设置',
-    message: '更改后立即全局生效并自动记住，也可在「系统 → 外观与排版」里用滑块微调。',
+    message: '更改后立即全局生效并自动记住，也可在「设置 → 外观与通知」里用滑块微调。',
     okText: '应用',
     fields: [
       { label: '界面字体', type: 'select', value: ap.font, options: fonts.map(f => ({ value: f.id, label: f.name + ' · ' + f.sample })) },
@@ -5712,7 +5924,7 @@ $('railSkin')?.addEventListener('click', () => {
   window.__setSkin(next);
   showToast('视觉风格：' + (next === 'amber' ? 'Amber 控制台' : 'Studio 现代风'));
 });
-const anyModalMaskOpen = () => ['modalMask', 'obMask', 'fbMask', 'ctxMask'].some(id => $(id)?.classList.contains('on'));
+const anyModalMaskOpen = () => ['modalMask', 'guideMask', 'obMask', 'fbMask', 'ctxMask'].some(id => $(id)?.classList.contains('on'));
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     if (anyModalMaskOpen()) return;
@@ -5896,7 +6108,7 @@ stream.addEventListener('click', async e => {
   // 选项必须在 data-detail 之前判：按钮在卡片里，先撞上卡片就变成"打开抽屉"了
   const an = e.target.closest('[data-answer]');
   if (an) {
-    if (viewingEpoch !== null) { showToast('只读归档模式，不可回答或操作任务', 'err'); return; }
+    if (viewingEpoch !== null) { showToast('只读历史对话模式，不可回答或操作任务', 'err'); return; }
     const btn = an;
     const others = [...btn.closest('.card-opts')?.querySelectorAll('.card-opt') ?? []];
     others.forEach(b => { b.disabled = true; });
@@ -5914,10 +6126,10 @@ stream.addEventListener('click', async e => {
     return;
   }
   const d = e.target.closest('[data-detail]'); if (d) { openDrawer(d.dataset.detail); return; }
-  const rp = e.target.closest('[data-reply]'); if (rp) { if (viewingEpoch !== null) { showToast('只读归档模式，不可追问', 'err'); return; } setReply(rp.dataset.reply); return; }
+  const rp = e.target.closest('[data-reply]'); if (rp) { if (viewingEpoch !== null) { showToast('只读历史对话模式，不可追问', 'err'); return; } setReply(rp.dataset.reply); return; }
   const st = e.target.closest('[data-stop]');
   if (st) {
-    if (viewingEpoch !== null) { showToast('只读归档模式，不可停止任务', 'err'); return; }
+    if (viewingEpoch !== null) { showToast('只读历史对话模式，不可停止任务', 'err'); return; }
     if (!await openModal({ title: "停止任务", danger: true, okText: "停止", message: "已经做的改动会保留。" })) return;
     void (async () => {
       try {
@@ -5984,7 +6196,7 @@ drawer.addEventListener('click', async e => {
   }
   const an = e.target.closest('[data-answer]');
   if (an) {
-    if (viewingEpoch !== null) { showToast('只读归档模式，不可回答或操作任务', 'err'); return; }
+    if (viewingEpoch !== null) { showToast('只读历史对话模式，不可回答或操作任务', 'err'); return; }
     const btn = an;
     const others = [...btn.closest('.card-opts')?.querySelectorAll('.card-opt') ?? []];
     others.forEach(b => { b.disabled = true; });
@@ -6011,7 +6223,7 @@ drawer.addEventListener('click', async e => {
   }
   const vbtn = e.target.closest('[data-verify]');
   if (vbtn) {
-    if (viewingEpoch !== null) { showToast('只读归档模式，不可触发回归检查', 'err'); return; }
+    if (viewingEpoch !== null) { showToast('只读历史对话模式，不可触发回归检查', 'err'); return; }
     const id = vbtn.dataset.verify;
     const box = document.getElementById('verifyBody');
     if (box) box.innerHTML = '<div class="dnote">正在跑…（类型检查/构建可能要几十秒）</div>';
@@ -6042,7 +6254,7 @@ drawer.addEventListener('click', async e => {
   }
   const btn = e.target.closest('[data-integrate]');
   if (!btn) return;
-  if (viewingEpoch !== null) { showToast('只读归档模式，不可合并或清理工作树', 'err'); return; }
+  if (viewingEpoch !== null) { showToast('只读历史对话模式，不可合并或清理临时副本', 'err'); return; }
   const action = btn.dataset.integrate;
   const ticket = btn.dataset.ticketId;
   if (action === 'pr') {
@@ -6069,7 +6281,7 @@ drawer.addEventListener('click', async e => {
     }
     return;
   }
-  const label = { merge: '仅本地合并到主分支', 'merge-push': '合并并推送到远端', discard: '丢弃所有未提交改动', clean: '清理这个工作树（保留分支）' }[action];
+  const label = { merge: '仅本地合并到主分支', 'merge-push': '合并并推送到远端', discard: '丢弃所有未提交改动', clean: '清理临时副本（保留分支）' }[action];
   const record = ticketOf(ticket)?.verify;
   const failed = record && !record.ok;
   if (!await openModal({ title: "确认验收操作", danger: action === "discard", okText: label, message: "任务：" + (ticketOf(ticket)?.title ?? ticket).slice(0, 60) })) return;
@@ -6089,7 +6301,7 @@ drawer.addEventListener('click', async e => {
     const d = await r.json();
     const okText = d.merged ? `已合并分支 ${d.branch || ''} 到 ${d.into || '主分支'}${d.pushed ? ' 并推送至远端' : ''}`
       : d.discarded ? `已丢弃分支 ${d.branch || ''} 的未提交改动`
-        : d.cleaned ? `已清理工作树（分支 ${d.branch || ''} 已保留）`
+        : d.cleaned ? `已清理临时副本（分支 ${d.branch || ''} 已保留）`
           : '操作已完成';
     if (drawerTicket === ticket) {
       const liveNote = document.getElementById('integrateNote');
@@ -6289,7 +6501,7 @@ async function renderAutomation() {
         '<button data-act="toggle" data-id="' + esc(s.id) + '" data-on="' + (s.enabled !== false) + '">' +
         (s.enabled === false ? '启用' : '暂停') + '</button>' +
         '<button class="danger" data-act="remove" data-id="' + esc(s.id) + '">删除</button></div></div>').join('')
-        : '<div class="auto-empty">还没有定时任务。它到点会自己开票干活。</div>'
+    : '<div class="auto-empty">还没有定时任务。到点后会自动帮你完成任务。</div>'
       body.innerHTML += '<div class="auto-foot"><button class="mini brand" data-new="schedule">新建定时任务</button></div>'
     } else if (tab === 'feed') {
       const d = await (await fetch('/concierge/feed')).json()
@@ -6316,10 +6528,10 @@ async function renderAutomation() {
       body.innerHTML = (repos.length ? repos.map(r2 =>
         '<div class="auto-row">' +
         '<div class="auto-main"><div class="auto-name">' + esc(String(r2.dir || '').split(/[/\\]/).filter(Boolean).pop() || r2.dir) + '</div>' +
-        '<div class="auto-meta">' + esc(r2.dir) + ' · 主分支 ' + esc(r2.base) + ' · 票分支 ' + r2.tickets + ' 个，其中已合并 ' + r2.merged + ' 个</div></div>' +
+    '<div class="auto-meta">' + esc(r2.dir) + ' · 主分支 ' + esc(r2.base) + ' · 任务分支 ' + r2.tickets + ' 个，其中已合并 ' + r2.merged + ' 个</div></div>' +
         '<div class="auto-acts"><button data-act="prune" data-dir="' + esc(r2.dir) + '">清理已合并</button></div></div>').join('')
         : '<div class="auto-empty">没有找到 git 仓库。</div>') +
-        '<p class="auto-note">只删「已经合进主分支」的 ticket/* 分支；没合并的一律不动，工作树占用的会自动跳过。</p>'
+    '<p class="auto-note">只删「已经合进主分支」的任务分支；没合并的一律不动，正在被临时副本占用的会自动跳过。</p>'
     } else {
       const d = await (await fetch('/concierge/feed')).json()
       if (seq !== autoSeq) return
@@ -6332,7 +6544,7 @@ async function renderAutomation() {
         '<div class="auto-acts"><button data-act="toggle" data-kind="feed" data-id="' + esc(f.id) + '" data-on="' + (f.enabled !== false) + '">' +
         (f.enabled === false ? '启用' : '暂停') + '</button>' +
         '<button class="danger" data-act="remove" data-kind="feed" data-id="' + esc(f.id) + '">删除</button></div></div>').join('')
-        : '<div class="auto-empty">还没有巡检探针。健康时它不说话，异常才开票。</div>'
+    : '<div class="auto-empty">还没有巡检探针。健康时它安静待命，发现异常才会提醒你。</div>'
       body.innerHTML += '<div class="auto-foot"><button class="mini brand" data-new="probe">新建巡检</button></div>'
     }
   } catch (e) {
@@ -6975,7 +7187,7 @@ function renderLedgerListHtml(ledger) {
         <span class="sys-key" style="margin-left:auto">${esc(item.workspace)} · ${esc(String(item.endedAt || item.createdAt || '').slice(0, 16).replace('T', ' '))}</span>
       </div>
       ${item.summary ? `<div class="ledger-sum">${esc(item.summary)}</div>` : ''}
-    </div>`).join('') : '<div class="auto-empty" style="padding:14px 4px">' + (q ? '没有匹配的工作履历。' : '还没有已结束工单录入履历；工单完结或执行清理时会自动记录。') + '</div>'}
+    </div>`).join('') : '<div class="auto-empty" style="padding:14px 4px">' + (q ? '没有匹配的工作履历。' : '还没有已完成任务的记录；任务完成或执行清理时会自动记录。') + '</div>'}
   </div>
   ${filtered.length > LEDGER_PAGE_SIZE ? `<div class="pager">
     <span>显示第 ${(memLedgerPage - 1) * LEDGER_PAGE_SIZE + 1}–${Math.min(filtered.length, memLedgerPage * LEDGER_PAGE_SIZE)} 条，共 ${filtered.length} 条 · 第 ${memLedgerPage} / ${totalPages} 页</span>
@@ -7063,7 +7275,7 @@ function paintMemoryTab() {
             <button class="mini" data-mem="export-ledger" ${ledger.length ? '' : 'disabled'}>复制 Markdown 履历</button>
           </div>
         </div>
-        <div class="dnote">即使在「系统 → 清理与环境」清理了冗余工作区、旧会话和临时目录，这里依然永久保留每项历史工单的标题、时间与完成摘要。</div>
+        <div class="dnote">即使在「设置 → 数据与维护」清理了临时文件和历史记录，这里依然永久保留每项历史任务的标题、时间与完成摘要。</div>
         <div class="rhythm-row">
           <input id="memLedgerSearch" placeholder="按关键词、工作区或结果筛选历史做过的工作…" value="${esc(memLedgerFilter)}" />
         </div>
@@ -7072,16 +7284,16 @@ function paintMemoryTab() {
 
       <div class="sys-card">
         <div class="sys-card-head">
-          <h3>跨代归档交接摘要</h3>
-          <span class="sys-pill">${epochs.length} 轮历史</span>
+          <h3>历史对话记录</h3>
+          <span class="sys-pill">${epochs.length} 段历史</span>
         </div>
         ${epochs.length ? `<div class="sys-stack" style="gap:8px">${epochs.slice(0, 10).map(ep => `<div class="hist-item" style="border-color:var(--line)">
           <div class="hist-item-main">
-            <b>${esc(ep.workspaceName)} · 第 ${ep.epoch} 轮归档（${esc(String(ep.archivedAt || '').slice(0, 10))}）</b>
+            <b>${esc(ep.workspaceName)} · 历史对话 #${ep.epoch}（${esc(String(ep.archivedAt || '').slice(0, 10))}）</b>
             <small>${esc(ep.carryOverSummary || ep.note || '无交接摘要')}</small>
           </div>
           <button class="mini" data-mem="view-epoch" data-epoch="${ep.epoch}" data-ws="${esc(ep.workspaceId)}">只读回看</button>
-        </div>`).join('')}</div>` : '<div class="dnote">当前仍是第 1 轮，尚无归档记录。上下文偏高时可点右上角「归档当前代并交接」。</div>'}
+        </div>`).join('')}</div>` : '<div class="dnote">当前还没有历史对话记录。对话太长时可以点右上角「新对话」开启新对话并保留摘要。</div>'}
       </div>
     </div>`
     return
@@ -7091,9 +7303,9 @@ function paintMemoryTab() {
   body.innerHTML = `<div class="sys-stack view-anim">
     <div class="sys-kpis">
       <div class="sys-kpi">
-        <div class="sys-kpi-label"><span>主会话轮次</span><span class="sys-pill">活跃</span></div>
-        <div class="sys-kpi-val">第 ${d.currentEpoch ?? currentEpoch()} 轮</div>
-        <div class="sys-kpi-sub">归档时自动携带摘要交接</div>
+        <div class="sys-kpi-label"><span>当前对话</span><span class="sys-pill">活跃</span></div>
+        <div class="sys-kpi-val">对话 #${d.currentEpoch ?? currentEpoch()}</div>
+        <div class="sys-kpi-sub">开启新对话时自动携带摘要</div>
       </div>
       <div class="sys-kpi">
         <div class="sys-kpi-label"><span>上下文占用</span></div>
@@ -7378,14 +7590,15 @@ $('memBody')?.addEventListener('click', async e => {
     else { showToast('已清空该频道记忆', 'ok'); await renderMemory(); }
   }
 })
-// ── 系统与设置视图（分标签页：概览与健康 / 外观与排版 / 模型与成员 / 系统提示词 / 清理与环境）──
+// ── 设置视图（简洁模式：模型设置 / 外观与通知 / 数据与维护；专业模式追加概览与健康 / 系统提示词）──
 let sysSeq = 0
-let sysTab = 'overview'
+let sysTab = 'models'
 let lastSysData = null
 let lastCleanupData = null
 let lastOnboardingData = null
 let lastMcpData = null
 let lastPromptsData = null
+let lastBackupData = null
 let promptDraft = null
 let promptDirty = false
 let promptPartSel = 'runtime/shared'
@@ -7394,16 +7607,16 @@ let promptShowDefault = false
 let promptPreviewData = null
 let promptPreviewRole = 'orchestrator'
 const PROMPT_PART_META = {
-  'runtime/shared': { title: '全局共享约束', desc: '主协调者与所有执行器共同遵守的底层原则' },
-  'runtime/orchestrator': { title: '主协调者角色', desc: '负责路由决策、评估请求与汇总汇报的主会话人设' },
-  'runtime/worker': { title: '执行器角色', desc: '在独立工作区执行具体任务的后台 Worker 人设' },
+  'runtime/shared': { title: '全局共享约束', desc: '对话助手与所有任务执行共同遵守的底层原则' },
+  'runtime/orchestrator': { title: '对话助手角色', desc: '负责理解需求、评估请求与汇总回复的主会话人设' },
+  'runtime/worker': { title: '任务执行角色', desc: '在独立临时副本中执行具体任务的后台角色人设' },
   'runtime/subscriptions': { title: '线索订阅规范', desc: '如何关联与跟踪相关会话线程上下文' },
   'runtime/replies': { title: '回复与通知规范', desc: '何时发消息、回复字数与表达方式' },
-  'runtime/dispatch': { title: '主协调派单规范', desc: '主协调者如何派发、附着或忽略工单' },
-  'runtime/work': { title: '执行器作业规范', desc: '执行器接单、确认、提问与交接的工作流' },
+  'runtime/dispatch': { title: '任务安排规范', desc: '对话助手如何安排、关联或忽略任务' },
+  'runtime/work': { title: '任务执行规范', desc: '任务执行角色接单、确认、提问与交接的工作流' },
   'runtime/admission': { title: '主动评估准入', desc: '主动候选事件的筛选与忽略标准' },
-  'runtime/handoff/orchestrator': { title: '主协调交接指令', desc: '主协调者处理子任务交接时的指导' },
-  'runtime/handoff/worker': { title: '执行器交接指令', desc: '执行器移交或退回越界请求时的指导' },
+  'runtime/handoff/orchestrator': { title: '对话助手交接指令', desc: '对话助手处理子任务交接时的指导' },
+  'runtime/handoff/worker': { title: '任务执行交接指令', desc: '任务执行角色移交或退回越界请求时的指导' },
   'runtime/environment': { title: '运行环境模板', desc: '动态注入当前环境变量的模板（须保留占位符）' },
   'runtime/policy': { title: '策略规则模板', desc: '启用主动规则时的模板（须保留占位符）' },
   'runtime/policy/none': { title: '无规则策略模板', desc: '未启用任何主动规则时的模板（须保留占位符）' },
@@ -7496,6 +7709,8 @@ function formatAgeHours(h) {
 function paintSystemTab() {
   const body = $('sysBody')
   if (!body || !lastSysData) return
+  const pro = document.documentElement.getAttribute('data-ui-mode') === 'pro'
+  if (!pro && (sysTab === 'overview' || sysTab === 'prompts')) sysTab = 'models'
   const sys = lastSysData
   const healthEntries = Object.entries(sys.health || {})
   const errCount = healthEntries.filter(([, v]) => v && v.state === 'error').length + (sys.setupProblem ? 1 : 0)
@@ -7643,6 +7858,19 @@ function paintSystemTab() {
               <button class="mini" data-sys="notify-test">发测试通知</button>
             </div>
           </div>
+          <div class="set-row">
+            <div class="set-info">
+              <b>关闭窗口时（Windows 桌面版）</b>
+              <small>智能模式：没有启用的定时任务或订阅源时，点右上角 × 会直接退出；有任务在后台运行时最小化到系统托盘并提醒你。也可以固定为其中一种。</small>
+            </div>
+            <div class="set-ctrl">
+              <div class="seg">
+                <button class="${closeActionPref === 'auto' ? 'on' : ''}" data-sys="close-action" data-val="auto">智能（推荐）</button>
+                <button class="${closeActionPref === 'tray' ? 'on' : ''}" data-sys="close-action" data-val="tray">最小化到托盘</button>
+                <button class="${closeActionPref === 'exit' ? 'on' : ''}" data-sys="close-action" data-val="exit">直接退出</button>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="preview-box">
           <div class="dnote">实时排版预览</div>
@@ -7664,30 +7892,31 @@ function paintSystemTab() {
     const evalOv = modelCatalog?.overrides?.evalModel || null
     const execOv = modelCatalog?.overrides?.executorModel || null
     const fmtOv = ov => ov ? (ov.model + (ov.reasoningEffort ? ' · ' + effortLabel(ov.reasoningEffort) : '')) : '跟随部署默认'
+    const envPath = ob.envFile || (ob.desktopMode ? 'data/studio.env' : '~/.dsh/.env')
     body.innerHTML = `<div class="sys-stack">
       <div class="sys-card">
         <div class="sys-card-head">
-          <h3>部署默认模型与 API 接入向导</h3>
+          <h3>AI 模型接入</h3>
           <span class="sys-pill ${ob.configured ? 'ok' : 'warn'}">${defModel ? esc(defModel.provider + ' / ' + defModel.model) : (ob.configured ? '已配置密钥' : '待配置 API Key')}</span>
         </div>
-        <div class="dnote">首次使用桌面版或更换模型网关时，可直接在此配置 API Key、思考强度、测试连通性并一键重启引擎生效（安全保存在本地 <span class="mono">${esc(ob.envFile || (ob.desktopMode ? 'data/studio.env' : '~/.dsh/.env'))}</span>${ob.desktopMode ? (ob.hasGit ? ' · 桌面便携模式 · Git 已就绪' : ' · 桌面便携模式 · 未检测到 Git') : ''}）。</div>
+        <div class="dnote">首次使用或更换模型服务商时，点下方按钮打开配置向导：选厂商 → 粘贴 API Key → 测试并保存。密钥会以<b>明文</b>保存在本机 <span class="mono">${esc(envPath)}</span>，不会上传给第三方；<b>切勿把整个 data/ 文件夹或 studio.env 分享给别人</b>。</div>
         <div class="sys-actions">
-          <button class="mini brand" data-sys="onboarding-edit">${ob.configured ? '修改模型 / 思考强度 / 密钥' : '⚡ 立即配置 API Key'}</button>
-          ${ob.desktopMode ? `<button class="mini" data-sys="restart-engine">🔄 重启后台引擎</button>` : ''}
+          <button class="mini brand" data-sys="onboarding-edit">${ob.configured ? '修改模型 / 密钥' : '⚡ 立即配置 API Key'}</button>
+          ${ob.desktopMode ? `<button class="mini" data-sys="restart-engine">🔄 重启后台服务</button>` : ''}
           <span class="sys-pill">思考强度：${esc(effVal ? effortLabel(effVal) : '默认（跟随模型）')}</span>
           ${ob.apiKeyMasked ? `<span class="sys-pill">当前密钥：${esc(ob.apiKeyMasked)}</span>` : ''}
           ${ob.baseUrl ? `<span class="sys-pill mono">${esc(ob.baseUrl)}</span>` : ''}
         </div>
       </div>
-      <div class="sys-card">
+      ${pro ? `<div class="sys-card">
         <div class="sys-card-head">
-          <h3>协调者与执行器思考强度分配</h3>
+          <h3>对话助手与任务执行的思考强度</h3>
           <span class="sys-pill">保存即生效</span>
         </div>
         <div class="set-list">
           <div class="set-row">
             <div class="set-info">
-              <b>主协调者（对话回复与派单）</b>
+              <b>对话助手（回复与安排任务）</b>
               <small>建议设为「关闭」或「轻量思考」，大幅缩短等待首字时间</small>
             </div>
             <div class="set-ctrl">
@@ -7697,7 +7926,7 @@ function paintSystemTab() {
           </div>
           <div class="set-row">
             <div class="set-info">
-              <b>默认执行器（写代码与任务执行）</b>
+              <b>任务执行（读写文件与运行命令）</b>
               <small>负责实际开发、调试与排查，可按需选择「适中」或「深度思考」</small>
             </div>
             <div class="set-ctrl">
@@ -7728,7 +7957,13 @@ function paintSystemTab() {
             </div>
           </div>`).join('')}
         </div>
-      </div>
+      </div>` : `<div class="sys-card">
+        <div class="sys-card-head">
+          <h3>需要更细的模型分配？</h3>
+          <span class="sys-pill">专业版</span>
+        </div>
+        <div class="dnote">切到「专业版」后，可以为对话助手、任务执行器和每位成员分别指定模型与思考强度。</div>
+      </div>`}
     </div>`
     return
   }
@@ -7766,7 +8001,7 @@ function paintSystemTab() {
     const revisions = pdata.revisions || []
     const teamDefs = [
       { key: 'communication', title: '沟通风格与回复规范', hint: '控制 AI 如何组织语言、何时发言以及是否附带固定前缀说明' },
-      { key: 'scope', title: '任务边界与停手条件', hint: '规定工单可以推进到哪一步、什么时候应暂停并交给人确认' },
+      { key: 'scope', title: '任务边界与停手条件', hint: '规定任务可以推进到哪一步、什么时候应暂停并交给人确认' },
       { key: 'delivery', title: '交付标准与验收要求', hint: '定义代码/文档提交、验证证据与自动合并前必须满足的条件' },
     ]
     body.innerHTML = `<div class="sys-stack">
@@ -7789,8 +8024,8 @@ function paintSystemTab() {
           <h3>组装后完整系统提示词预览</h3>
           <div class="sys-actions">
             <div class="seg">
-              <button class="${promptPreviewRole === 'orchestrator' ? 'on' : ''}" data-sys="prompt-prev-role" data-val="orchestrator">主协调者 (${(promptPreviewData.orchestrator || '').length} 字)</button>
-              <button class="${promptPreviewRole === 'worker' ? 'on' : ''}" data-sys="prompt-prev-role" data-val="worker">执行器 (${(promptPreviewData.worker || '').length} 字)</button>
+              <button class="${promptPreviewRole === 'orchestrator' ? 'on' : ''}" data-sys="prompt-prev-role" data-val="orchestrator">对话助手 (${(promptPreviewData.orchestrator || '').length} 字)</button>
+              <button class="${promptPreviewRole === 'worker' ? 'on' : ''}" data-sys="prompt-prev-role" data-val="worker">任务执行 (${(promptPreviewData.worker || '').length} 字)</button>
             </div>
             <button class="mini" data-sys="prompt-prev-close">收起预览</button>
           </div>
@@ -7803,7 +8038,7 @@ function paintSystemTab() {
           <h3>团队行为规则（常用）</h3>
           <span class="sys-pill">下一次模型请求即刻生效 · 无需重启</span>
         </div>
-        <div class="dnote">这三段规则会直接注入主协调者与所有执行器的系统提示词中，且不破坏底层工具权限与安全门禁。</div>
+        <div class="dnote">这三段规则会直接注入对话助手与所有任务执行的系统提示词中，且不破坏底层工具权限与安全门禁。</div>
         <div style="display:flex;flex-direction:column;gap:12px">
           ${teamDefs.map(sec => {
             const val = String(draft[sec.key] ?? '')
@@ -7829,8 +8064,8 @@ function paintSystemTab() {
           <h3>系统内置模块覆盖（高级）</h3>
           <div class="seg">
             <button class="${promptPartFilter === 'all' ? 'on' : ''}" data-sys="prompt-filter" data-val="all">全部 (${parts.length})</button>
-            <button class="${promptPartFilter === 'orchestrator' ? 'on' : ''}" data-sys="prompt-filter" data-val="orchestrator">主协调者</button>
-            <button class="${promptPartFilter === 'worker' ? 'on' : ''}" data-sys="prompt-filter" data-val="worker">执行器</button>
+            <button class="${promptPartFilter === 'orchestrator' ? 'on' : ''}" data-sys="prompt-filter" data-val="orchestrator">对话助手</button>
+            <button class="${promptPartFilter === 'worker' ? 'on' : ''}" data-sys="prompt-filter" data-val="worker">任务执行</button>
             <button class="${promptPartFilter === 'modified' ? 'on' : ''}" data-sys="prompt-filter" data-val="modified">已修改 (${overrideKeys.size})</button>
           </div>
         </div>
@@ -7839,7 +8074,7 @@ function paintSystemTab() {
             ${filteredParts.length ? filteredParts.map(p => {
               const meta = PROMPT_PART_META[p.key] || { title: p.key, desc: '' }
               const mod = overrideKeys.has(p.key)
-              const roleTxt = (p.roles || []).length === 2 ? '通用' : (p.roles || []).includes('orchestrator') ? '协调者' : '执行器'
+    const roleTxt = (p.roles || []).length === 2 ? '通用' : (p.roles || []).includes('orchestrator') ? '对话助手' : '任务执行'
               return `<button class="prompt-nav-item ${activePart?.key === p.key ? 'on' : ''}" data-sys="prompt-pick" data-key="${esc(p.key)}">
                 <div class="prompt-nav-top">
                   <span>${esc(meta.title)}</span>
@@ -7898,31 +8133,76 @@ function paintSystemTab() {
   if (sysTab === 'env') {
     const cl = lastCleanupData || { dshWorkspaces: 0, endedSessions: 0, workDirs: 0, workDirBytes: 0, verifyFiles: 0, verifyBytes: 0 }
     const totalCleanable = (cl.dshWorkspaces || 0) + (cl.endedSessions || 0) + (cl.workDirs || 0) + (cl.verifyFiles || 0)
+    const bk = lastBackupData || {}
+    const dataDir = bk.dataDir || lastOnboardingData?.dataDir || sys.stateDir || '—'
+    const backups = Array.isArray(bk.backups) ? bk.backups : []
+    const backupKind = { auto: '自动备份', 'pre-restore': '恢复前保护备份', manual: '手动备份' }
+    const fmtBackupTime = iso => {
+      const d = new Date(iso)
+      if (isNaN(d.getTime())) return ''
+      const p = n => String(n).padStart(2, '0')
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+    }
     body.innerHTML = `<div class="sys-stack">
-      <div class="sys-card">
+      <div class="sys-card" id="dataHomeCard">
         <div class="sys-card-head">
-          <h3>DSH 工作区与历史清理</h3>
+          <h3>我的数据存在哪里？</h3>
+          <span class="sys-pill ok">只保存在本机</span>
+        </div>
+        <div class="dnote">所有对话、长期记忆、知识库与设置都保存在下面这个文件夹里（API 密钥单独保存在 studio.env）。换电脑时先彻底退出程序，再把整个 data 文件夹复制过去即可；<b>删除这个文件夹会一并清空全部数据</b>，请不要直接删除它。</div>
+        <div class="data-path-row">
+          <code class="data-path" id="dataDirPath">${esc(dataDir)}</code>
           <div class="sys-actions">
-            <span class="sys-pill ${totalCleanable ? 'warn' : 'ok'}">${totalCleanable ? '可清理 ' + totalCleanable + ' 项' : '非常干净'}</span>
-            <button class="mini brand" data-sys="cleanup" data-scope="all" ${totalCleanable ? '' : 'disabled'}>一键全部安全清理</button>
+            <button class="mini" data-sys="data-copy">📋 复制路径</button>
+            <button class="mini brand" data-sys="data-open">📂 打开数据文件夹</button>
           </div>
         </div>
-        <div class="dnote">仅清理已结束工单的残留工作区、旧会话与临时目录；正在运行的工单、当前主会话、你的项目仓库以及有未提交改动的 worktree 会自动跳过保护。</div>
+        <div class="dnote">日志文件：<span class="mono">${esc(lastOnboardingData?.logFile || (String(dataDir).replace(/[\\\\/]$/, '') + '/logs/engine.log'))}</span>（排查问题时使用）</div>
+      </div>
+
+      <div class="sys-card">
+        <div class="sys-card-head">
+          <h3>备份与恢复</h3>
+          <span class="sys-pill">自动备份保留最近 ${bk.maxAutoBackups || 7} 份</span>
+        </div>
+        <div class="dnote">每次启动会自动备份核心数据（对话、记忆、知识库与设置，<b>不含 API Key</b>），只保留最近 ${bk.maxAutoBackups || 7} 份。也可以随时手动备份、导出完整备份文件换电脑使用；恢复前会自动再做一份安全备份。</div>
+        <div class="sys-actions">
+          <button class="mini brand" data-sys="backup-snapshot">💾 立即备份一份</button>
+          <button class="mini" data-sys="backup-export">⬇ 导出全部数据（不含密钥）</button>
+          <button class="mini" data-sys="backup-restore">⬆ 从备份恢复…</button>
+        </div>
+        <div class="backup-list">
+          ${backups.length ? backups.slice(0, 8).map(b => `<div class="backup-row">
+            <span>${esc(backupKind[b.kind] || '备份')} · ${esc(String(b.name || '').replace(/^(auto|pre-restore|manual)-/, ''))}</span>
+            <span>${fmtBytes(b.sizeBytes)} · ${esc(fmtBackupTime(b.createdAt))}</span>
+          </div>`).join('') : '<div class="dnote">还没有本地备份，点击「立即备份一份」即可创建第一份。</div>'}
+        </div>
+      </div>
+
+      <div class="sys-card">
+        <div class="sys-card-head">
+          <h3>清理临时文件与历史记录</h3>
+          <div class="sys-actions">
+            <span class="sys-pill ${totalCleanable ? 'warn' : 'ok'}">${totalCleanable ? '可清理 ' + totalCleanable + ' 项' : '非常干净'}</span>
+            <button class="mini brand" data-sys="cleanup" data-scope="all" ${totalCleanable ? '' : 'disabled'}>一键全部清理</button>
+          </div>
+        </div>
+        <div class="dnote">只清理已经结束的任务留下的临时副本、旧记录和检查缓存；正在运行的任务、你的项目文件夹以及有未保存改动的文件会自动跳过保护。</div>
         <div class="set-list">
           <div class="set-row">
             <div class="set-info">
-              <b>DSH 冗余工单工作区</b>
-              <small>移除 DSH 左侧栏里已结束工单在 <span class="mono">work/</span> 下注册的临时工作区</small>
+              <b>旧任务的临时文件夹</b>
+              <small>移除底层工作区里旧任务留下的临时目录登记（不影响你的项目文件）</small>
             </div>
             <div class="set-ctrl">
               <span class="sys-pill">${cl.dshWorkspaces ?? 0} 个</span>
-              <button class="mini" data-sys="cleanup" data-scope="dsh-workspaces" ${cl.dshWorkspaces ? '' : 'disabled'}>清理工作区</button>
+              <button class="mini" data-sys="cleanup" data-scope="dsh-workspaces" ${cl.dshWorkspaces ? '' : 'disabled'}>清理</button>
             </div>
           </div>
           <div class="set-row">
             <div class="set-info">
-              <b>DSH 已结束会话历史</b>
-              <small>将已结束工单的旧 Session 归档隐藏，不再刷满 DSH 历史列表</small>
+              <b>已完成任务的历史记录</b>
+              <small>把已完成任务的旧记录归档隐藏，不再刷满历史列表</small>
             </div>
             <div class="set-ctrl">
               <span class="sys-pill">${cl.endedSessions ?? 0} 条</span>
@@ -7931,18 +8211,18 @@ function paintSystemTab() {
           </div>
           <div class="set-row">
             <div class="set-info">
-              <b>已结束工单临时目录（work/）</b>
-              <small>清理已结束工单留下的隔离目录（存在未提交改动时自动跳过）</small>
+              <b>已完成任务的临时副本</b>
+              <small>清理已结束任务留下的临时副本（存在未保存改动时自动跳过）</small>
             </div>
             <div class="set-ctrl">
               <span class="sys-pill">${cl.workDirs ?? 0} 个 · ${fmtBytes(cl.workDirBytes)}</span>
-              <button class="mini" data-sys="cleanup" data-scope="work-dirs" ${cl.workDirs ? '' : 'disabled'}>清理目录</button>
+              <button class="mini" data-sys="cleanup" data-scope="work-dirs" ${cl.workDirs ? '' : 'disabled'}>清理</button>
             </div>
           </div>
           <div class="set-row">
             <div class="set-info">
-              <b>旧回归校验缓存</b>
-              <small>删除已结束工单在 <span class="mono">concierge-verify/</span> 下的历史记录</small>
+              <b>旧的检查结果缓存</b>
+              <small>删除已完成任务留下的历史检查记录</small>
             </div>
             <div class="set-ctrl">
               <span class="sys-pill">${cl.verifyFiles ?? 0} 个 · ${fmtBytes(cl.verifyBytes)}</span>
@@ -7952,7 +8232,7 @@ function paintSystemTab() {
         </div>
       </div>
 
-      <div class="sys-card">
+      <div class="sys-card pro-only">
         <div class="sys-card-head">
           <h3>MCP 外部工具服务器</h3>
           <div class="sys-actions">
@@ -7960,7 +8240,7 @@ function paintSystemTab() {
             <button class="mini brand" data-sys="mcp-add" ${lastMcpData?.available ? '' : 'disabled'}>＋ 新增 MCP</button>
           </div>
         </div>
-        <div class="dnote">接入外部 MCP 工具（数据库、文档、浏览器、企业系统等），启用后所有执行器工单自动获得对应的 <span class="mono">mcp__*</span> 工具。</div>
+        <div class="dnote">接入外部 MCP 工具（数据库、文档、浏览器、企业系统等），启用后所有任务自动获得对应的 <span class="mono">mcp__*</span> 工具。</div>
         <div class="set-list">
           ${(lastMcpData?.configured || []).length ? (lastMcpData.configured || []).map(srv => {
             const rt = (lastMcpData?.runtime || []).find(x => x.name === srv.name)
@@ -7982,10 +8262,10 @@ function paintSystemTab() {
         </div>
       </div>
 
-      <div class="sys-card">
+      <div class="sys-card pro-only">
         <div class="sys-card-head">
           <h3>运行路径与资源统计</h3>
-          <span class="sys-pill">第 ${sys.epoch ?? currentEpoch()} 轮</span>
+          <span class="sys-pill">对话 #${sys.epoch ?? currentEpoch()}</span>
         </div>
         <dl class="sys-kv">
           <dt>状态目录</dt><dd>${esc(sys.stateDir || '—')}</dd>
@@ -7994,7 +8274,7 @@ function paintSystemTab() {
           <dt>当前规模</dt><dd>工作区 ${sys.counts?.workspaces ?? 0} · 频道 ${sys.counts?.channels ?? 0} · 成员 ${sys.counts?.roles ?? 0} · 定时 ${sys.counts?.schedules ?? 0} · 订阅 ${sys.counts?.feeds ?? 0}</dd>
         </dl>
       </div>
-      ${lastOnboardingData?.desktopMode ? `<div class="sys-card">
+      ${pro ? (lastOnboardingData?.desktopMode ? `<div class="sys-card">
         <div class="sys-card-head">
           <h3>桌面引擎维护与日志</h3>
           <button class="mini" data-sys="restart-engine">🔄 重启后台引擎</button>
@@ -8006,7 +8286,7 @@ function paintSystemTab() {
           <button class="mini" onclick="document.getElementById('openDshConsole')?.click()">打开管理台 ↗</button>
         </div>
         <div class="dnote">DSH 底层管理台启用了独立启动令牌保护。首次在当前浏览器登录时，请打开服务启动日志里打印的 <span class="mono">dsh web: http://127.0.0.1:3082/?token=...</span> 链接写入 Cookie，此后点击右上角按钮即可免密直达。</div>
-      </div>`}
+      </div>`) : ''}
     </div>`
     return
   }
@@ -8053,7 +8333,7 @@ function paintSystemTab() {
         <div class="sys-kpi-sub">${errCount ? '请看下方标红组件' : '核心引擎与通道正常'}</div>
       </div>
       <div class="sys-kpi">
-        <div class="sys-kpi-label"><span>上下文占用</span><span class="sys-pill">第 ${sys.epoch ?? currentEpoch()} 轮</span></div>
+        <div class="sys-kpi-label"><span>上下文占用</span><span class="sys-pill">对话 #${sys.epoch ?? currentEpoch()}</span></div>
         <div class="sys-kpi-val">${ctxPct !== null ? ctxPct + '%' : '—'}</div>
         <div class="sys-kpi-sub">${ctx?.compactions ? '已自动压缩 ' + ctx.compactions + ' 次' : '主会话窗口健康'}</div>
       </div>
@@ -8071,7 +8351,7 @@ function paintSystemTab() {
           <button class="mini ${ex.prepareEnabled ? '' : 'brand'}" data-sys="prepare" data-enable="${!ex.prepareEnabled}">
             ${ex.prepareEnabled ? '关闭独立分支' : '开启独立分支'}
           </button>
-          <button class="mini ${ex.sandbox === 'workspace-write' ? 'brand' : ''}" data-sys="sandbox" data-sandbox="${ex.sandbox === 'workspace-write' ? 'danger-full-access' : 'workspace-write'}" title="切换执行器权限档位：严格写隔离仅允许写入当前工单目录">
+          <button class="mini ${ex.sandbox === 'workspace-write' ? 'brand' : ''}" data-sys="sandbox" data-sandbox="${ex.sandbox === 'workspace-write' ? 'danger-full-access' : 'workspace-write'}" title="切换执行器权限档位：严格写隔离仅允许写入当前任务目录">
             ${ex.sandbox === 'workspace-write' ? '🛡 严格写隔离：已开' : '写隔离：宽松'}
           </button>
           ${ex.persistentPwshSupported ? `<button class="mini ${ex.persistentPwshEnabled ? 'brand' : ''}" data-sys="persistent-pwsh" data-enable="${!ex.persistentPwshEnabled}" title="开启后 Windows 执行器保持同一个 PowerShell 会话（跨命令保留 cd 与环境变量），需重启引擎生效">
@@ -8083,13 +8363,13 @@ function paintSystemTab() {
       <div class="sys-card">
         <div class="sys-card-head">
           <h3>对话归档与交接</h3>
-          <span class="sys-pill">当前第 ${sys.epoch ?? currentEpoch()} 轮</span>
+          <span class="sys-pill">当前对话 #${sys.epoch ?? currentEpoch()}</span>
         </div>
         <div class="dock-bar" style="height:7px"><div class="dock-fill ${ctxPct !== null && ctxPct >= 80 ? 'hot' : ctxPct !== null && ctxPct >= 60 ? 'warn' : ''}" style="width:${ctxPct !== null ? Math.min(100, Math.max(3, ctxPct)) : 0}%"></div></div>
-        <div class="dnote">将当前对话存为只读记录，带着核心摘要开启新一轮，保持对话轻快。</div>
+        <div class="dnote">将当前对话存为只读记录，带着核心摘要开启一段新对话，保持上下文轻快。</div>
         <div class="sys-actions" style="margin-top:auto">
-          <button class="mini brand" data-sys="archive" ${viewingEpoch !== null ? 'disabled' : ''}>归档本轮并新开</button>
-          ${pastEpochs.slice(0, 4).map(p => `<button class="mini" data-sys="view-epoch" data-epoch="${p.epoch}">回看第 ${p.epoch} 轮</button>`).join('')}
+          <button class="mini brand" data-sys="archive" ${viewingEpoch !== null ? 'disabled' : ''}>开启新对话（保留摘要）</button>
+          ${pastEpochs.slice(0, 4).map(p => `<button class="mini" data-sys="view-epoch" data-epoch="${p.epoch}">回看历史对话 #${p.epoch}</button>`).join('')}
         </div>
       </div>
     </div>
@@ -8123,13 +8403,14 @@ async function renderSystem() {
   const seq = ++sysSeq
   const body = $('sysBody')
   if (!body) return
-  if (!lastSysData) body.innerHTML = '<div class="auto-empty">读取系统状态…</div>'
+  if (!lastSysData) body.innerHTML = '<div class="auto-empty">读取设置中…</div>'
   try {
-    const [sysRes, clRes, obRes, mcpRes] = await Promise.all([
+    const [sysRes, clRes, obRes, mcpRes, bkRes] = await Promise.all([
       fetch('/concierge/system'),
       fetch('/concierge/cleanup').catch(() => null),
       fetch('/concierge/onboarding').catch(() => null),
       fetch('/concierge/mcp').catch(() => null),
+      fetch('/concierge/backup/info').catch(() => null),
       modelCatalog ? Promise.resolve() : loadModels(),
       // 绝不用 force=true 抹掉未保存的系统提示词草稿！
       sysTab === 'prompts' ? loadPromptsData(false).catch(() => null) : Promise.resolve(),
@@ -8140,10 +8421,11 @@ async function renderSystem() {
     if (clRes && clRes.ok) lastCleanupData = await clRes.json().catch(() => lastCleanupData)
     if (obRes && obRes.ok) lastOnboardingData = await obRes.json().catch(() => lastOnboardingData)
     if (mcpRes && mcpRes.ok) lastMcpData = await mcpRes.json().catch(() => lastMcpData)
+    if (bkRes && bkRes.ok) lastBackupData = await bkRes.json().catch(() => lastBackupData)
     if (seq !== sysSeq) return
     paintSystemTab()
   } catch (e) {
-    if (seq === sysSeq) body.innerHTML = '<div class="auto-empty" style="color:var(--err)">读取系统状态失败：' + esc(e.message) + '</div>'
+    if (seq === sysSeq) body.innerHTML = '<div class="auto-empty" style="color:var(--err)">读取设置失败：' + esc(e.message) + '</div>'
   }
 }
 $('sysTabs')?.addEventListener('click', e => {
@@ -8277,7 +8559,7 @@ $('sysBody')?.addEventListener('click', async e => {
     const out = await withBusy(btn, async () => autoCall('/concierge/executor/sandbox', { sandbox: nextMode }))
     if (out === undefined) return
     if (out?.error) { showToast(out.error, 'err'); return }
-    showToast(nextMode === 'workspace-write' ? '已开启严格工作区写隔离（新工单生效）' : '已切回宽松执行模式（新工单生效）', 'ok')
+    showToast(nextMode === 'workspace-write' ? '已开启严格工作区写隔离（新任务生效）' : '已切回宽松执行模式（新任务生效）', 'ok')
     void renderSystem()
     return
   }
@@ -8296,7 +8578,7 @@ $('sysBody')?.addEventListener('click', async e => {
       const ok = await openModal({
         title: '检测到自定义准备脚本',
         message: '底层管理台当前配置了自定义的 executor.prepare 命令，继续操作会将其覆盖或清空。确认继续？',
-        okText: enable ? '覆盖为托管 Worktree 脚本' : '清空准备脚本',
+        okText: enable ? '覆盖为托管临时副本脚本' : '清空准备脚本',
         danger: true,
       })
       if (!ok) return
@@ -8304,7 +8586,7 @@ $('sysBody')?.addEventListener('click', async e => {
     const out = await withBusy(btn, async () => autoCall('/concierge/prepare', { action: enable ? 'enable' : 'disable' }))
     if (out === undefined) return
     if (out?.error) showToast(out.error, 'err')
-    else { showToast(enable ? '已开启 Git Worktree 隔离' : '已关闭 Git Worktree 隔离', 'ok'); await renderSystem(); }
+    else { showToast(enable ? '已开启独立副本隔离' : '已关闭独立副本隔离', 'ok'); await renderSystem(); }
     return
   }
   if (act === 'hist-run') {
@@ -8328,15 +8610,15 @@ $('sysBody')?.addEventListener('click', async e => {
   if (act === 'cleanup') {
     const scope = btn.dataset.scope || 'all'
     const labelMap = {
-      all: '全部可清理项（冗余工作区、已结束会话、临时目录与旧校验缓存）',
-      'dsh-workspaces': 'DSH 冗余工单工作区',
-      'ended-sessions': 'DSH 已结束会话历史（归档隐藏）',
-      'work-dirs': '已结束工单临时目录（work/）',
-      'verify-cache': '旧回归校验缓存',
+      all: '全部可清理项（旧任务临时文件夹、历史记录、临时副本与旧检查缓存）',
+      'dsh-workspaces': '旧任务的临时文件夹',
+      'ended-sessions': '已完成任务的历史记录（归档隐藏）',
+      'work-dirs': '已完成任务的临时副本',
+      'verify-cache': '旧的检查结果缓存',
     }
     const ok = await openModal({
-      title: '确认安全清理',
-      message: '即将清理：' + (labelMap[scope] || scope) + '。\n\n正在运行的工单、当前主会话、你的项目目录以及存在未提交改动的 worktree 都会自动跳过保护。',
+      title: '确认清理',
+      message: '即将清理：' + (labelMap[scope] || scope) + '。\n\n正在运行的任务、你的项目文件夹以及有未保存改动的文件都会自动跳过保护。',
       okText: '开始清理',
     })
     if (!ok) return
@@ -8345,8 +8627,8 @@ $('sysBody')?.addEventListener('click', async e => {
     else {
       const parts = []
       if (out.removedWorkspaces) parts.push('工作区 ' + out.removedWorkspaces + ' 个')
-      if (out.archivedSessions) parts.push('归档会话 ' + out.archivedSessions + ' 条')
-      if (out.removedWorkDirs) parts.push('临时目录 ' + out.removedWorkDirs + ' 个')
+      if (out.archivedSessions) parts.push('归档历史记录 ' + out.archivedSessions + ' 条')
+      if (out.removedWorkDirs) parts.push('临时副本 ' + out.removedWorkDirs + ' 个')
       if (out.removedVerify) parts.push('缓存 ' + out.removedVerify + ' 个')
       if (out.skippedDirty) parts.push('跳过含未提交改动 ' + out.skippedDirty + ' 个')
       showToast(parts.length ? '清理完成：' + parts.join(' · ') : '无需清理，当前很干净', 'ok')
@@ -8389,6 +8671,86 @@ $('sysBody')?.addEventListener('click', async e => {
     }
     paintSystemTab(); return
   }
+  if (act === 'close-action') {
+    const v = ['tray', 'exit', 'auto'].includes(btn.dataset.val) ? btn.dataset.val : 'auto'
+    closeActionPref = v
+    savePrefsToServer({ closeAction: v })
+    paintSystemTab()
+    showToast(v === 'tray' ? '已设置：关闭窗口时最小化到系统托盘'
+      : v === 'exit' ? '已设置：关闭窗口时直接退出'
+        : '已设置：智能判断（有启用的定时任务时最小化到托盘，否则直接退出）', 'ok')
+    return
+  }
+  if (act === 'data-copy') {
+    const dir = lastBackupData?.dataDir || lastOnboardingData?.dataDir || ''
+    if (!dir) { showToast('暂时读不到数据目录路径', 'err'); return }
+    try { await navigator.clipboard.writeText(dir); showToast('数据目录路径已复制', 'ok') }
+    catch { showToast('复制失败，请手动选中上方路径复制', 'err') }
+    return
+  }
+  if (act === 'data-open') {
+    const dir = lastBackupData?.dataDir || lastOnboardingData?.dataDir || ''
+    if (!dir) { showToast('暂时读不到数据目录路径', 'err'); return }
+    const out = await withBusy(btn, () => autoCall('/concierge/open', { path: dir }))
+    if (out === undefined) return
+    if (out?.error) { showToast(out.error, 'err'); return }
+    showToast('已打开数据文件夹', 'ok')
+    return
+  }
+  if (act === 'backup-snapshot') {
+    const out = await withBusy(btn, () => autoCall('/concierge/backup/snapshot', {}))
+    if (out === undefined) return
+    if (out?.error) { showToast(out.error, 'err'); return }
+    if (out?.backups) lastBackupData = { ...(lastBackupData || {}), backups: out.backups, backupsDir: out.backupsDir || lastBackupData?.backupsDir }
+    paintSystemTab()
+    showToast(out?.snapshot ? '已备份一份本地数据' : '没有可备份的数据', out?.snapshot ? 'ok' : 'err')
+    return
+  }
+  if (act === 'backup-export') {
+    const a = document.createElement('a')
+    a.href = '/concierge/backup/export'
+    a.download = ''
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    showToast('正在导出全部数据（不含 API Key）…', 'ok')
+    return
+  }
+  if (act === 'backup-restore') {
+    const picker = document.createElement('input')
+    picker.type = 'file'
+    picker.accept = '.json,application/json'
+    picker.style.display = 'none'
+    picker.addEventListener('change', async () => {
+      const file = picker.files && picker.files[0]
+      picker.remove()
+      if (!file) return
+      let parsed = null
+      try { parsed = JSON.parse(await file.text()) } catch { showToast('备份文件不是有效的 JSON，请选择由本工具导出的备份文件', 'err'); return }
+      if (!parsed || typeof parsed !== 'object') { showToast('备份文件格式无效', 'err'); return }
+      const ok = await openModal({
+        title: '从备份恢复数据？',
+        message: `将把备份文件「${file.name}」中的工作区、角色、知识库、长期记忆与全局规则合并恢复到当前数据中（已存在的条目不会重复）。\n\n恢复前会自动先备份当前数据，你可以随时找回。`,
+        okText: '开始恢复',
+      })
+      if (!ok) return
+      const out = await autoCall('/concierge/backup/restore', parsed)
+      if (out?.error) { showToast('恢复失败：' + out.error, 'err'); return }
+      const r = out?.restored || {}
+      const parts = []
+      if (r.workspaces) parts.push(`工作区 ${r.workspaces}`)
+      if (r.roles) parts.push(`角色 ${r.roles}`)
+      if (r.kbItems) parts.push(`知识库 ${r.kbItems}`)
+      if (r.memories) parts.push(`记忆 ${r.memories}`)
+      if (r.intent) parts.push('全局规则')
+      showToast(parts.length ? '恢复完成：' + parts.join(' · ') : '恢复完成，没有需要新增的数据', 'ok')
+      void load(true)
+      await renderSystem()
+    })
+    document.body.appendChild(picker)
+    picker.click()
+    return
+  }
   if (act === 'uimode') { window.__setUiMode?.(btn.dataset.val, true); paintSystemTab(); return }
   if (act === 'theme') { window.__setThemePref(btn.dataset.val); paintSystemTab(); return }
   if (act === 'skin') { window.__setSkin(btn.dataset.val); paintSystemTab(); return }
@@ -8403,7 +8765,7 @@ $('sysBody')?.addEventListener('click', async e => {
     if (!role) return
     const r = await openModal({
       title: `编辑成员「${role.name}」的职责提示词`,
-      message: '每次 @ 该成员或在单聊里派单时，这段职责规矩都会注入到该任务的执行器提示词中。',
+      message: '每次 @ 该成员或在单聊里安排任务时，这段职责规矩都会注入到该任务的执行提示词中。',
       fields: [
         { label: '成员名称', value: role.name },
         { label: '职责与行为规矩（角色提示词）', multiline: true, rows: 7, value: role.prompt || '' },
@@ -8876,8 +9238,11 @@ document.body.appendChild($('schPop'));
     if (value === 'simple' && typeof view !== 'undefined' && ['lanes', 'memory', 'automation'].includes(view) && typeof switchView === 'function') {
       switchView('chat')
     }
+    if (value === 'simple' && typeof sysTab !== 'undefined' && ['overview', 'prompts'].includes(sysTab)) sysTab = 'models'
     if (typeof paintEpoch === 'function') paintEpoch()
     if (typeof renderChat === 'function' && typeof view !== 'undefined' && view === 'chat') renderChat(true)
+    if (typeof state !== 'undefined' && state.workspaces && state.workspaces.length && typeof renderNav === 'function') renderNav()
+    if (typeof view !== 'undefined' && view === 'system' && typeof renderSystem === 'function') void renderSystem()
     if (save) {
       try { localStorage.setItem(UI_MODE_KEY, value) } catch (e) {}
       if (typeof savePrefsToServer === 'function') savePrefsToServer({ uiMode: value })
@@ -8891,7 +9256,7 @@ document.body.appendChild($('schPop'));
     const cur = document.documentElement.getAttribute('data-ui-mode') === 'pro' ? 'pro' : 'simple'
     const next = cur === 'pro' ? 'simple' : 'pro'
     applyUiMode(next, true)
-    if (typeof showToast === 'function') showToast(next === 'pro' ? '已展开专业工作台（工作记录 / 记忆 / 自动化）' : '已切回简洁模式', 'ok')
+    if (typeof showToast === 'function') showToast(next === 'pro' ? '已切到专业版（工作记录 / 记忆 / 自动化）' : '已切回简洁模式', 'ok')
   })
   $('quickMoreBtn')?.addEventListener('click', e => {
     e.preventDefault()
@@ -8905,7 +9270,20 @@ document.body.appendChild($('schPop'));
       input.focus()
       input.setSelectionRange(tpl.length, tpl.length)
     }
-    openMenu(rect.left, Math.max(12, rect.top - 185), [
+    if (isSimpleUiMode()) {
+      // 简洁模式优先通用办公模板，程序员研发模板留在专业工作台。
+      openMenu(rect.left, Math.max(12, rect.top - 220), [
+        { label: '📋 写一份本周周报', onClick: () => fill('请根据我这周的工作内容，帮我写一份条理清晰的周报，分为「本周完成 / 进行中 / 下周计划」。\n') },
+        { label: '📄 总结一份文档', onClick: () => fill('请帮我阅读当前文件夹里最重要的文档，用 5 条要点总结核心内容。') },
+        { label: '✍️ 润色一段文字', onClick: () => fill('请帮我润色下面这段文字，让它更通顺、专业、简洁：\n') },
+        { label: '🔎 对比两份文件', onClick: () => fill('请帮我对比当前文件夹里的两份文档，列出主要差异和修改建议：\n') },
+        { label: '🧹 整理文件与资料', onClick: () => fill('请帮我整理当前文件夹里的文件，按类型归类并列出清晰的清单。') },
+        { sep: true },
+        { label: '⚙ 需要研发团队模板？切到专业版', onClick: () => window.__setUiMode?.('pro', true) },
+      ])
+      return
+    }
+    openMenu(rect.left, Math.max(12, rect.top - 220), [
       { label: '🪑 发起圆桌讨论', onClick: () => fill('圆桌：请各位成员只读评估以下方案的利弊与风险，给出各自 3 条核心结论：\n') },
       { label: '📋 生成今日汇总', onClick: () => fill('请汇总当前工作区今天已完成、进行中以及待我确认的事项，按简明清单输出。') },
       { label: '🐛 提交问题修复单', onClick: () => fill('@开发者 请按最小改动修复以下问题，改完说明改动文件和验证结果：\n') },
@@ -8981,12 +9359,124 @@ const OB_PRESET_HINTS = {
   ollama: { url: 'http://127.0.0.1:11434/v1', model: 'qwen2.5-coder:14b', keyPh: '本地 Ollama 可留空（自动填 ollama）', api: 'openai-completions', keyUrl: 'https://ollama.com/download' },
   custom: { url: 'https://your-gateway/v1', model: 'gpt-4o', keyPh: 'sk-...', api: 'openai-completions', keyUrl: '' },
 }
+// 面向普通用户的厂商卡片文案：首推 DeepSeek，每张卡片自带「3 步拿 Key」与费用预期。
+const OB_PROVIDER_UI = {
+  deepseek: {
+    name: 'DeepSeek',
+    badge: '新手推荐',
+    desc: '国内直连 · 中文好 · 性价比高',
+    keyUrl: 'https://platform.deepseek.com/api_keys',
+    keyPh: 'sk-...',
+    steps: ['打开 DeepSeek 开放平台并注册登录（手机号即可）', '进入「API Keys」页面，点击「创建 API Key」', '复制生成好的密钥（sk- 开头），粘贴到下方输入框'],
+    cost: '按量付费：日常聊天通常每次只要几分钱，先充 5–10 元就能用很久；新用户常有赠送额度。',
+  },
+  openai: {
+    name: 'OpenAI',
+    badge: '',
+    desc: 'GPT 系列 · 需要网络代理',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    keyPh: 'sk-...',
+    steps: ['打开 OpenAI 平台并登录', '进入 API Keys 页面，点击「Create new secret key」', '复制密钥粘贴到下方；国内网络通常需要在高级设置里填写代理地址'],
+    cost: '按量付费：每次提问按字数与模型计费，建议先用便宜模型体验，并留意账户余额。',
+  },
+  anthropic: {
+    name: 'Claude',
+    badge: '',
+    desc: 'Anthropic · 长文写作 · 需要网络代理',
+    keyUrl: 'https://console.anthropic.com/settings/keys',
+    keyPh: 'sk-ant-...',
+    steps: ['打开 Anthropic Console 并登录', '进入 Settings → API Keys，点击「Create Key」', '复制密钥粘贴到下方；如访问缓慢，请在高级设置填写本地代理'],
+    cost: '按量付费：按输入/输出字数计费，写作与长文整理效果较好。',
+  },
+  google: {
+    name: 'Gemini',
+    badge: '',
+    desc: 'Google · 多模态 · 需要网络代理',
+    keyUrl: 'https://aistudio.google.com/app/apikey',
+    keyPh: 'AIza...',
+    steps: ['打开 Google AI Studio 并登录', '点击「Get API key」并创建密钥', '复制密钥粘贴到下方；如访问缓慢，请在高级设置填写本地代理'],
+    cost: '有免费额度，超出后按量付费；适合处理图片、长文档等任务。',
+  },
+  siliconflow: {
+    name: '硅基流动',
+    badge: '',
+    desc: '国内直连 · 多模型聚合',
+    keyUrl: 'https://cloud.siliconflow.cn/account/ak',
+    keyPh: 'sk-...',
+    steps: ['打开硅基流动控制台并注册登录', '进入「账户与密钥」页面，点击新建密钥', '复制密钥粘贴到下方'],
+    cost: '按量付费：常用开源模型价格较低，部分小模型有免费额度。',
+  },
+  ollama: {
+    name: '本地 Ollama',
+    badge: '免 Key · 离线',
+    desc: '在自己电脑上运行模型，不上传数据',
+    keyUrl: 'https://ollama.com/download',
+    keyPh: '本地 Ollama 可留空',
+    steps: ['先在电脑上安装并启动 Ollama', '在终端执行一次 ollama pull qwen2.5:7b 下载模型', '回到这里点击「测试并保存」，无需填写 API Key'],
+    cost: '免费，但会占用本机内存与显卡资源；首次下载模型需要一点时间。',
+  },
+  openrouter: {
+    name: 'OpenRouter',
+    badge: '',
+    desc: '一个 Key 用多种模型',
+    keyUrl: 'https://openrouter.ai/keys',
+    keyPh: 'sk-or-v1-...',
+    steps: ['打开 OpenRouter 并登录', '进入 Keys 页面，点击「Create Key」', '复制密钥粘贴到下方；访问海外服务可能需要代理'],
+    cost: '按量付费：按所使用的模型计费，适合想对比不同模型的用户。',
+  },
+  custom: {
+    name: '其他兼容服务',
+    badge: '',
+    desc: 'OneAPI / NewAPI / 自建网关等',
+    keyUrl: '',
+    keyPh: 'sk-...',
+    steps: ['在你的模型服务商控制台创建 API Key', '复制密钥并粘贴到下方', '展开「高级设置」填写接口地址（通常以 /v1 结尾）与接口协议'],
+    cost: '费用取决于你的服务商与网关余额，请留意余额与限流。',
+  },
+}
 const OB_EYE_SVG_SHOW = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>'
 const OB_EYE_SVG_HIDE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>'
+function obSavedMaskFor(prov) {
+  const ob = lastOnboardingData
+  if (!ob) return ''
+  const byProv = ob.savedKeyMasks && typeof ob.savedKeyMasks === 'object' ? ob.savedKeyMasks[prov] : ''
+  if (byProv) return String(byProv)
+  return ob.provider === prov ? String(ob.apiKeyMasked || '') : ''
+}
+function renderObProviderGrid() {
+  const grid = $('obProvGrid')
+  if (!grid) return
+  const cur = $('obProvider')?.value || 'deepseek'
+  grid.innerHTML = Object.entries(OB_PROVIDER_UI).map(([id, p]) => `
+    <button type="button" class="ob-prov-card${id === cur ? ' on' : ''}" data-ob-prov="${esc(id)}" role="radio" aria-checked="${id === cur ? 'true' : 'false'}">
+      <span class="ob-prov-top"><b>${esc(p.name)}</b>${p.badge ? `<em class="ob-prov-badge">${esc(p.badge)}</em>` : ''}</span>
+      <span class="ob-prov-desc">${esc(p.desc)}</span>
+    </button>`).join('')
+}
+function syncObGuide() {
+  const prov = $('obProvider')?.value || 'deepseek'
+  const ui = OB_PROVIDER_UI[prov] || OB_PROVIDER_UI.custom
+  const h = OB_PRESET_HINTS[prov] || OB_PRESET_HINTS.custom
+  const title = $('obGuideTitle')
+  if (title) title.textContent = prov === 'ollama' ? '本地 Ollama 使用 3 步' : `如何获取 ${ui.name} API Key（3 步，约 2 分钟）`
+  const steps = $('obGuideSteps')
+  if (steps) steps.innerHTML = (ui.steps || []).map(s => `<li>${esc(s)}</li>`).join('')
+  const cost = $('obGuideCost')
+  if (cost) cost.textContent = ui.cost || ''
+  const helpLink = $('obKeyHelpLink')
+  if (helpLink) {
+    if (ui.keyUrl) { helpLink.href = ui.keyUrl; helpLink.style.display = 'inline-flex' }
+    else { helpLink.removeAttribute('href'); helpLink.style.display = 'none' }
+  }
+  const copyBtn = $('obCopyKeyUrlBtn')
+  if (copyBtn) copyBtn.hidden = !ui.keyUrl
+  void h
+}
 function syncObPlaceholders() {
   const prov = $('obProvider')?.value || 'deepseek'
   const api = $('obApi')?.value || (OB_PRESET_HINTS[prov] || OB_PRESET_HINTS.custom).api
   const h = OB_PRESET_HINTS[prov] || OB_PRESET_HINTS.custom
+  const ui = OB_PROVIDER_UI[prov] || OB_PROVIDER_UI.custom
   const defaultUrl = prov === 'custom'
     ? (api === 'anthropic-messages' ? 'https://api.anthropic.com' : api === 'google-generative-ai' ? 'https://generativelanguage.googleapis.com/v1beta' : h.url)
     : h.url
@@ -8995,15 +9485,24 @@ function syncObPlaceholders() {
     : h.model
   if ($('obBaseUrl')) $('obBaseUrl').placeholder = '留空默认：' + defaultUrl
   if ($('obModel')) $('obModel').placeholder = '留空默认：' + defaultModel
-  if ($('obApiKey')) {
-    const masked = lastOnboardingData && lastOnboardingData.provider === prov ? lastOnboardingData.apiKeyMasked : ''
-    $('obApiKey').placeholder = masked ? `已保存密钥：${masked}（留空保持不变）` : h.keyPh
+  const masked = obSavedMaskFor(prov)
+  if ($('obApiKey')) $('obApiKey').placeholder = masked ? `已保存密钥：${masked}（留空保持不变）` : (ui.keyPh || h.keyPh)
+  const hint = $('obKeyStatusHint')
+  if (hint) {
+    hint.textContent = masked
+      ? `已保存 ${masked} · 留空沿用，或粘贴新 Key 覆盖`
+      : (prov === 'ollama' ? '本地 Ollama 免 Key，可直接点「测试并保存」' : '还没有保存过密钥，粘贴后点「测试并保存」')
   }
-  const helpLink = $('obKeyHelpLink')
-  if (helpLink) {
-    if (h.keyUrl) { helpLink.href = h.keyUrl; helpLink.style.display = 'inline' }
-    else { helpLink.style.display = 'none' }
+  const clearBtn = $('obClearKeyBtn')
+  if (clearBtn) {
+    clearBtn.disabled = !masked
+    clearBtn.textContent = masked ? `清除 ${ui.name} 已保存的 Key` : '清除当前厂商已保存 Key'
   }
+  if ($('obEnvPathInline')) {
+    const envPath = lastOnboardingData?.envFile || (lastOnboardingData?.desktopMode ? 'data/studio.env' : '~/.dsh/.env')
+    $('obEnvPathInline').textContent = envPath
+  }
+  syncObGuide()
 }
 function syncObProxyBadge() {
   const prov = $('obProvider')?.value || 'deepseek'
@@ -9141,13 +9640,63 @@ async function fetchObModels({ btn, silent = false } = {}) {
   }
   return out
 }
-async function openOnboardingWizard() {
-  const mask = $('obMask')
-  if (!mask) return
+function obFormPayload() {
+  return {
+    provider: $('obProvider')?.value || 'deepseek',
+    api: $('obApi')?.value || '',
+    baseUrl: ($('obBaseUrl')?.value || '').trim(),
+    apiKey: ($('obApiKey')?.value || '').trim(),
+    model: ($('obModel')?.value || '').trim(),
+    reasoningEffort: ($('obReasoningEffort')?.value || '').trim(),
+    httpProxy: ($('obHttpProxy')?.value || '').trim(),
+    noProxy: ($('obNoProxy')?.value || '').trim(),
+  }
+}
+function showObTestResult(kind, text) {
+  const box = $('obTestRes')
+  if (!box) return
+  box.className = 'ob-test-res on' + (kind ? ' ' + kind : '')
+  box.textContent = text
+}
+function validateObKey(provider, apiKey) {
+  if (provider === 'ollama' || apiKey || obSavedMaskFor(provider)) return true
+  const ui = OB_PROVIDER_UI[provider] || OB_PROVIDER_UI.custom
+  showObTestResult('err', `✕ 还没有填写 API Key。请先按上方 3 步指引，从 ${ui.name} 官网复制一个密钥粘贴进来。`)
+  $('obApiKey')?.focus()
+  return false
+}
+async function refreshOnboardingSummary() {
   try {
     const r = await fetch('/concierge/onboarding')
     if (r.ok) lastOnboardingData = await r.json()
   } catch {}
+}
+function applyObProvider(prov) {
+  obFetchSeq++
+  const safeProv = OB_PRESET_HINTS[prov] ? prov : 'custom'
+  const h = OB_PRESET_HINTS[safeProv] || OB_PRESET_HINTS.custom
+  if ($('obProvider')) $('obProvider').value = safeProv
+  if ($('obApi')) $('obApi').value = h.api
+  if ($('obBaseUrl')) $('obBaseUrl').value = ''
+  if ($('obModel')) $('obModel').value = ''
+  if ($('obApiKey')) { $('obApiKey').value = ''; $('obApiKey').type = 'password' }
+  if ($('obEyeBtn')) $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW
+  renderObProviderGrid()
+  renderObModelPicker([], '')
+  const testRes = $('obTestRes')
+  if (testRes) { testRes.className = 'ob-test-res'; testRes.textContent = '' }
+  syncObPlaceholders()
+  syncObProxyBadge()
+  const adv = $('obAdvDetails')
+  if (adv && safeProv === 'custom') adv.open = true
+  if (safeProv === 'ollama' || obSavedMaskFor(safeProv)) {
+    void fetchObModels({ silent: true })
+  }
+}
+async function openOnboardingWizard() {
+  const mask = $('obMask')
+  if (!mask) return
+  await refreshOnboardingSummary()
   const ob = lastOnboardingData || { provider: 'deepseek', api: 'openai-completions', baseUrl: '', model: '', desktopMode: false }
   const provKey = OB_PRESET_HINTS[ob.provider] ? ob.provider : 'custom'
   if ($('obProvider')) $('obProvider').value = provKey
@@ -9166,6 +9715,8 @@ async function openOnboardingWizard() {
     || Boolean(ob.api && ob.api !== hInit.api)
     || Boolean((ob.httpProxy || '').trim() || (ob.noProxy || '').trim())
   if (adv) adv.open = hasAdv
+  renderObProviderGrid()
+  syncObPlaceholders()
   syncObProxyBadge()
   renderObModelPicker([], '')
   const testRes = $('obTestRes')
@@ -9174,32 +9725,34 @@ async function openOnboardingWizard() {
   if (reBtn) reBtn.style.display = 'none'
   const autoRow = $('obAutoRestartRow')
   if (autoRow) autoRow.hidden = !ob.desktopMode
-  const step1 = $('obStep1')
-  const step3 = $('obStep3')
-  if (step1) { step1.classList.toggle('done', Boolean(ob.configured)); step1.classList.toggle('on', !ob.configured) }
-  if (step3) { step3.classList.toggle('on', Boolean(ob.configured)) }
-  syncObPlaceholders()
   mask.classList.add('on')
-  setTimeout(() => $('obApiKey')?.focus(), 40)
+  // 已保存过密钥的厂商直接聚焦主按钮；新用户聚焦密钥输入框。
+  setTimeout(() => {
+    if (!obSavedMaskFor(provKey) && provKey !== 'ollama') $('obApiKey')?.focus()
+    else $('obSaveBtn')?.focus()
+  }, 40)
   // Auto-fetch available models in the background when the provider is already configured (or Ollama local).
-  if (ob.configured || ob.provider === 'ollama') {
+  if (ob.configured || ob.provider === 'ollama' || obSavedMaskFor(provKey)) {
     void fetchObModels({ silent: true })
   }
 }
-$('obProvider')?.addEventListener('change', () => {
-  obFetchSeq++
+$('obProvGrid')?.addEventListener('click', e => {
+  const card = e.target.closest('[data-ob-prov]')
+  if (!card) return
+  const prov = card.dataset.obProv || 'deepseek'
+  if (prov === ($('obProvider')?.value || '')) return
+  applyObProvider(prov)
+})
+$('obProvider')?.addEventListener('change', () => applyObProvider($('obProvider')?.value || 'deepseek'))
+$('obCopyKeyUrlBtn')?.addEventListener('click', async () => {
   const prov = $('obProvider')?.value || 'deepseek'
-  const h = OB_PRESET_HINTS[prov] || OB_PRESET_HINTS.custom
-  if ($('obApi')) $('obApi').value = h.api
-  if ($('obBaseUrl')) $('obBaseUrl').value = ''
-  if ($('obModel')) $('obModel').value = ''
-  renderObModelPicker([], '')
-  syncObPlaceholders()
-  syncObProxyBadge()
-  const adv = $('obAdvDetails')
-  if (adv && prov === 'custom') adv.open = true
-  if (prov === 'ollama') {
-    void fetchObModels({ silent: true })
+  const url = (OB_PROVIDER_UI[prov] || OB_PROVIDER_UI.custom).keyUrl || ''
+  if (!url) return
+  try {
+    await navigator.clipboard.writeText(url)
+    showToast('官网网址已复制：' + url, 'ok')
+  } catch {
+    showObTestResult('err', '复制失败，请手动在浏览器打开：' + url)
   }
 })
 $('obApi')?.addEventListener('change', () => {
@@ -9232,38 +9785,210 @@ $('obClose')?.addEventListener('click', closeOnboardingWizard)
 $('obMask')?.addEventListener('click', e => { if (e.target === $('obMask')) closeOnboardingWizard() })
 $('obPickWs')?.addEventListener('click', () => { closeOnboardingWizard(); void fbOpen(ws()?.dir || '') })
 $('obFetchModelsBtn')?.addEventListener('click', async e => {
+  const payload = obFormPayload()
+  if (!validateObKey(payload.provider, payload.apiKey)) return
   await fetchObModels({ btn: e.currentTarget, silent: false })
 })
 $('obTestBtn')?.addEventListener('click', async e => {
+  const payload = obFormPayload()
+  if (!validateObKey(payload.provider, payload.apiKey)) return
   await fetchObModels({ btn: e.currentTarget, silent: false })
 })
-$('obSaveBtn')?.addEventListener('click', async e => {
-  const btn = e.currentTarget
-  const out = await withBusy(btn, () => autoCall('/concierge/onboarding', {
-    provider: $('obProvider')?.value || 'deepseek',
-    api: $('obApi')?.value || '',
-    baseUrl: ($('obBaseUrl')?.value || '').trim(),
-    apiKey: ($('obApiKey')?.value || '').trim(),
-    model: ($('obModel')?.value || '').trim(),
-    reasoningEffort: ($('obReasoningEffort')?.value || '').trim(),
-    httpProxy: ($('obHttpProxy')?.value || '').trim(),
-    noProxy: ($('obNoProxy')?.value || '').trim(),
-  }))
-  if (out === undefined) return
-  if (out?.error) { showToast(out.error, 'err'); return }
+async function saveOnboardingConfig(btn) {
+  const out = await withBusy(btn, () => autoCall('/concierge/onboarding', obFormPayload()))
+  if (out === undefined) return null
+  if (out?.error) {
+    showObTestResult('err', '✕ ' + out.error)
+    showToast(out.error, 'err')
+    return null
+  }
   showToast(out.restartHint || 'API 配置已保存', 'ok')
-  const box = $('obTestRes')
-  if (box) { box.className = 'ob-test-res on ok'; box.textContent = '✓ ' + (out.restartHint || '配置已写入本地 .env') }
+  showObTestResult('ok', '✓ ' + (out.restartHint || '配置已保存'))
   const reBtn = $('obRestartBtn')
   if (reBtn && out.desktopMode) reBtn.style.display = 'inline-flex'
-  lastOnboardingData = null
+  if ($('obApiKey')) $('obApiKey').value = ''
+  await refreshOnboardingSummary()
+  renderObProviderGrid()
+  syncObPlaceholders()
+  syncObProxyBadge()
   void load(true)
   if (view === 'system') void renderSystem()
   if (out.desktopMode && $('obAutoRestart')?.checked) {
     await triggerEngineRestart(btn)
   }
+  return out
+}
+$('obSaveBtn')?.addEventListener('click', async e => {
+  const btn = e.currentTarget
+  const payload = obFormPayload()
+  if (!validateObKey(payload.provider, payload.apiKey)) return
+  showObTestResult('', '正在测试连接，通过后会自动保存配置…')
+  const test = await withBusy(btn, () => autoCall('/concierge/onboarding/test', payload))
+  if (test === undefined) return
+  if (test?.error) { showObTestResult('err', '✕ ' + test.error); return }
+  if (!test?.ok) {
+    showObTestResult('err', '✕ ' + (test?.detail || '连接测试未通过，请检查 Key 与网络后重试') +
+      '\n如果只想先把配置写入本机，可展开「高级设置」点「跳过测试直接保存」。')
+    return
+  }
+  renderObModelPicker(test.models || [], '')
+  showObTestResult('ok', '✓ 连接成功，正在保存配置…' + (test.detail ? `（${test.detail}）` : ''))
+  await saveOnboardingConfig(btn)
+})
+$('obSaveDirectBtn')?.addEventListener('click', async e => {
+  const payload = obFormPayload()
+  if (!validateObKey(payload.provider, payload.apiKey)) return
+  await saveOnboardingConfig(e.currentTarget)
+})
+$('obClearKeyBtn')?.addEventListener('click', async e => {
+  const btn = e.currentTarget
+  if (btn.disabled) return
+  const prov = $('obProvider')?.value || 'deepseek'
+  const ui = OB_PROVIDER_UI[prov] || OB_PROVIDER_UI.custom
+  const ok = await openModal({
+    title: `清除 ${ui.name} 已保存的 API Key？`,
+    message: '清除后只移除保存在本机的这一个厂商密钥，其他厂商的密钥不受影响；已有模型暂时无法使用，直到重新填写。',
+    okText: '确认清除',
+    danger: true,
+  })
+  if (!ok) return
+  const out = await withBusy(btn, () => autoCall('/concierge/onboarding', { provider: prov, clearApiKey: true }))
+  if (out === undefined) return
+  if (out?.error) { showToast(out.error, 'err'); return }
+  showToast(`已清除 ${ui.name} 的本地密钥`, 'ok')
+  showObTestResult('ok', `✓ 已清除 ${ui.name} 的本地 API Key`)
+  if ($('obApiKey')) $('obApiKey').value = ''
+  await refreshOnboardingSummary()
+  renderObProviderGrid()
+  syncObPlaceholders()
+  syncObProxyBadge()
+  if (view === 'system') void renderSystem()
 })
 $('obRestartBtn')?.addEventListener('click', e => void triggerEngineRestart(e.currentTarget))
+
+// ── 首次启动 3 步新手引导（是什么 → 怎么用 → 立即去配置 API Key / 先看界面）──
+let guideStep = 0
+let guideOpen = false
+let guideAutoChecked = false
+const GUIDE_PAGES = [
+  {
+    title: '欢迎使用 Superagent Studio',
+    sub: '你电脑上的 AI 协作助手，30 秒了解它能帮你做什么',
+    html: `<div class="guide-hero">
+        <div class="guide-hero-ic">✦</div>
+        <p>Superagent Studio 是你电脑上的 AI 协作助手，可以直接帮你读文件夹、写方案、做 PPT、整理资料。</p>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-card"><b>📂 会读你的文件</b><span>把文件夹交给它，帮你梳理目录、总结文档、找重点。</span></div>
+        <div class="guide-card"><b>📝 帮你出成果</b><span>起草方案、周报、PPT 大纲，右侧可以直接预览。</span></div>
+        <div class="guide-card"><b>🛡 改文件可撤回</b><span>每次改动都能先看差异，不满意可一键撤回。</span></div>
+      </div>
+      <div class="guide-note">所有对话与数据都保存在你自己的电脑上。</div>`,
+  },
+  {
+    title: '3 步就能开始用',
+    sub: '像聊天一样提需求，剩下的交给助手',
+    html: `<ol class="guide-steps-big">
+        <li><b>接入一个 AI 模型</b><span>打开左侧「设置 → 模型设置」，粘贴一次 API Key 即可（推荐 DeepSeek，2 分钟拿到）。</span></li>
+        <li><b>用大白话提需求</b><span>在输入框直接说你想做什么，或点击空页面上的示例卡片。</span></li>
+        <li><b>看结果、可撤回</b><span>生成的文档可在右侧画布预览；文件改动前可先「查看改动」，不满意可一键撤回。</span></li>
+      </ol>`,
+  },
+  {
+    title: '准备好开始了吗？',
+    sub: '推荐先用 DeepSeek，注册后按 3 步指引即可拿到 API Key',
+    html: `<div class="guide-start">
+        <div class="guide-start-card"><b>还没有接入 AI 模型？</b><span>推荐 DeepSeek，国内直连、按量付费，先充几元就能用很久。</span></div>
+        <div class="guide-start-card"><b>想先熟悉一下界面？</b><span>可以先看看示例卡片和知识库；随时可在左侧「引导」或「设置」里重新打开本引导。</span></div>
+      </div>`,
+  },
+]
+function paintBeginnerGuide() {
+  const page = GUIDE_PAGES[guideStep] || GUIDE_PAGES[0]
+  if ($('guideHeading')) $('guideHeading').textContent = page.title
+  if ($('guideSub')) $('guideSub').textContent = page.sub
+  if ($('guideBody')) $('guideBody').innerHTML = page.html
+  document.querySelectorAll('#guideDots .guide-dot').forEach(el => {
+    const i = Number(el.dataset.gstep)
+    el.classList.toggle('on', i === guideStep)
+    el.classList.toggle('done', i < guideStep)
+  })
+  const foot = $('guideFoot')
+  if (!foot) return
+  if (guideStep >= GUIDE_PAGES.length - 1) {
+    foot.innerHTML = `<button type="button" class="mini" data-guide-act="prev">← 上一步</button>
+      <button type="button" data-guide-act="explore">先看看界面</button>
+      <button type="button" class="primary" data-guide-act="config">⚡ 去配置 AI 模型（推荐 DeepSeek）</button>`
+  } else {
+    foot.innerHTML = `<button type="button" data-guide-act="skip">跳过引导</button>
+      <button type="button" class="primary" data-guide-act="next">下一步 →</button>`
+  }
+}
+function markGuideDone() {
+  onboardingDonePref = true
+  try { localStorage.setItem('concierge-onboarding-done', '1') } catch {}
+  if (typeof savePrefsToServer === 'function') savePrefsToServer({ onboardingDone: true })
+}
+function openBeginnerGuide(step = 0) {
+  const mask = $('guideMask')
+  if (!mask) return
+  guideStep = Math.max(0, Math.min(GUIDE_PAGES.length - 1, Number(step) || 0))
+  guideOpen = true
+  paintBeginnerGuide()
+  mask.classList.add('on')
+}
+function closeBeginnerGuide(markDone = true) {
+  $('guideMask')?.classList.remove('on')
+  guideOpen = false
+  if (markDone) markGuideDone()
+}
+function maybeOpenBeginnerGuide() {
+  if (guideAutoChecked || guideOpen) return
+  if (!state || !state.ready) return
+  guideAutoChecked = true
+  if (state.prefs && state.prefs.onboardingDone === true) onboardingDonePref = true
+  const hasHistory = ((state.sent?.length || 0) + (state.replies?.length || 0) + (state.tickets?.length || 0)) > 0
+    || (state.workspaces?.length || 0) > 1
+  if (onboardingDonePref || state.ready.apiConfigured === true || hasHistory) {
+    if (!onboardingDonePref && (state.ready.apiConfigured === true || hasHistory)) markGuideDone()
+    return
+  }
+  setTimeout(() => { if (!guideOpen && !onboardingDonePref) openBeginnerGuide(0) }, 320)
+}
+$('railGuide')?.addEventListener('click', () => openBeginnerGuide(0))
+$('sysGuideBtn')?.addEventListener('click', () => openBeginnerGuide(0))
+$('guideClose')?.addEventListener('click', () => closeBeginnerGuide(true))
+$('guideMask')?.addEventListener('click', e => { if (e.target === $('guideMask')) closeBeginnerGuide(true) })
+$('guideDots')?.addEventListener('click', e => {
+  const dot = e.target.closest('[data-gstep]')
+  if (!dot) return
+  guideStep = Number(dot.dataset.gstep) || 0
+  paintBeginnerGuide()
+})
+$('guideFoot')?.addEventListener('click', e => {
+  const btn = e.target.closest('[data-guide-act]')
+  if (!btn) return
+  const act = btn.dataset.guideAct
+  if (act === 'next') { guideStep = Math.min(GUIDE_PAGES.length - 1, guideStep + 1); paintBeginnerGuide(); return }
+  if (act === 'prev') { guideStep = Math.max(0, guideStep - 1); paintBeginnerGuide(); return }
+  if (act === 'skip' || act === 'explore') { closeBeginnerGuide(true); return }
+  if (act === 'config') { closeBeginnerGuide(true); void openOnboardingWizard(); return }
+})
+
+// ── 窄屏温和提示（<640px 建议使用电脑端，可记住选择）──
+function paintNarrowBanner() {
+  const bar = $('narrowBanner')
+  if (!bar) return
+  const narrow = window.innerWidth < 640
+  bar.hidden = !(narrow && !narrowWarnDismissed)
+}
+$('narrowBannerClose')?.addEventListener('click', () => {
+  narrowWarnDismissed = true
+  try { localStorage.setItem('concierge-narrow-dismissed', '1') } catch {}
+  if (typeof savePrefsToServer === 'function') savePrefsToServer({ narrowWarnDismissed: true })
+  paintNarrowBanner()
+})
+window.addEventListener('resize', () => { if (typeof paintNarrowBanner === 'function') paintNarrowBanner() })
 // ── 上下文工程工作台（@文件挂载 / 仓库压缩打包 / Token 预算体检，三状态彻底解耦 + 服务端搜索 + IME 安全）──
 let attachedContextFiles = []
 let attachedFileMode = 'full'
@@ -9461,11 +10186,11 @@ function paintContextWorkbench() {
       <div class="dnote">
         1. 需要助手看具体文件时，在聊天框输入 <code>@文件名</code> 或使用「精简结构」，省空间且更聚焦。<br>
         2. 常用偏好放进「长期记忆 → 置顶」，每次对话都会自动生效。<br>
-        3. 当前对话容量超过 70% 时，点下方「归档本轮并新开」带着摘要继续下一轮。
+        3. 当前对话容量超过 70% 时，可以点下方「开启新对话」带着摘要继续聊。
       </div>
       <div class="sys-actions">
         <button class="mini" data-ctx-act="goto-memory">管理长期记忆</button>
-        <button class="mini brand" data-ctx-act="goto-archive">归档本轮并新开</button>
+        <button class="mini brand" data-ctx-act="goto-archive">开启新对话</button>
       </div>
     </div>`
 }
@@ -10275,7 +11000,7 @@ $('lightboxMask')?.addEventListener('click', e => {
 })
 // ── 系统桌面通知（后台任务完成 / 失败 / 等你回答时自动弹出原生通知，点击直达对应任务）──
 const NOTIFY_PREF_KEY = 'concierge-desktop-notify'
-const BASE_DOC_TITLE = 'Superagent Studio · 对话式工程工作台'
+const BASE_DOC_TITLE = 'Superagent Studio · AI 协作助手'
 let notifySeeded = false
 const prevTicketStages = new Map()
 let notifyPermRequested = false
@@ -10440,6 +11165,13 @@ function tickLiveClocks() {
       const m = liveActivity.master
       const hasContent = Boolean(m && m.status === 'running' && ((m.thinking && m.thinking.trim()) || (m.draft && m.draft.trim()) || (m.tools && m.tools.length)))
       hint.hidden = hasContent || secs < 18
+      const stage = secs >= 45 ? 'long' : 'short'
+      if (hint.dataset.stage !== stage) {
+        hint.dataset.stage = stage
+        hint.innerHTML = stage === 'long'
+          ? '等待有点久，可能是网络较慢或模型配置有问题。 <button type="button" class="mini" data-open-onboarding="1">去检查模型配置</button>'
+          : '模型正在理解你的需求，请稍候…'
+      }
     }
   }
   for (const durEl of stream.querySelectorAll('.card[data-ticket] .dur.on[data-since]')) {
@@ -10519,13 +11251,17 @@ function paintLiveFeedback() {
       bodyHtml = `<div class="live-snip">${esc(m.snippet)}</div>`
     }
     const hintHidden = hasDetails || secs < 18
+    const longWait = secs >= 45
+    const waitHintHtml = longWait
+      ? '等待有点久，可能是网络较慢或模型配置有问题。 <button type="button" class="mini" data-open-onboarding="1">去检查模型配置</button>'
+      : '模型正在理解你的需求，请稍候…'
     el.innerHTML = `<div class="live-head">
       <span class="pulse-s"></span>
       <span class="live-phase">${esc(phaseBadge)}</span>
       <span class="live-action">${esc(action)}</span>
       <span class="live-elapsed">${esc(formatLiveElapsed(secs))}</span>
       ${toggleHtml}
-    </div>${bodyHtml}<div class="live-wait-hint"${hintHidden ? ' hidden' : ''}>模型正在处理上下文或排队中，思考过程将实时显示…</div>`
+    </div>${bodyHtml}<div class="live-wait-hint" data-stage="${longWait ? 'long' : 'short'}"${hintHidden ? ' hidden' : ''}>${waitHintHtml}</div>`
 
     const nextBody = el.querySelector('.live-think-body')
     if (nextBody) {
@@ -10721,7 +11457,7 @@ input.addEventListener('input', () => {
   }
   sendBtn.disabled = input.value.trim().length === 0 && (!Array.isArray(pendingAttachments) || pendingAttachments.length === 0);
   const ms = mentionsOf(input.value);
-  const hint = ms.length > 1 ? `@${ms.length} 人 → 会开 ${ms.length} 张票，按顺序一张张跑` : '';
+  const hint = ms.length > 1 ? `@${ms.length} 人 → 会拆成 ${ms.length} 个任务，按顺序逐个处理` : '';
   counter.textContent = hint || (input.value.length > 3600 ? input.value.length + ' / 4000' : '');
   if (hint) counter.style.color = 'var(--warn)'; else counter.style.color = '';
   atUpdate();

@@ -68,7 +68,7 @@ const html = [
   '<head>',
   '<meta charset="utf-8">',
   '<meta name="viewport" content="width=device-width, initial-scale=1">',
-  '<title>Superagent Studio · 对话式工程工作台</title>',
+  '<title>Superagent Studio · AI 协作助手</title>',
   '<style id="studio-design-system">',
   mergedCss,
   '</style>',

@@ -393,6 +393,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/concierge-panel/roundtables.ts`, `verify.ts`, `worktree.ts` | Deterministic channel memory and multi-role roundtables, ticket session inspection/non-git rollback/automated verification (`/verify`, `/diff`), and per-ticket git worktree prepare/integration/PR/rollback routes |
 | `src/concierge-panel/schedules.ts`, `feeds.ts`, `kb.ts` | Scheduled triggers and missed-history queue, RSS/CVE/KEV/OSV/probe feeds, and memory/SQLite FTS5 knowledge base/context-packing routes |
 | `src/concierge-panel/archive.ts`, `live.ts`, `system.ts`, `send.ts` | Store save/archiving/cross-generation search, state projection/SSE live activity streaming/backfill/ticket queries, operational controls (`/stop`, `/answer`, `/system`, `/executor/*`), and `/concierge/send` dispatch |
+| `src/concierge-panel/backup.ts` | Data location info, startup rolling local backups (seven kept, secrets excluded), manual snapshots, and full JSON export/restore of workspaces, roles, knowledge base, long-term memory and global rules |
 | `src/sources/chat.ts` | The Chat kind and plugin entry, exported as `./chat-watch`: a local conversation directory (one `inbox.jsonl` of person messages, one `outbox.jsonl` of replies) as the Source of requests, for a deployment that names no GitHub Source. It subscribes Tickets without ever making one follow a Thread, because a conversation never closes |
 | `src/client/concierge.tsx` | The client-side re-export of the Concierge panel, so the DSH client mounts one implementation |
 | `src/client/concierge-full.tsx` | The Concierge panel inside DeepSeek Harness: the conversations on the left, the tickets they dispatched beside them, styled with the host's own tokens |
@@ -457,6 +458,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/concierge-lanes.spec.ts` | The "needs a person" group as drawn: every row while it is small, the surplus behind a footer past the window, a heading that counts all of them, and a question sorted ahead of finished work |
 | `tests/concierge-security.spec.ts` | Same-origin / CSRF guards, body limits, hex colour sanitization, `/concierge/answer` sender and conversation routing, and sanitized command-probe environments |
 | `tests/concierge-panel-routes.spec.ts` | Exact route registration inventory, clean route unregistration on fiber disposal, and entry-module exports of the Concierge host plugin |
+| `tests/concierge-ux-backup.spec.ts` | Beginner-friendliness backend contracts: empty API Key refusal, per-provider saved key masks and `clearApiKey`, Chinese upstream error mapping, UI prefs whitelist, rolling backups that keep seven snapshots without secrets, and full export/restore with a pre-restore safety backup |
 | `tests/concierge-automation.spec.ts` | `dailyAt` schedule due checks, probe cooldowns, independent-probe firing and partial recovery receipts, failure backfill, multi-workspace epoch sync on archive, and `task_replies` filtering |
 | `tests/attention-options.spec.ts` | Suggested answers on a question for a person: the choices stay on the question, a malformed set is refused (one option, two recommended), a different set is a different question, and repeating the same set keeps its id |
 | `tests/health.spec.ts` | One health entry per part, each cleared by its own next success |
@@ -657,4 +659,3 @@ Point `DSH_HOME` at a temporary directory and create a new profile there. Copy t
 
 - Trust: which Trigger fields are trusted, such as the Source's actor and Thread membership, and which are not, such as the body and quotes.
 - Deployment isolation: the agent's profile on its own pinned DeepSeek Harness installation, so upgrading DeepSeek Harness elsewhere does not break it.
-

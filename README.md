@@ -1,5 +1,19 @@
 # dsh-superagent-concierge
 
+## 给普通用户：5 分钟上手（绿色免安装桌面版）
+
+不需要懂代码、不需要安装 Node 或任何环境，下载解压后双击即可使用：
+
+1. **下载并解压**：下载 `Superagent-Studio-win-x64-portable.zip`（Linux 用 `.tar.gz`），**先把整个压缩包解压到一个普通文件夹**（例如 `D:\Superagent-Studio`），不要在压缩包里直接双击运行。
+2. **双击启动**：打开解压后的文件夹，双击 `superagent-studio.exe`（Linux 为 `superagent-studio`）。如果 Windows 提示「已保护你的电脑」，点「更多信息 → 仍要运行」。
+3. **跟着 3 步新手引导走**：第一次打开会看到「这是什么 → 3 步怎么用 → 立即开始」的简要引导。
+4. **接入 AI 模型**：点「去配置 AI 模型」，推荐选择 DeepSeek（新手推荐）——按界面里的「3 步拿 Key」指引，到官网注册并复制 API Key，粘贴后点「测试并保存」即可开始对话。
+5. **开始使用**：在输入框用大白话提需求（写方案、做 PPT、总结文档、整理资料），生成的文档可在右侧直接预览；改错的文件可以「查看改动 / 一键撤回」。
+
+更详细的小白图文说明（解压、SmartScreen、拿 Key、备份、更新、常见问题）见 **[小白使用说明](docs/013-beginner-guide.md)**；随压缩包附带的纯文本速查版见 **[desktop/使用说明.txt](desktop/使用说明.txt)**。
+
+> 数据安全提醒：你的对话、记忆、知识库和设置都保存在解压目录的 `data/` 文件夹里；API Key 以明文保存在 `data/studio.env`。**换电脑请复制整个 `data/` 文件夹，切勿把 `data/` 或 `studio.env` 发给别人。**
+
 > **Research prototype for reference only, not an official DeepSeek product.** This code grew out of our team's day-to-day development work, with much of the engineering done by coding agents. Treat it as research code, not production-ready software. It may still contain bugs, and its coding style and engineering practices may be inconsistent. Review and adapt it before using it in your own environment.
 >
 > This is a fork of the upstream `dsh-superagent` bundle: it replaces the GitHub entry with a chat one, described in **What this fork adds** below. Everything upstream documents about the design still applies.

@@ -166,6 +166,19 @@ writeFileSync(join(outDir, 'manifest.json'), JSON.stringify({
 if (portableOut) {
   mkdirSync(join(portableOut, 'data'), { recursive: true })
   writeFileSync(join(portableOut, 'portable.flag'), 'portable=1\n', 'utf8')
+  // Ship beginner-friendly guides next to the executable so the zip is usable without the repo.
+  const guideSources = [
+    [join(ROOT, 'desktop', '使用说明.txt'), join(portableOut, '使用说明.txt')],
+    [join(ROOT, 'docs', '013-beginner-guide.md'), join(portableOut, '详细使用说明.md')],
+  ]
+  for (const [src, dest] of guideSources) {
+    if (existsSync(src)) {
+      cpSync(src, dest)
+      console.log(`[pack-runtime] Bundled beginner guide: ${dest}`)
+    } else {
+      console.log(`[pack-runtime] Note: beginner guide not found at ${src}; skipping.`)
+    }
+  }
   const binName = process.platform === 'win32' ? 'superagent-studio.exe' : 'superagent-studio'
   const cargoTargetDir = process.env.CARGO_TARGET_DIR?.trim()
   const binSrc = explicitBin

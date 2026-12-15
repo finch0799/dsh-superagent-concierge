@@ -601,7 +601,7 @@ async function main() {
   if (!runner) {
     console.error('SUPERAGENT_ERROR ' + JSON.stringify({
       code: 'DSH_NOT_FOUND',
-      message: '未找到 DSH 运行宿主（@deepseek-ai/dsh）。请使用内置 DSH 的完整绿色版压缩包，或先安装 @deepseek-ai/dsh。',
+      message: '未找到 DSH 运行宿主（@deepseek-ai/dsh）。请确认下载的是完整的绿色版压缩包并已全部解压（不要只复制 exe），或检查杀毒软件是否拦截了 runtime 文件夹。',
       dataDir,
     }))
     process.exit(12)
@@ -713,7 +713,7 @@ async function main() {
       const snippet = tailLines.slice(-10).join('\n')
       console.error('SUPERAGENT_ERROR ' + JSON.stringify({
         code: 'ENGINE_EXITED',
-        message: `引擎提前退出（exit ${code ?? -1}）。\n日志文件：${logFile}${snippet ? '\n\n最近输出：\n' + snippet : ''}`,
+        message: `引擎提前退出（exit ${code ?? -1}）。常见原因：压缩包未完整解压、被杀毒软件拦截，或端口被占用。\n日志文件：${logFile}${snippet ? '\n\n最近输出：\n' + snippet : ''}`,
         dataDir,
         logFile,
       }))
@@ -788,7 +788,7 @@ async function main() {
       const snippet = tailLines.slice(-8).join('\n')
       console.error('SUPERAGENT_ERROR ' + JSON.stringify({
         code: 'BOOT_TIMEOUT',
-        message: `引擎未能在 60 秒内于 ${targetUrl} 就绪。\n日志文件：${logFile}${snippet ? '\n\n最近输出：\n' + snippet : ''}`,
+        message: `引擎未能在 60 秒内于 ${targetUrl} 就绪。首次启动可能较慢，可稍等后重试；若仍失败请检查是否被杀毒软件拦截或端口被占用。\n日志文件：${logFile}${snippet ? '\n\n最近输出：\n' + snippet : ''}`,
         dataDir,
         logFile,
       }))
