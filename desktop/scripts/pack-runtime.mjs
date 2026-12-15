@@ -9,6 +9,8 @@
  *   <dir>/
  *     superagent-studio(.exe)   (copied when --bin is passed or target/release binary exists)
  *     portable.flag             (activates self-contained <dir>/data/ storage — zero conflict with ~/.dsh)
+ *     LICENSE                   (project MIT license and upstream attribution)
+ *     THIRD_PARTY_NOTICES.txt   (bundled third-party open-source notices)
  *     data/                     (chat history, SQLite, memory, .env, isolated DSH_HOME live here)
  *     runtime/
  *       node(.exe)              (bundled Node 24+ with built-in node:sqlite)
@@ -187,6 +189,13 @@ if (portableOut) {
     console.log(`[pack-runtime] Bundled beginner guide images: ${imagesDest}`)
   } else {
     console.log(`[pack-runtime] Note: beginner guide images not found at ${guideImageDir}; skipping.`)
+  }
+  // Ship the project license and third-party notices with every portable package.
+  for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {
+    const src = join(ROOT, name)
+    if (!existsSync(src)) throw new Error(`Missing ${name} at ${src}; refusing to assemble a portable package without it.`)
+    cpSync(src, join(portableOut, name))
+    console.log(`[pack-runtime] Bundled legal notice: ${join(portableOut, name)}`)
   }
   const binName = process.platform === 'win32' ? 'superagent-studio.exe' : 'superagent-studio'
   const cargoTargetDir = process.env.CARGO_TARGET_DIR?.trim()

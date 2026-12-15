@@ -2,6 +2,13 @@ node_modules/
 lib/
 .artifacts/
 .env
+.env.*
+.credentials*
+studio.env
+data/
+debug.log
+*.log
+*.sqlite*
 coverage/
 .dsh/
 # Packed bundle artifacts: `pnpm pack` writes these at the repository root, and shipping one in git makes

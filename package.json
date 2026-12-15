@@ -1,7 +1,12 @@
 {
   "name": "dsh-superagent-concierge",
-  "author": "DeepSeek Harness Team <team@dsh.dev>",
+  "author": "finch0799 <189530891+finch0799@users.noreply.github.com>",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/finch0799/dsh-superagent-concierge.git"
+  },
+  "homepage": "https://github.com/finch0799/dsh-superagent-concierge",
   "version": "0.1.0",
   "private": false,
   "description": "A proactive agent for one GitHub repository, as a DSH (DeepSeek Harness) bundle: it listens to GitHub and optionally Feishu, evaluates requests under a Policy, turns authorized ones into Tickets, and executes each in its own DSH Session.",
@@ -29,6 +34,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.txt",
     "prompts",
     "skills"
   ],
@@ -135,4 +142,3 @@
     "@deepseek-ai/dsh-subprocess": "0.2.2-rc.5"
   }
 }
-

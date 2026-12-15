@@ -746,12 +746,12 @@ prompt = inputTokens + (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0)
 
 | 轮次 | 主题 | 原始文件 |
 | --- | --- | --- |
-| 1 | 前提纠正：只有「少注入 / 换会话」两个方向吗 | `G:\vibe\dsh-workspace\tools\ego-gemini\dialog.json`（`R1-前提纠正`） |
+| 1 | 前提纠正：只有「少注入 / 换会话」两个方向吗 | 本地评审记录（未随仓库发布，标注 `R1-前提纠正`） |
 | 2 | 可执行设计：少量注入 / 排空状态机 / 计量算法 | 同上（`R2-可执行设计`） |
 | 3 | 对抗审查：18 个月后失败复盘 | 同上（`R3-对抗审查`） |
 | 4 | 收敛规格 | **失败**（模型回了拒答），由 6.1–6.5 的表格替代 |
 | 5 | 假设审计：哪条假设为假会让方案失效 | 同上（`R5-假设审计`） |
-| 6 | 规格挑刺：代际隔离、FROZEN、批量陷阱、排序 | `G:\vibe\dsh-workspace\tools\ego-gemini\review.json` |
+| 6 | 规格挑刺：代际隔离、FROZEN、批量陷阱、排序 | 本地评审记录（未随仓库发布） |
 
 其中第 6 轮的四条结论被直接采纳：代际隔离（6.2）、FROZEN 而非只拒派单（6.4）、
 批量必须在投递队列之外（6.5）、**排序改为 Z2 先于 Z1**（6.1 先于 6.2）。
@@ -760,7 +760,7 @@ prompt = inputTokens + (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0)
 
 实现阶段的复审改用 **Antigravity CLI（`agy`）**，因为它能直接读仓库、grep、核对
 `node_modules` 里的 DSH 契约——网页版 Gemini 拿不到这些。两轮都用 `gemini-4-carbon-high` + `effort high`，
-原始提示词落在 `.dsh/agy-review-1.md` 与 `.dsh/agy-review-2.md`。
+原始提示词保存在本地评审记录中（未随仓库发布）。
 
 **这两轮的价值不在"同意我"，而在抓出了我自己造的 bug，而且两次都是同一类错误。**
 

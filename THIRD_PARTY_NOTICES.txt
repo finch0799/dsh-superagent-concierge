@@ -1,0 +1,63 @@
+Superagent Studio / dsh-superagent-concierge
+Third-Party Notices
+===================
+
+Project license
+---------------
+
+Superagent Studio (dsh-superagent-concierge) is licensed under the MIT License.
+Copyright (c) 2026 finch0799.
+
+This project is a fork of the upstream `dsh-superagent` project,
+Copyright (c) 2026 DeepSeek Harness Team, licensed under the MIT License.
+The full project license text is in the `LICENSE` file next to this notice.
+
+Bundled and runtime third-party components
+------------------------------------------
+
+The portable desktop package bundles the following open-source components.
+Each component remains under its own license; copyright and full license
+texts are available in the component's package directory (for example under
+`runtime/node_modules` and `runtime/dsh/node_modules`) and upstream projects.
+
+- Node.js 24
+  License: MIT
+  Project: https://github.com/nodejs/node
+  Bundled as the `node` / `node.exe` runtime executable.
+
+- DeepSeek Harness (`@deepseek-ai/dsh` and related `@deepseek-ai/*` packages)
+  License: MIT
+  Bundled under `runtime/dsh/` and `runtime/bundle/node_modules/`.
+
+- Tauri v2 (`tauri`, `tauri-build`, `tauri-plugin-opener`,
+  `tauri-plugin-single-instance`)
+  License: MIT OR Apache-2.0
+  Project: https://github.com/tauri-apps/tauri
+  Compiled into the `superagent-studio` desktop executable.
+
+- WRY and Tao (Tauri webview and windowing libraries)
+  License: MIT OR Apache-2.0
+  Project: https://github.com/tauri-apps/wry and https://github.com/tauri-apps/tao
+
+- Serde and serde_json (Rust serialization libraries)
+  License: MIT OR Apache-2.0
+  Project: https://github.com/serde-rs/serde and https://github.com/serde-rs/json
+
+- proper-lockfile
+  License: MIT
+  Project: https://github.com/moxystudio/node-proper-lockfile
+
+- Zod
+  License: MIT
+  Project: https://github.com/colinhacks/zod
+
+Platform webview runtime
+------------------------
+
+The desktop application uses the operating system's webview rather than
+bundling one: Microsoft Edge WebView2 on Windows (Microsoft terms) and
+WebKitGTK on Linux (LGPL-2.0-or-later and related licenses). These system
+components are covered by their own licenses.
+
+Source code of the above components and their transitive dependencies is
+available from the upstream projects listed in their package metadata.
