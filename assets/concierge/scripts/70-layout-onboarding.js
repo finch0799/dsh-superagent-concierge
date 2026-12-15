@@ -189,7 +189,7 @@ const OB_PROVIDER_UI = {
   anthropic: {
     name: 'Claude',
     badge: '',
-    desc: 'Anthropic · 长文写作 · 需要网络代理',
+    desc: '长文写作 · 需要网络代理',
     keyUrl: 'https://console.anthropic.com/settings/keys',
     keyPh: 'sk-ant-...',
     steps: ['打开 Anthropic Console 并登录', '进入 Settings → API Keys，点击「Create Key」', '复制密钥粘贴到下方；如访问缓慢，请在高级设置填写本地代理'],
@@ -198,7 +198,7 @@ const OB_PROVIDER_UI = {
   google: {
     name: 'Gemini',
     badge: '',
-    desc: 'Google · 多模态 · 需要网络代理',
+    desc: '多模态 · 需要网络代理',
     keyUrl: 'https://aistudio.google.com/app/apikey',
     keyPh: 'AIza...',
     steps: ['打开 Google AI Studio 并登录', '点击「Get API key」并创建密钥', '复制密钥粘贴到下方；如访问缓慢，请在高级设置填写本地代理'],
@@ -216,7 +216,7 @@ const OB_PROVIDER_UI = {
   ollama: {
     name: '本地 Ollama',
     badge: '免 Key · 离线',
-    desc: '在自己电脑上运行模型，不上传数据',
+    desc: '本地运行 · 不上传数据',
     keyUrl: 'https://ollama.com/download',
     keyPh: '本地 Ollama 可留空',
     steps: ['先在电脑上安装并启动 Ollama', '在终端执行一次 ollama pull qwen2.5:7b 下载模型', '回到这里点击「测试并保存」，无需填写 API Key'],
@@ -234,7 +234,7 @@ const OB_PROVIDER_UI = {
   custom: {
     name: '其他兼容服务',
     badge: '',
-    desc: 'OneAPI / NewAPI / 自建网关等',
+    desc: 'OneAPI / NewAPI 等网关',
     keyUrl: '',
     keyPh: 'sk-...',
     steps: ['在你的模型服务商控制台创建 API Key', '复制密钥并粘贴到下方', '展开「高级设置」填写接口地址（通常以 /v1 结尾）与接口协议'],
