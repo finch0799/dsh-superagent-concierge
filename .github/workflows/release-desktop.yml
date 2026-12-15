@@ -107,6 +107,7 @@ jobs:
               Superagent-Studio-win-x64/portable.flag `
               Superagent-Studio-win-x64/使用说明.txt `
               Superagent-Studio-win-x64/详细使用说明.md `
+              Superagent-Studio-win-x64/images `
               Superagent-Studio-win-x64/runtime
             if ($LASTEXITCODE -ne 0) { throw "tar.exe failed with exit code $LASTEXITCODE" }
           } finally {
@@ -128,6 +129,7 @@ jobs:
             Superagent-Studio-linux-x64/portable.flag \
             Superagent-Studio-linux-x64/使用说明.txt \
             Superagent-Studio-linux-x64/详细使用说明.md \
+            Superagent-Studio-linux-x64/images \
             Superagent-Studio-linux-x64/runtime
           sha256sum "${{ matrix.archive }}" > "${{ matrix.archive }}.sha256"
           cat "${{ matrix.archive }}.sha256"

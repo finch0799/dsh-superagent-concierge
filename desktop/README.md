@@ -6,6 +6,9 @@
 Superagent-Studio-win-x64/          # （Linux 为 Superagent-Studio-linux-x64/）
 ├── superagent-studio.exe           # 双击直接运行（Linux 为 ./superagent-studio）
 ├── portable.flag                   # 启用绿色便携模式：所有数据固定存在同级 data/
+├── 使用说明.txt                     # 纯文本速查版使用说明
+├── 详细使用说明.md                  # 带真机截图的新手使用说明
+├── images/beginner-guide/          # 详细使用说明引用的界面截图
 ├── data/                           # 聊天记录、记忆、提示词、工作履历、.env、SQLite 都在这
 └── runtime/
     ├── node.exe                    # 内置便携 Node 24（自带 node:sqlite，零 C++ 依赖）

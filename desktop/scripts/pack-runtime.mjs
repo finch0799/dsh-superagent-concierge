@@ -179,6 +179,15 @@ if (portableOut) {
       console.log(`[pack-runtime] Note: beginner guide not found at ${src}; skipping.`)
     }
   }
+  // Screenshots referenced by `详细使用说明.md` keep the same relative path (`images/beginner-guide/...`) inside the zip.
+  const guideImageDir = join(ROOT, 'docs', 'images', 'beginner-guide')
+  if (existsSync(guideImageDir)) {
+    const imagesDest = join(portableOut, 'images', 'beginner-guide')
+    cpSync(guideImageDir, imagesDest, { recursive: true })
+    console.log(`[pack-runtime] Bundled beginner guide images: ${imagesDest}`)
+  } else {
+    console.log(`[pack-runtime] Note: beginner guide images not found at ${guideImageDir}; skipping.`)
+  }
   const binName = process.platform === 'win32' ? 'superagent-studio.exe' : 'superagent-studio'
   const cargoTargetDir = process.env.CARGO_TARGET_DIR?.trim()
   const binSrc = explicitBin
