@@ -100,13 +100,31 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Push-Location desktop/dist
           try {
-            # Pass only the ASCII directory name: Windows tar.exe receives argv in the ANSI code page,
-            # so non-ASCII filenames (使用说明.txt, 详细使用说明.md) on the command line get mangled.
-            & tar.exe -a -c -f "../../${{ matrix.archive }}" `
-              --exclude="Superagent-Studio-win-x64/data" `
-              --exclude="Superagent-Studio-win-x64/data/*" `
-              Superagent-Studio-win-x64
-            if ($LASTEXITCODE -ne 0) { throw "tar.exe failed with exit code $LASTEXITCODE" }
+            # Never ship local runtime data/ in the portable archive.
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue Superagent-Studio-win-x64/data
+
+            # Windows' bundled bsdtar crashes (0xC0000005) on non-ASCII entry names on English
+            # runners. Use 7-Zip with forced UTF-8 zip names instead; fall back to .NET if 7z is absent.
+            $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
+            if (-not $sevenZip) {
+              $candidate = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+              if (Test-Path $candidate) { $sevenZip = $candidate }
+            }
+
+            $archive = "../../${{ matrix.archive }}"
+            if ($sevenZip) {
+              & $sevenZip a -tzip -mcu=on $archive Superagent-Studio-win-x64
+              if ($LASTEXITCODE -ne 0) { throw "7z.exe failed with exit code $LASTEXITCODE" }
+            } else {
+              Add-Type -AssemblyName System.IO.Compression.FileSystem
+              Remove-Item -Force -ErrorAction SilentlyContinue $archive
+              [System.IO.Compression.ZipFile]::CreateFromDirectory(
+                (Resolve-Path 'Superagent-Studio-win-x64').Path,
+                $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($archive),
+                [System.IO.Compression.CompressionLevel]::Optimal,
+                $true
+              )
+            }
           } finally {
             Pop-Location
           }
