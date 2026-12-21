@@ -1,5 +1,9 @@
 # dsh-superagent-concierge
 
+**语言 / Language：** **简体中文** | [English](README.en.md)
+
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 ## 给普通用户：5 分钟上手（绿色免安装桌面版）
 
 不需要懂代码、不需要安装 Node 或任何环境，下载解压后双击即可使用：
