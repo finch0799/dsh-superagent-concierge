@@ -12,7 +12,7 @@
  *  - Passes `--no-open` to DSH and polls `/concierge` every 80ms for instant window reveal
  */
 import { createHash } from 'node:crypto'
-import { createWriteStream, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createWriteStream, cpSync, existsSync, fstatSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
@@ -771,15 +771,13 @@ async function main() {
     if (!exited) {
       try {
         if (process.platform === 'win32' && child.pid) {
-          // Give DSH a brief grace window (e.g. if `/concierge/system/restart` triggered in-process shutdown) before hard kill.
-          try { child.kill('SIGTERM') } catch { /* ignore */ }
-          setTimeout(() => {
-            if (!exited && child.pid) {
-              try {
-                spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 3000 })
-              } catch { /* ignore */ }
-            }
-          }, 900).unref()
+          // On Windows, `child.kill('SIGTERM')` immediately terminates only the direct child and orphans descendants
+          // (e.g. `dsh.cmd -> node` or worker subprocesses); `taskkill /T /F` cleanly tears down the whole process tree.
+          try {
+            spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 4000 })
+          } catch {
+            try { child.kill() } catch { /* ignore */ }
+          }
         } else {
           child.kill('SIGTERM')
         }
@@ -814,7 +812,15 @@ async function main() {
 
   process.on('SIGINT', () => shutdown(0))
   process.on('SIGTERM', () => shutdown(0))
-  if (!process.stdin.isTTY) {
+  const stdinIsPipe = (() => {
+    if (process.stdin.isTTY) return false
+    try {
+      const st = fstatSync(0)
+      // `/dev/null` / Windows `NUL` (`stdio: 'ignore'` or systemd/nohup) is a character device, never a parent shutdown pipe.
+      return !st.isCharacterDevice() && !st.isFile()
+    } catch { return false }
+  })()
+  if (stdinIsPipe) {
     process.stdin.resume()
     process.stdin.on('end', () => shutdown(0))
     process.stdin.on('close', () => shutdown(0))

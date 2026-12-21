@@ -50,6 +50,22 @@ export function sameSiteConcierge(
 
 export const MAX_BODY_BYTES = 256 * 1024
 
+/** Error thrown when an incoming `/concierge/*` request body exceeds its byte limit. */
+class BodyTooLargeError extends Error {
+  constructor(maxBytes: number) {
+    super(`请求体超过上限（${maxBytes} 字节）`)
+    this.name = 'BodyTooLargeError'
+  }
+}
+
+/** Error thrown when a non-empty `/concierge/*` request body is not valid JSON. */
+class InvalidJsonError extends Error {
+  constructor() {
+    super('请求体不是合法的 JSON')
+    this.name = 'InvalidJsonError'
+  }
+}
+
 export const deny = (res: HttpRes): void => {
   res.writeHead(403, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' })
   res.end(JSON.stringify({ error: 'Same-origin concierge request required' }))
@@ -78,7 +94,7 @@ export const readJsonBody = async (
       size += chunk.length
       if (size > maxBytes) {
         failed = true
-        reject(new Error(`请求体超过上限（${maxBytes} 字节）`))
+        reject(new BodyTooLargeError(maxBytes))
         return
       }
       chunks.push(chunk)
@@ -88,7 +104,7 @@ export const readJsonBody = async (
   })
   const raw = Buffer.concat(chunks).toString('utf8')
   if (!raw.trim()) return {}
-  try { return JSON.parse(raw) } catch { return undefined }
+  try { return JSON.parse(raw) } catch { throw new InvalidJsonError() }
 }
 
 export const send = async (
@@ -102,7 +118,8 @@ export const send = async (
   try {
     body = await readJsonBody(req, maxBytes)
   } catch (error) {
-    res.writeHead(413, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' })
+    const status = error instanceof BodyTooLargeError ? 413 : 400
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' })
     res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
     return
   }

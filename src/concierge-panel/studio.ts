@@ -114,6 +114,7 @@ export function registerStudio(panel: PanelContext) {
           const wsParam = u.searchParams.get('workspaceId') ?? ''
           const ticketParam = (u.searchParams.get('ticket') ?? '').trim()
           const rawPath = (u.searchParams.get('path') ?? '').trim()
+          if (rawPath.includes('\0')) throw new Error('文件路径不合法')
           let full = ''
           let rel = ''
           let resolvedTicketId = ''
@@ -158,7 +159,7 @@ export function registerStudio(panel: PanelContext) {
                 const std = resolveStudioFile(wsParam, rawPath)
                 full = std.full; rel = std.rel
               } else {
-                res.writeHead(existsSync(rawPath) ? 403 : 404, { 'content-type': 'application/json; charset=utf-8' })
+                res.writeHead(existsSync(rawPath) ? 403 : 404, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' })
                 res.end(JSON.stringify({ error: existsSync(rawPath) ? '安全拦截：禁止预览工作区之外的文件' : '文件不存在' }))
                 return
               }
@@ -169,16 +170,16 @@ export function registerStudio(panel: PanelContext) {
             const std = resolveStudioFile(wsParam, rawPath)
             full = std.full; rel = std.rel
           }
-          if (!existsSync(full)) { res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: '文件不存在' })); return }
+          if (!existsSync(full)) { res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify({ error: '文件不存在' })); return }
           const st = statSync(full)
-          if (st.isDirectory()) { res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: '目标是目录，请点击「打开目录」查看' })); return }
+          if (st.isDirectory()) { res.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify({ error: '目标是目录，请点击「打开目录」查看' })); return }
           const clientMtime = Number(u.searchParams.get('mtime') ?? '')
           if (Number.isFinite(clientMtime) && clientMtime > 0 && Math.abs(st.mtimeMs - clientMtime) < 1) {
             res.writeHead(204, { 'cache-control': 'no-store' })
             res.end()
             return
           }
-          if (st.size > 512 * 1024) { res.writeHead(413, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: '文件超过 512KB，暂不支持在线预览，请使用「系统打开」' })); return }
+          if (st.size > 512 * 1024) { res.writeHead(413, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify({ error: '文件超过 512KB，暂不支持在线预览，请使用「系统打开」' })); return }
           const content = readFileSync(full, 'utf8')
           json(res, { path: rel, fullPath: full, ...(resolvedTicketId ? { ticketId: resolvedTicketId } : {}), kind: studioKindOf(rel), mtimeMs: st.mtimeMs, size: st.size, content })
         } catch (error) {

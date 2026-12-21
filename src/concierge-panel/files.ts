@@ -21,6 +21,11 @@ export function registerFiles(panel: PanelContext) {
       if (!guard(req, res, false)) return
       const url = new URL(req.url ?? '/', 'http://localhost')
       const wanted = url.searchParams.get('path') ?? ''
+      if (wanted.includes('\0')) {
+        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' })
+        res.end(JSON.stringify({ error: '路径包含非法字符' }))
+        return
+      }
       const showHidden = url.searchParams.get('hidden') === '1'
       const target = wanted && isAbsolute(wanted) ? wanted : homedir()
       try {
@@ -69,7 +74,7 @@ export function registerFiles(panel: PanelContext) {
           crumbs, entries: truncated ? listing.slice(0, 800) : listing, truncated,
         })
       } catch (error) {
-        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' })
+        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' })
         res.end(JSON.stringify({ error: `无法读取目录：${error instanceof Error ? error.message : String(error)}` }))
       }
     },
@@ -81,10 +86,10 @@ export function registerFiles(panel: PanelContext) {
       if (req.method !== 'POST') { res.writeHead(405); res.end(); return }
       await send(req, res, body => {
         const { parent, name } = (body ?? {}) as { parent?: unknown; name?: unknown }
-        if (typeof parent !== 'string' || !isAbsolute(parent)) throw new Error('父目录必须是绝对路径')
+        if (typeof parent !== 'string' || !isAbsolute(parent) || parent.includes('\0')) throw new Error('父目录必须是绝对路径')
         if (typeof name !== 'string' || !name.trim()) throw new Error('请填写文件夹名')
         const clean = name.trim()
-        if (clean === '.' || clean === '..' || /[/\\]/.test(clean)) throw new Error('文件夹名不能包含分隔符')
+        if (clean === '.' || clean === '..' || /[/\\<>:"|?*\x00-\x1f]/.test(clean)) throw new Error('文件夹名包含非法字符或路径分隔符')
         const target = join(parent, clean)
         if (existsSync(target)) throw new Error('同名文件夹已存在')
         mkdirSync(target)

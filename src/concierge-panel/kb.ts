@@ -301,12 +301,23 @@ export function registerKb(
           ? '模型账户余额不足（HTTP 402），请先充值后再试'
           : resp.status === 403
             ? '当前 API Key 无权限访问该接口或地区受限（HTTP 403）'
-            : resp.status === 429
-              ? '请求过于频繁或额度已达上限（HTTP 429），请稍后重试'
-              : `模型整理请求失败（HTTP ${resp.status}）：${errText.slice(0, 180) || resp.statusText}`
+            : resp.status === 404
+              ? '模型接口路径不存在（HTTP 404），请检查 Base URL 或接口协议配置'
+              : resp.status === 429
+                ? '请求过于频繁或额度已达上限（HTTP 429），请稍后重试'
+                : resp.status >= 500
+                  ? `模型服务商暂时繁忙或不可用（HTTP ${resp.status}），请稍后重试`
+                  : `模型整理请求失败（HTTP ${resp.status}）：${errText.slice(0, 180) || resp.statusText}`
       throw new Error(hint)
     }
-    const data = await resp.json() as Record<string, unknown>
+    let data: Record<string, unknown>
+    try {
+      const parsed = await resp.json()
+      if (!parsed || typeof parsed !== 'object') throw new Error('empty')
+      data = parsed as Record<string, unknown>
+    } catch {
+      throw new Error('模型接口返回了非 JSON 响应，请检查 Base URL 或网关配置')
+    }
     let text = ''
     if (api === 'anthropic-messages') {
       const blocks = Array.isArray(data.content) ? data.content : []
@@ -522,7 +533,7 @@ export function registerKb(
         const wsParam = (u.searchParams.get('workspaceId') ?? '').trim()
         const items = idsParam
           ? memoryKb.getSavedItemsByIds(idsParam.split(',').map(x => x.trim()).filter(Boolean))
-          : memoryKb.listSavedItems({ workspaceId: wsParam || undefined, limit: 200 })
+          : memoryKb.listSavedItems({ workspaceId: wsParam || undefined, limit: 2000 })
         const dateTag = new Date().toISOString().slice(0, 10)
         if (format === 'md' || format === 'markdown') {
           const sections = items.map((it, idx) => {
@@ -542,7 +553,7 @@ export function registerKb(
         }
         const intentPath = join(stateDir, 'concierge-intent.md')
         const intent = includeMemory && existsSync(intentPath) ? readFileSync(intentPath, 'utf8') : undefined
-        const memories = includeMemory ? memoryKb.list({ workspaceId: wsParam || undefined, limit: 200 }) : undefined
+        const memories = includeMemory ? memoryKb.list({ workspaceId: wsParam || undefined, limit: 2000 }) : undefined
         const payload = {
           version: 1,
           exportedAt: new Date().toISOString(),
@@ -573,11 +584,11 @@ export function registerKb(
           kbItems?: unknown; memories?: unknown; intent?: unknown; statsWorkspaceId?: unknown
         }
         const existingKb = new Set(
-          memoryKb.listSavedItems({ limit: 200 }).map(it => `${it.title.trim().toLowerCase()}\0${(it.content || it.summary).trim().slice(0, 200)}`),
+          memoryKb.listSavedItems({ limit: 2000 }).map(it => `${it.title.trim().toLowerCase()}\0${(it.content || it.summary).trim().slice(0, 200)}`),
         )
         let importedKb = 0, skippedKb = 0
         if (Array.isArray(body.kbItems)) {
-          for (const rawItem of body.kbItems.slice(0, 200)) {
+          for (const rawItem of body.kbItems.slice(0, 2000)) {
             if (!rawItem || typeof rawItem !== 'object') continue
             const it = rawItem as Record<string, unknown>
             const title = String(it.title ?? '').trim()
@@ -606,8 +617,8 @@ export function registerKb(
         }
         let importedMemories = 0
         if (Array.isArray(body.memories)) {
-          const existingMem = new Set(memoryKb.list({ limit: 200 }).map(m => `${m.title.trim().toLowerCase()}\0${m.content.trim().slice(0, 200)}`))
-          for (const rawMem of body.memories.slice(0, 200)) {
+          const existingMem = new Set(memoryKb.list({ limit: 2000 }).map(m => `${m.title.trim().toLowerCase()}\0${m.content.trim().slice(0, 200)}`))
+          for (const rawMem of body.memories.slice(0, 2000)) {
             if (!rawMem || typeof rawMem !== 'object') continue
             const m = rawMem as Record<string, unknown>
             const content = String(m.content ?? '').trim()

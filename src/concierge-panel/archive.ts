@@ -121,7 +121,7 @@ export function registerArchive(
       const workspaceId = url.searchParams.get('workspaceId') ?? ''
       const current = readStore()
       const workspace = current.workspaces.find(w => w.id === workspaceId)
-      if (!workspace) { res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: '工作区不存在' })); return }
+      if (!workspace) { res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify({ error: '工作区不存在' })); return }
       const epoch = workspace.currentEpoch ?? 1
       const all = store.tickets.list()
       const busy = orchestrator.inFlight?.() ?? inFlight(all)
