@@ -428,6 +428,8 @@ async function fetchObModels({ btn, silent = false } = {}) {
     baseUrl: ($('obBaseUrl')?.value || '').trim(),
     apiKey: ($('obApiKey')?.value || '').trim(),
     model: ($('obModel')?.value || '').trim(),
+    httpProxy: ($('obHttpProxy')?.value || '').trim(),
+    noProxy: ($('obNoProxy')?.value || '').trim(),
   })
   const out = btn ? await withBusy(btn, run) : await run()
   if (out === undefined || seq !== obFetchSeq || ($('obProvider')?.value || 'deepseek') !== reqProvider) return out

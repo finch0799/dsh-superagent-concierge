@@ -13,6 +13,7 @@ import {
   SUPERAGENT_SEARCH_PROVIDER_ID,
   SuperagentWebSearchProvider,
   applyEnvProxy,
+  installEnvProxy,
   ddgChallengeOf,
   decodeHtmlEntities,
   isPrivateOrLoopbackHost,
@@ -573,52 +574,61 @@ describe('DuckDuckGo transport and bot-challenge handling', () => {
   })
 })
 
-describe('applyEnvProxy honours HTTP(S)_PROXY for Node fetch', () => {
-  it('returns the active proxy only when one is configured and the runtime can install it', () => {
-    const original = { HTTPS_PROXY: process.env.HTTPS_PROXY, HTTP_PROXY: process.env.HTTP_PROXY }
-    try {
-      delete process.env.HTTPS_PROXY
-      delete process.env.HTTP_PROXY
-      expect(applyEnvProxy({})).toBe('')
-      expect(applyEnvProxy({ NODE_USE_ENV_PROXY: '0', HTTPS_PROXY: 'http://127.0.0.1:7888' })).toBe('')
-      // Node 24 exposes `setGlobalProxyFromEnv`; on a runtime without it the helper degrades to a no-op.
-      const hasSetter = typeof (nodeHttp as { setGlobalProxyFromEnv?: () => void }).setGlobalProxyFromEnv === 'function'
-      const applied = applyEnvProxy({ HTTPS_PROXY: 'http://127.0.0.1:7888' })
-      expect(applied).toBe(hasSetter ? 'http://127.0.0.1:7888' : '')
-    } finally {
-      if (original.HTTPS_PROXY === undefined) delete process.env.HTTPS_PROXY
-      else process.env.HTTPS_PROXY = original.HTTPS_PROXY
-      if (original.HTTP_PROXY === undefined) delete process.env.HTTP_PROXY
-      else process.env.HTTP_PROXY = original.HTTP_PROXY
-    }
-  })
+describe('installEnvProxy / applyEnvProxy honour proxy environment for Node fetch', () => {
+  const PROXY_ENV_KEYS = [
+    'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'NODE_USE_ENV_PROXY',
+    'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy', 'node_use_env_proxy',
+  ] as const
 
-  /**
-   * The gap a review found in the first version: `setGlobalProxyFromEnv()` reads the *real* `process.env`, so passing a
-   * proxy that only exists in `studio.env` (the onboarding wizard writes it there after startup) had no effect at all —
-   * the probe silently went direct. The previous test could not catch that because it only asserted the return value.
-   * This one runs a real forwarding proxy and proves the request actually arrives through it.
-   *
-   * undici tunnels even a plain `http://` target with `CONNECT`, so the proxy records `connect` events and then relays to
-   * a local origin server; reaching the origin proves both that the proxy was consulted and that the tunnel worked.
-   */
-  it('routes a request through a proxy supplied only in the argument, while process.env has none', async () => {
-    const saved = {
-      HTTPS_PROXY: process.env.HTTPS_PROXY, HTTP_PROXY: process.env.HTTP_PROXY,
-      ALL_PROXY: process.env.ALL_PROXY, NO_PROXY: process.env.NO_PROXY,
+  function saveProxyEnv(): Map<string, string | undefined> {
+    const snapshot = new Map<string, string | undefined>()
+    for (const k of PROXY_ENV_KEYS) snapshot.set(k, process.env[k])
+    return snapshot
+  }
+
+  function clearProxyEnv(): void {
+    for (const k of PROXY_ENV_KEYS) delete process.env[k]
+  }
+
+  function restoreProxyEnv(snapshot: Map<string, string | undefined>): void {
+    for (const [k, v] of snapshot) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
     }
+  }
+
+  interface LocalServer { port: number; close: () => Promise<void> }
+
+  async function startLocalOrigin(): Promise<LocalServer> {
     const origin = createServer((_req, res) => {
       res.writeHead(200, { 'content-type': 'text/plain' })
       res.end('origin-reached')
     })
-    await new Promise<void>(resolveListen => origin.listen(0, '127.0.0.1', resolveListen))
-    const originPort = (origin.address() as { port: number }).port
+    await new Promise<void>((resolveListen, reject) => {
+      origin.once('error', reject)
+      origin.listen(0, '0.0.0.0', resolveListen)
+    })
+    return {
+      port: (origin.address() as { port: number }).port,
+      close: () => new Promise<void>(resolveClose => {
+        origin.closeAllConnections?.()
+        origin.close(() => resolveClose())
+      }),
+    }
+  }
 
-    const tunnels: string[] = []
-    const proxy = createServer((_req, res) => { res.writeHead(405); res.end() })
-    // Relay every CONNECT to the local origin, recording which authority the client asked for.
+  interface RelayProxy { url: string; hits: string[]; close: () => Promise<void> }
+
+  async function startRelayProxy(originPort: number): Promise<RelayProxy> {
+    const hits: string[] = []
+    const proxy = createServer((req, res) => {
+      hits.push(`request:${req.url ?? ''}`)
+      res.writeHead(405)
+      res.end()
+    })
     proxy.on('connect', (req, socket, head) => {
-      tunnels.push(String(req.url ?? ''))
+      hits.push(`connect:${req.url ?? ''}`)
+      // Relay every CONNECT to the local origin so a reachable response proves the proxy was consulted.
       const upstream = connect(originPort, '127.0.0.1', () => {
         socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
         if (head?.length) upstream.write(head)
@@ -627,38 +637,169 @@ describe('applyEnvProxy honours HTTP(S)_PROXY for Node fetch', () => {
       })
       upstream.on('error', () => socket.destroy())
       socket.on('error', () => upstream.destroy())
+      socket.on('close', () => upstream.destroy())
     })
-    await new Promise<void>(resolveListen => proxy.listen(0, '127.0.0.1', resolveListen))
-    const proxyPort = (proxy.address() as { port: number }).port
+    await new Promise<void>((resolveListen, reject) => {
+      proxy.once('error', reject)
+      proxy.listen(0, '127.0.0.1', resolveListen)
+    })
+    return {
+      url: `http://127.0.0.1:${(proxy.address() as { port: number }).port}`,
+      hits,
+      close: () => new Promise<void>(resolveClose => {
+        proxy.closeAllConnections?.()
+        proxy.close(() => resolveClose())
+      }),
+    }
+  }
 
+  it('returns the active proxy only when one is configured and the runtime can install it', () => {
+    const snapshot = saveProxyEnv()
     try {
-      // process.env deliberately carries no proxy: this is the "saved after startup" case.
-      delete process.env.HTTPS_PROXY
-      delete process.env.HTTP_PROXY
-      delete process.env.ALL_PROXY
-      delete process.env.NO_PROXY
-
-      const active = applyEnvProxy({ HTTPS_PROXY: `http://127.0.0.1:${proxyPort}`, HTTP_PROXY: `http://127.0.0.1:${proxyPort}` })
-      expect(active).toBe(`http://127.0.0.1:${proxyPort}`)
-
-      // Without the fix this resolves DNS directly and fails with ENOTFOUND, never touching the proxy.
-      const res = await fetch('http://proxy-target.invalid/probe', { signal: AbortSignal.timeout(10_000) })
-      expect(await res.text()).toBe('origin-reached')
-      expect(tunnels).toEqual(['proxy-target.invalid:80'])
-
-      // The temporary application must not leak the caller's env into the process.
+      clearProxyEnv()
+      expect(applyEnvProxy({})).toBe('')
+      expect(applyEnvProxy({ NODE_USE_ENV_PROXY: '0', HTTPS_PROXY: 'http://127.0.0.1:7888' })).toBe('')
+      const hasSetter = typeof (nodeHttp as { setGlobalProxyFromEnv?: (env?: Record<string, string | undefined>) => unknown }).setGlobalProxyFromEnv === 'function'
+      const installed = installEnvProxy({ HTTPS_PROXY: 'http://127.0.0.1:7888' })
+      try {
+        expect(installed.proxy).toBe(hasSetter ? 'http://127.0.0.1:7888' : '')
+      } finally {
+        installed.restore()
+      }
+      // The compatibility wrapper delegates to `installEnvProxy`. Installing it over a captured baseline and restoring
+      // that baseline keeps the process-wide dispatcher clean afterwards.
+      const baseline = installEnvProxy({ HTTPS_PROXY: 'http://127.0.0.1:1' })
+      try {
+        expect(applyEnvProxy({ HTTPS_PROXY: 'http://127.0.0.1:7888' })).toBe(hasSetter ? 'http://127.0.0.1:7888' : '')
+      } finally {
+        baseline.restore()
+      }
       expect(process.env.HTTPS_PROXY).toBeUndefined()
       expect(process.env.HTTP_PROXY).toBeUndefined()
     } finally {
-      await new Promise<void>(resolveClose => proxy.close(() => resolveClose()))
-      await new Promise<void>(resolveClose => origin.close(() => resolveClose()))
-      for (const [k, v] of Object.entries(saved)) {
-        if (v === undefined) delete process.env[k]
-        else process.env[k] = v
+      restoreProxyEnv(snapshot)
+    }
+  })
+
+  /**
+   * A proxy supplied only in the argument (the "saved after startup in studio.env" case) must actually route fetch,
+   * and `restore()` must return the process to a clean direct connection without leaving a global dispatcher behind.
+   */
+  it('routes a request through a proxy supplied only in the argument, and restore() returns to direct', async () => {
+    const snapshot = saveProxyEnv()
+    clearProxyEnv()
+    const origin = await startLocalOrigin()
+    const proxy = await startRelayProxy(origin.port)
+    try {
+      const installed = installEnvProxy({ HTTPS_PROXY: proxy.url, HTTP_PROXY: proxy.url })
+      try {
+        expect(installed.proxy).toBe(proxy.url)
+        const res = await fetch('http://proxy-target.invalid/probe', { signal: AbortSignal.timeout(10_000) })
+        expect(await res.text()).toBe('origin-reached')
+        expect(proxy.hits).toContain('connect:proxy-target.invalid:80')
+        // The temporary application must not leak the caller's env into the process.
+        expect(process.env.HTTPS_PROXY).toBeUndefined()
+        expect(process.env.HTTP_PROXY).toBeUndefined()
+      } finally {
+        installed.restore()
       }
-      // The global dispatcher keeps pointing at the (now closed) test proxy: Node exposes no way to clear it again
-      // (`setGlobalProxyFromEnv()` with an empty env is a no-op). This is the last test in the file and every other test
-      // here injects its own `fetch`, so nothing else reaches the network.
+
+      // Restored: a loopback alias not named in NO_PROXY (127.0.0.2) goes direct without touching the proxy, and a
+      // non-loopback target no longer reaches the proxy at all.
+      const hitsAfterRestore = proxy.hits.length
+      const direct = await fetch(`http://127.0.0.2:${origin.port}/restored`, { signal: AbortSignal.timeout(10_000) })
+      expect(await direct.text()).toBe('origin-reached')
+      expect(proxy.hits.length).toBe(hitsAfterRestore)
+      await expect(fetch('http://proxy-target.invalid/probe', { signal: AbortSignal.timeout(10_000) })).rejects.toThrow()
+      expect(proxy.hits.length).toBe(hitsAfterRestore)
+    } finally {
+      await proxy.close()
+      await origin.close()
+      restoreProxyEnv(snapshot)
+    }
+  })
+
+  it('never routes loopback through the proxy even without NO_PROXY, while preserving caller entries', async () => {
+    const snapshot = saveProxyEnv()
+    clearProxyEnv()
+    const origin = await startLocalOrigin()
+    const proxy = await startRelayProxy(origin.port)
+    try {
+      // No NO_PROXY supplied: loopback must still bypass the proxy.
+      const installed = installEnvProxy({ HTTPS_PROXY: proxy.url, HTTP_PROXY: proxy.url })
+      try {
+        for (const host of ['127.0.0.1', 'localhost']) {
+          const res = await fetch(`http://${host}:${origin.port}/loopback`, { signal: AbortSignal.timeout(10_000) })
+          expect(await res.text()).toBe('origin-reached')
+        }
+        expect(proxy.hits).toEqual([])
+        // Sanity check: a loopback alias absent from the default NO_PROXY still goes through the proxy, so the
+        // assertions above observed NO_PROXY matching rather than an installation that did nothing.
+        const viaProxy = await fetch(`http://127.0.0.2:${origin.port}/alias`, { signal: AbortSignal.timeout(10_000) })
+        expect(await viaProxy.text()).toBe('origin-reached')
+        expect(proxy.hits).toContain(`connect:127.0.0.2:${origin.port}`)
+      } finally {
+        installed.restore()
+      }
+
+      // Caller NO_PROXY entries survive alongside the loopback defaults.
+      proxy.hits.length = 0
+      const withNoProxy = installEnvProxy({
+        HTTPS_PROXY: proxy.url, HTTP_PROXY: proxy.url,
+        NO_PROXY: 'proxy-target.invalid, 127.0.0.1',
+      })
+      try {
+        await expect(fetch('http://proxy-target.invalid/bye', { signal: AbortSignal.timeout(10_000) })).rejects.toThrow()
+        expect(proxy.hits).toEqual([])
+        const loop = await fetch(`http://127.0.0.1:${origin.port}/loop`, { signal: AbortSignal.timeout(10_000) })
+        expect(await loop.text()).toBe('origin-reached')
+        expect(proxy.hits).toEqual([])
+        const proxied = await fetch('http://other-target.invalid/ok', { signal: AbortSignal.timeout(10_000) })
+        expect(await proxied.text()).toBe('origin-reached')
+        expect(proxy.hits).toContain('connect:other-target.invalid:80')
+      } finally {
+        withNoProxy.restore()
+      }
+    } finally {
+      await proxy.close()
+      await origin.close()
+      restoreProxyEnv(snapshot)
+    }
+  })
+
+  it('honours ALL_PROXY only for http(s) URLs and treats non-HTTP schemes as inactive', async () => {
+    const snapshot = saveProxyEnv()
+    clearProxyEnv()
+    const origin = await startLocalOrigin()
+    const proxy = await startRelayProxy(origin.port)
+    try {
+      const installed = installEnvProxy({ ALL_PROXY: proxy.url })
+      try {
+        expect(installed.proxy).toBe(proxy.url)
+        const res = await fetch('http://all-proxy-target.invalid/probe', { signal: AbortSignal.timeout(10_000) })
+        expect(await res.text()).toBe('origin-reached')
+        expect(proxy.hits).toContain('connect:all-proxy-target.invalid:80')
+      } finally {
+        installed.restore()
+      }
+
+      for (const unsupported of ['socks5://127.0.0.1:1080', 'socks5h://127.0.0.1:1080', 'not a url', 'ftp://127.0.0.1:21']) {
+        const inactive = installEnvProxy({ ALL_PROXY: unsupported })
+        expect(inactive.proxy, `ALL_PROXY=${unsupported}`).toBe('')
+        expect(() => inactive.restore()).not.toThrow()
+      }
+      expect(installEnvProxy({ ALL_PROXY: proxy.url, NODE_USE_ENV_PROXY: '0' }).proxy).toBe('')
+
+      const httpsAll = installEnvProxy({ ALL_PROXY: 'https://127.0.0.1:8443' })
+      try {
+        expect(httpsAll.proxy).toBe('https://127.0.0.1:8443')
+      } finally {
+        httpsAll.restore()
+      }
+    } finally {
+      await proxy.close()
+      await origin.close()
+      restoreProxyEnv(snapshot)
     }
   })
 })

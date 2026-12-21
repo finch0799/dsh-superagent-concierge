@@ -6,7 +6,7 @@ import { parseEnv } from 'node:util'
 import { PromptConflict, builtInBase, builtInParts, defaultPrompts, savePrompts } from '../app/prompts.ts'
 import { resolveRoleModel } from '../app/role-models.ts'
 import { UserError } from '../core/errors.ts'
-import { applyEnvProxy } from '../infra/web-search.ts'
+import { installEnvProxy } from '../infra/web-search.ts'
 import { RoleModelSchema } from '../policy.ts'
 import type { PanelContext } from './context.ts'
 import { guard, json, send } from './http.ts'
@@ -557,12 +557,33 @@ export function registerEnv(panel: PanelContext) {
       await send(req, res, async raw => {
         const body = (raw && typeof raw === 'object' ? raw : {}) as {
           provider?: unknown; api?: unknown; baseUrl?: unknown; apiKey?: unknown; model?: unknown
+          httpProxy?: unknown; noProxy?: unknown
         }
         const rawProv = String(body.provider ?? '').trim().toLowerCase()
         const provider = PROVIDER_PRESETS[rawProv] ? rawProv : 'custom'
         const spec = PROVIDER_PRESETS[provider]!
         const envMap = parseEnvMap(envFilePath())
         const saved = readOnboardingSummary()
+        // The wizard tests a form that may not be saved yet: an explicitly supplied field (including `''`, which
+        // means the user cleared it) wins over the saved value, while `undefined` falls back to what is on disk.
+        const effectiveHttpProxy = body.httpProxy !== undefined
+          ? String(body.httpProxy ?? '').trim()
+          : saved.httpProxy
+        const effectiveNoProxy = body.noProxy !== undefined
+          ? String(body.noProxy ?? '').replace(/[\r\n]+/g, ',').split(',').map(s => s.trim()).filter(Boolean).join(',')
+          : saved.noProxy
+        if (effectiveHttpProxy) {
+          if (/[\u0000-\u001f\u007f]/.test(effectiveHttpProxy)) {
+            return { ok: false, latencyMs: 0, models: [], detail: '代理地址格式无效，请填写如 http://127.0.0.1:7890 的完整地址' }
+          }
+          let parsedProxy: URL
+          try { parsedProxy = new URL(effectiveHttpProxy) } catch {
+            return { ok: false, latencyMs: 0, models: [], detail: '代理地址格式无效，请填写如 http://127.0.0.1:7890 的完整地址' }
+          }
+          if (parsedProxy.protocol !== 'http:' && parsedProxy.protocol !== 'https:') {
+            return { ok: false, latencyMs: 0, models: [], detail: '代理地址仅支持 http:// 或 https:// 协议' }
+          }
+        }
         const rawApi = String(body.api ?? '').trim()
         const api = VALID_PROVIDER_APIS.has(rawApi)
           ? rawApi
@@ -589,13 +610,24 @@ export function registerEnv(panel: PanelContext) {
           return { ok: false, latencyMs: 0, models: [], detail }
         }
         // The wizard can save a proxy, but Node's `fetch()` ignores `HTTP_PROXY` unless the process was started with
-        // `NODE_USE_ENV_PROXY=1`. Apply it here too, so "test connectivity" uses the same route the engine will — the
-        // proxy usually only exists in `studio.env`, not in `process.env`, so it has to be passed in explicitly.
-        applyEnvProxy({
-          ...process.env,
-          ...(saved.httpProxy ? { HTTPS_PROXY: saved.httpProxy, HTTP_PROXY: saved.httpProxy } : {}),
-          ...(saved.noProxy ? { NO_PROXY: [saved.noProxy, process.env.NO_PROXY ?? ''].filter(Boolean).join(',') } : {}),
-        })
+        // `NODE_USE_ENV_PROXY=1`. Install the proxy from the effective form/saved values for this probe only, so the
+        // test uses the same route the engine will and the global dispatcher is restored right afterwards. The proxy
+        // usually only exists in `studio.env`, not in `process.env`, so it has to be passed in explicitly.
+        const probeEnv: Record<string, string | undefined> = { ...process.env }
+        if (effectiveHttpProxy) {
+          probeEnv.HTTPS_PROXY = effectiveHttpProxy
+          probeEnv.HTTP_PROXY = effectiveHttpProxy
+          probeEnv.https_proxy = effectiveHttpProxy
+          probeEnv.http_proxy = effectiveHttpProxy
+        }
+        const combinedNoProxy = [effectiveNoProxy, process.env.NO_PROXY, process.env.no_proxy]
+          .filter((part): part is string => Boolean(part))
+          .join(',')
+        if (combinedNoProxy) {
+          probeEnv.NO_PROXY = combinedNoProxy
+          probeEnv.no_proxy = combinedNoProxy
+        }
+        const installedProxy = installEnvProxy(probeEnv)
         const started = Date.now()
         const extractModelIds = (payload: unknown): string[] => {
           if (!payload || typeof payload !== 'object') return []
@@ -697,6 +729,8 @@ export function registerEnv(panel: PanelContext) {
             detail = `无法连接 ${baseUrl}，请检查网络或代理设置（${msg}）`
           }
           return { ok: false, latencyMs: Date.now() - started, models: [], detail }
+        } finally {
+          installedProxy.restore()
         }
       })
     },

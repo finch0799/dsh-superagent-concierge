@@ -66,64 +66,129 @@ export function isWebSearchDisabled(value: string | undefined = process.env.DSH_
   return Boolean(normalized && DISABLED_SEARCH_PROVIDERS.has(normalized))
 }
 
-/** The environment names that decide whether a request goes through a proxy, and to which one. */
-const PROXY_ENV_NAMES = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'] as const
+/** Loopback hosts that must never be routed through an env-configured proxy. */
+const LOOPBACK_NO_PROXY = ['127.0.0.1', 'localhost', '::1', '[::1]'] as const
 
 /**
  * Reads a proxy variable from `env`, accepting either case. Windows environment blocks are case-insensitive, so
  * `HTTP_PROXY` and `http_proxy` are the same slot there and must be treated as one name.
  */
-function proxyEnvValue(env: Record<string, string | undefined>, name: string): string | undefined {
-  return env[name] ?? env[name.toLowerCase()]
+function proxyEnvValue(env: Record<string, string | undefined>, name: string): string {
+  for (const key of [name, name.toLowerCase()]) {
+    const value = env[key]
+    if (typeof value === 'string' && value.trim()) return value.trim()
+  }
+  return ''
+}
+
+/** Returns true when `raw` is a well-formed `http://` or `https://` proxy URL. */
+function isValidHttpProxyUrl(raw: string): boolean {
+  if (!raw || /[\u0000-\u001f\u007f]/.test(raw)) return false
+  try {
+    const parsed = new URL(raw)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
 }
 
 /**
- * Makes the process's global `fetch()` honour `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`.
- *
- * Node 24's `fetch()` is undici-backed and deliberately ignores those variables unless `NODE_USE_ENV_PROXY=1` was set
- * when the process started. On a machine that only reaches the internet through a local proxy (a common Windows setup)
- * every outbound request therefore fails with `UND_ERR_CONNECT_TIMEOUT` even though the variables are correct — which
- * silently broke both the free web search and the onboarding connectivity test. `setGlobalProxyFromEnv()` does the same
- * wiring at runtime, so a proxy configured *after* startup (the onboarding wizard writes it to `studio.env`) also takes
- * effect.
- *
- * `setGlobalProxyFromEnv()` takes no arguments and reads the *real* `process.env`, so `env` is applied to `process.env`
- * for the duration of the call and then restored: without that, a proxy that only exists in `studio.env` (saved after
- * the process started) would be ignored and the request would go direct.
- *
- * Both the upper- and lower-case spellings are written together. That is required, not cosmetic: Windows treats the two
- * as one slot, so deleting the lower-case spelling after setting the upper-case one would clear the value that was just
- * written. Returns the proxy URL that is now in force, or `''` when none applies.
+ * Builds the `NO_PROXY` value handed to Node: the caller's entries (both spellings) plus loopback defaults,
+ * deduplicated case-insensitively so local services (Ollama, a local gateway) never enter the proxy.
  */
-export function applyEnvProxy(env: Record<string, string | undefined> = process.env): string {
-  const proxy = (proxyEnvValue(env, 'HTTPS_PROXY') ?? proxyEnvValue(env, 'HTTP_PROXY') ?? proxyEnvValue(env, 'ALL_PROXY') ?? '').trim()
-  if (!proxy) return ''
-  if (proxyEnvValue(env, 'NODE_USE_ENV_PROXY')?.trim() === '0') return ''
-  const setter = (nodeHttp as { setGlobalProxyFromEnv?: () => void }).setGlobalProxyFromEnv
-  if (typeof setter !== 'function') return ''
-
-  const spellings = PROXY_ENV_NAMES.flatMap(name => [name, name.toLowerCase()] as const)
-  const restore = new Map<string, string | undefined>()
-  for (const key of spellings) restore.set(key, process.env[key])
-  try {
-    for (const name of PROXY_ENV_NAMES) {
-      const value = proxyEnvValue(env, name)
-      for (const key of [name, name.toLowerCase()]) {
-        if (value === undefined) delete process.env[key]
-        else process.env[key] = value
-      }
-    }
-    setter()
-    return proxy
-  } catch {
-    // A host that rejects the call keeps the previous direct-connection behaviour instead of failing the search.
-    return ''
-  } finally {
-    for (const [key, value] of restore) {
-      if (value === undefined) delete process.env[key]
-      else process.env[key] = value
+function mergedNoProxy(env: Record<string, string | undefined>): string {
+  const entries: string[] = []
+  const seen = new Set<string>()
+  const add = (raw: string) => {
+    for (const part of raw.split(/[\s,]+/)) {
+      const item = part.trim()
+      if (!item) continue
+      const key = item.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      entries.push(item)
     }
   }
+  for (const key of ['NO_PROXY', 'no_proxy'] as const) {
+    const value = env[key]
+    if (typeof value === 'string') add(value)
+  }
+  for (const loopback of LOOPBACK_NO_PROXY) add(loopback)
+  return entries.join(',')
+}
+
+/** Handle returned by `installEnvProxy`: the proxy now in force and the function that removes it again. */
+export interface InstalledEnvProxy {
+  readonly proxy: string
+  restore(): void
+}
+
+/**
+ * Installs a global `fetch()` proxy from the supplied environment and returns a `restore()` that puts the previous
+ * dispatcher and agents back. Node 24's `http.setGlobalProxyFromEnv(env)` accepts the environment object directly and
+ * returns that restore function, so `process.env` is never temporarily mutated.
+ *
+ * `ALL_PROXY` is honoured as a fallback only when neither `HTTP_PROXY` nor `HTTPS_PROXY` is set: Node's API ignores
+ * `ALL_PROXY`, so a valid `http(s)://` value is mirrored into both slots, while any other scheme (e.g. `socks5://`) or
+ * malformed URL is reported as inactive instead of pretending to work. `NO_PROXY` always gains loopback entries so
+ * local services bypass the proxy.
+ */
+export function installEnvProxy(env: Record<string, string | undefined> = process.env): InstalledEnvProxy {
+  const inactive: InstalledEnvProxy = { proxy: '', restore: () => {} }
+  if (proxyEnvValue(env, 'NODE_USE_ENV_PROXY') === '0') return inactive
+  const setter = (nodeHttp as {
+    setGlobalProxyFromEnv?: (env?: Record<string, string | undefined>) => unknown
+  }).setGlobalProxyFromEnv
+  if (typeof setter !== 'function') return inactive
+
+  let httpProxy = proxyEnvValue(env, 'HTTP_PROXY')
+  let httpsProxy = proxyEnvValue(env, 'HTTPS_PROXY')
+  if (!httpProxy && !httpsProxy) {
+    const allProxy = proxyEnvValue(env, 'ALL_PROXY')
+    if (!allProxy) return inactive
+    if (!isValidHttpProxyUrl(allProxy)) return inactive
+    httpProxy = allProxy
+    httpsProxy = allProxy
+  }
+
+  const proxy = httpsProxy || httpProxy
+  const setterEnv: Record<string, string | undefined> = {}
+  if (httpProxy) {
+    setterEnv.HTTP_PROXY = httpProxy
+    setterEnv.http_proxy = httpProxy
+  }
+  if (httpsProxy) {
+    setterEnv.HTTPS_PROXY = httpsProxy
+    setterEnv.https_proxy = httpsProxy
+  }
+  const noProxy = mergedNoProxy(env)
+  setterEnv.NO_PROXY = noProxy
+  setterEnv.no_proxy = noProxy
+
+  try {
+    const rawRestore = setter(setterEnv)
+    const restoreRaw = typeof rawRestore === 'function' ? rawRestore as () => void : () => {}
+    let restored = false
+    return {
+      proxy,
+      restore: () => {
+        if (restored) return
+        restored = true
+        restoreRaw()
+      },
+    }
+  } catch {
+    // A host that rejects the configuration keeps the previous direct-connection behaviour instead of failing the search.
+    return inactive
+  }
+}
+
+/**
+ * Backwards-compatible wrapper that installs the proxy from `env` for the rest of the process and returns the proxy URL
+ * that is now in force, or `''` when none applies. Callers that need scoped application should use `installEnvProxy`.
+ */
+export function applyEnvProxy(env: Record<string, string | undefined> = process.env): string {
+  return installEnvProxy(env).proxy
 }
 
 // ── SSRF / loopback & private network URL filtering ──

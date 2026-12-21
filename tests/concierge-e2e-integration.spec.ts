@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -314,6 +315,148 @@ describe('Concierge E2E HTTP integration', () => {
     }
     // Verify clean shutdown released all handles and removed temp directory completely
     expect(existsSync(srv.dir)).toBe(false)
+  })
+
+  it('uses an unsaved form proxy only for the onboarding probe, restores the dispatcher, and keeps loopback direct', async () => {
+    const restoreEnv = saveAndClearEnv()
+    const proxyEnvKeys = [
+      'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'NODE_USE_ENV_PROXY',
+      'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy', 'node_use_env_proxy',
+    ] as const
+    const savedProxyEnv = new Map<string, string | undefined>()
+    for (const k of proxyEnvKeys) {
+      savedProxyEnv.set(k, process.env[k])
+      delete process.env[k]
+    }
+    const srv = await startConciergeServer()
+    process.env.DSH_SUPERAGENT_ENV_FILE = srv.envFile
+    process.env.DSH_SUPERAGENT_DATA_DIR = srv.dataDir
+    process.env.DSH_HOME = join(srv.dataDir, 'dsh')
+    const upstream = await startMockUpstream((req, _body, res) => {
+      if (req.url === '/v1/models') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ data: [{ id: 'm-form-proxy' }] }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    const upstreamPort = Number(new URL(upstream.baseUrl).port)
+    const proxyHits: string[] = []
+    const proxy = createServer((req, res) => {
+      proxyHits.push(`request:${req.url ?? ''}`)
+      res.writeHead(405)
+      res.end()
+    })
+    proxy.on('connect', (req, socket, head) => {
+      proxyHits.push(`connect:${req.url ?? ''}`)
+      const upstreamSock = connect(upstreamPort, '127.0.0.1', () => {
+        socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+        if (head?.length) upstreamSock.write(head)
+        upstreamSock.pipe(socket)
+        socket.pipe(upstreamSock)
+      })
+      upstreamSock.on('error', () => socket.destroy())
+      socket.on('error', () => upstreamSock.destroy())
+      socket.on('close', () => upstreamSock.destroy())
+    })
+    await new Promise<void>((resolveListen, reject) => {
+      proxy.once('error', reject)
+      proxy.listen(0, '127.0.0.1', resolveListen)
+    })
+    const proxyUrl = `http://127.0.0.1:${(proxy.address() as { port: number }).port}`
+    try {
+      // Invalid form proxies are rejected before any probe runs.
+      const badProxy = await srv.req('/concierge/onboarding/test', {
+        json: { provider: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-test', httpProxy: 'socks5://127.0.0.1:1080' },
+      })
+      expect(badProxy.status).toBe(200)
+      expect(badProxy.json).toMatchObject({ ok: false, latencyMs: 0, models: [] })
+      expect(String(badProxy.json?.detail)).toContain('代理')
+      expect(proxyHits).toEqual([])
+
+      const newlineProxy = await srv.req('/concierge/onboarding/test', {
+        json: { provider: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-test', httpProxy: 'http://127.0.0.1:7890\nX-Injected: 1' },
+      })
+      expect(newlineProxy.json).toMatchObject({ ok: false, latencyMs: 0, models: [] })
+      expect(proxyHits).toEqual([])
+
+      // Unsaved form proxy: the probe must go through it even though studio.env has no proxy.
+      const formProbe = await srv.req('/concierge/onboarding/test', {
+        json: { provider: 'openai', baseUrl: 'http://proxy-target.invalid/v1', apiKey: 'sk-test', httpProxy: proxyUrl },
+      })
+      expect(formProbe.status).toBe(200)
+      expect(formProbe.json).toMatchObject({ ok: true, models: ['m-form-proxy'] })
+      expect(proxyHits).toContain('connect:proxy-target.invalid:80')
+      expect(existsSync(srv.envFile)).toBe(false)
+      expect(process.env.HTTP_PROXY).toBeUndefined()
+      expect(process.env.HTTPS_PROXY).toBeUndefined()
+
+      // The probe restored the global dispatcher: a direct fetch to an unresolvable name must fail instead of
+      // reaching the relay proxy.
+      const hitsAfterProbe = proxyHits.length
+      await expect(fetch('http://restore-check.invalid/v1/models', { signal: AbortSignal.timeout(5000) })).rejects.toThrow()
+      expect(proxyHits.length).toBe(hitsAfterProbe)
+
+      // Saving the proxy then passing an explicit empty string (cleared form field) must NOT reuse the saved proxy.
+      const saved = await srv.req('/concierge/onboarding', {
+        json: { provider: 'openai', baseUrl: 'http://proxy-target.invalid/v1', apiKey: 'sk-test', model: 'm-form-proxy', httpProxy: proxyUrl },
+      })
+      expect(saved.status).toBe(200)
+      expect(readFileSync(srv.envFile, 'utf8')).toContain(`SUPERAGENT_HTTP_PROXY=${proxyUrl}`)
+
+      proxyHits.length = 0
+      const clearedProbe = await srv.req('/concierge/onboarding/test', {
+        json: { provider: 'openai', baseUrl: 'http://proxy-target.invalid/v1', apiKey: 'sk-test', httpProxy: '' },
+      })
+      expect(clearedProbe.status).toBe(200)
+      expect(clearedProbe.json?.ok).toBe(false)
+      expect(proxyHits).toEqual([])
+
+      // Omitting httpProxy falls back to the saved studio.env proxy.
+      proxyHits.length = 0
+      const savedProbe = await srv.req('/concierge/onboarding/test', {
+        json: { provider: 'openai', baseUrl: 'http://proxy-target.invalid/v1', apiKey: 'sk-test' },
+      })
+      expect(savedProbe.status).toBe(200)
+      expect(savedProbe.json).toMatchObject({ ok: true, models: ['m-form-proxy'] })
+      expect(proxyHits).toContain('connect:proxy-target.invalid:80')
+
+      // An explicit form noProxy keeps the target off the proxy.
+      proxyHits.length = 0
+      const noProxyProbe = await srv.req('/concierge/onboarding/test', {
+        json: { provider: 'openai', baseUrl: 'http://proxy-target.invalid/v1', apiKey: 'sk-test', httpProxy: proxyUrl, noProxy: 'proxy-target.invalid' },
+      })
+      expect(noProxyProbe.status).toBe(200)
+      expect(noProxyProbe.json?.ok).toBe(false)
+      expect(proxyHits).toEqual([])
+
+      // Loopback targets always bypass the proxy, even when a form proxy is supplied.
+      proxyHits.length = 0
+      const loopbackProbe = await srv.req('/concierge/onboarding/test', {
+        json: { provider: 'openai', baseUrl: `http://127.0.0.1:${upstreamPort}/v1`, apiKey: 'sk-test', httpProxy: proxyUrl },
+      })
+      expect(loopbackProbe.status).toBe(200)
+      expect(loopbackProbe.json).toMatchObject({ ok: true, models: ['m-form-proxy'] })
+      expect(proxyHits).toEqual([])
+
+      const clearedNoProxy = await srv.req('/concierge/onboarding/test', {
+        json: { provider: 'openai', baseUrl: `http://127.0.0.1:${upstreamPort}/v1`, apiKey: 'sk-test', httpProxy: proxyUrl, noProxy: '' },
+      })
+      expect(clearedNoProxy.status).toBe(200)
+      expect(clearedNoProxy.json).toMatchObject({ ok: true })
+      expect(proxyHits).toEqual([])
+    } finally {
+      proxy.closeAllConnections?.()
+      await new Promise<void>(resolveClose => proxy.close(() => resolveClose()))
+      await upstream.close()
+      await srv.close()
+      for (const [k, v] of savedProxyEnv) {
+        if (v === undefined) delete process.env[k]
+        else process.env[k] = v
+      }
+      restoreEnv()
+    }
   })
 
   it('runs KB full CRUD, high-volume (>200) export/import deduplication, full backup/restore, and multi-provider organize error degradation', async () => {
