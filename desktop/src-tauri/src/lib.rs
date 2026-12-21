@@ -654,6 +654,8 @@ pub fn run() {
                     show_close_notice(has_background);
                 } else {
                     api.prevent_close();
+                    // Hide immediately so closing feels instant while `stop_engine` finishes graceful shutdown.
+                    let _ = window.hide();
                     stop_engine(&state);
                     app_handle.exit(0);
                 }

@@ -555,12 +555,27 @@ $('obCopyKeyUrlBtn')?.addEventListener('click', async () => {
   const prov = $('obProvider')?.value || 'deepseek'
   const url = (OB_PROVIDER_UI[prov] || OB_PROVIDER_UI.custom).keyUrl || ''
   if (!url) return
+  let copied = false
   try {
-    await navigator.clipboard.writeText(url)
-    showToast('官网网址已复制：' + url, 'ok')
-  } catch {
-    showObTestResult('err', '复制失败，请手动在浏览器打开：' + url)
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(url)
+      copied = true
+    }
+  } catch {}
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea')
+      ta.value = url
+      ta.setAttribute('readonly', '')
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'
+      document.body.appendChild(ta)
+      ta.select()
+      copied = Boolean(document.execCommand('copy'))
+      ta.remove()
+    } catch {}
   }
+  if (copied) showToast('官网网址已复制：' + url, 'ok')
+  else showObTestResult('err', '复制失败，请手动在浏览器打开：' + url)
 })
 $('obApi')?.addEventListener('change', () => {
   obFetchSeq++

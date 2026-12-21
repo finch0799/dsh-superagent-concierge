@@ -149,11 +149,30 @@
     });
     document.getElementById('copyErrBtn')?.addEventListener('click', function () {
       var text = document.getElementById('err')?.textContent || '';
-      if (text && navigator.clipboard) {
-        navigator.clipboard.writeText(text).then(function () {
-          var btn = document.getElementById('copyErrBtn');
-          if (btn) btn.textContent = '已复制 ✓';
-        }).catch(function () {});
+      var btn = document.getElementById('copyErrBtn');
+      if (!text) return;
+      var finish = function (ok) {
+        if (!btn) return;
+        btn.textContent = ok ? '已复制 ✓' : '复制失败，请手动选中复制';
+        setTimeout(function () { if (btn) btn.textContent = '复制错误详情'; }, 2200);
+      };
+      var fallbackCopy = function () {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = document.execCommand('copy');
+          ta.remove();
+          finish(Boolean(ok));
+        } catch (e) { finish(false); }
+      };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(function () { finish(true); }).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
       }
     });
     // Apply initial status or error passed via URL query string (prevents async WebView2 navigation eval races).

@@ -574,6 +574,67 @@ function emitStatus(text) {
   console.log('SUPERAGENT_STATUS ' + text)
 }
 
+/**
+ * Builds the isolated child environment for the DSH engine, deduplicating Windows case-variant
+ * keys (`Path`/`PATH`, `http_proxy`/`HTTP_PROXY`, `no_proxy`/`NO_PROXY`) so bundled Node and
+ * Studio-configured proxy settings always take precedence reliably.
+ */
+export function buildChildEnv(baseEnv, envFromFile, opts) {
+  const { hereDir, paths, dataDir, logFile } = opts
+  const cleanedBase = {}
+  let existingPath = ''
+  let existingNoProxy = ''
+  const studioProxy = String(envFromFile.SUPERAGENT_HTTP_PROXY || '').trim()
+  const studioNoProxy = String(envFromFile.SUPERAGENT_NO_PROXY || '').trim()
+  const hasStudioProxy = Boolean(studioProxy || studioNoProxy)
+  for (const [k, v] of Object.entries(baseEnv || {})) {
+    const lower = k.toLowerCase()
+    if (lower === 'path') {
+      if (!existingPath && typeof v === 'string') existingPath = v
+      continue
+    }
+    if (lower === 'no_proxy') {
+      if (!existingNoProxy && typeof v === 'string') existingNoProxy = v
+      if (hasStudioProxy) continue
+    }
+    if (studioProxy && (lower === 'http_proxy' || lower === 'https_proxy' || lower === 'all_proxy')) {
+      continue
+    }
+    cleanedBase[k] = v
+  }
+  const isolatedPath = [hereDir, existingPath].filter(Boolean).join(delimiter)
+  const activeProvider = String(envFromFile.SUPERAGENT_PROVIDER || envFromFile.DSH_PROVIDER || '').toLowerCase()
+  const ollamaDefault = activeProvider === 'ollama' && !envFromFile.OLLAMA_API_KEY
+    ? { OLLAMA_API_KEY: 'ollama' }
+    : {}
+  const proxyEnv = (() => {
+    if (!hasStudioProxy) return {}
+    const mergedNo = [...new Set([
+      '127.0.0.1', 'localhost', '::1',
+      ...existingNoProxy.split(',').map(s => s.trim()).filter(Boolean),
+      ...studioNoProxy.split(',').map(s => s.trim()).filter(Boolean),
+    ])].join(',')
+    return {
+      ...(studioProxy ? { HTTP_PROXY: studioProxy, HTTPS_PROXY: studioProxy, ALL_PROXY: studioProxy } : {}),
+      NO_PROXY: mergedNo,
+    }
+  })()
+  return {
+    ...cleanedBase,
+    ...envFromFile,
+    ...ollamaDefault,
+    ...proxyEnv,
+    PATH: isolatedPath,
+    DSH_HOME: paths.dshHome,
+    DSH_SUPERAGENT_DESKTOP: '1',
+    DSH_SUPERAGENT_ENV_FILE: paths.envFile,
+    DSH_SUPERAGENT_DATA_DIR: dataDir,
+    DSH_SUPERAGENT_LOG_FILE: logFile,
+    // Node native V8 bytecode compile cache — dramatically speeds up subsequent launches!
+    NODE_COMPILE_CACHE: paths.v8CacheDir,
+  }
+}
+
 async function main() {
   const dataDir = resolveDataDir()
   const preferredPort = Number(process.env.DSH_SUPERAGENT_PORT || 3082) || 3082
@@ -632,43 +693,8 @@ async function main() {
   const logStream = createWriteStream(logFile, { flags: 'a' })
   logStream.write(`\n=== Superagent Studio boot at ${new Date().toISOString()} (port=${port}) ===\n`)
 
-  // Ensure user-configured `data/studio.env` values take precedence over stale global OS env vars!
-  const isolatedPath = [HERE, process.env.PATH || ''].filter(Boolean).join(delimiter)
-  const activeProvider = String(envFromFile.SUPERAGENT_PROVIDER || envFromFile.DSH_PROVIDER || '').toLowerCase()
-  const ollamaDefault = activeProvider === 'ollama' && !envFromFile.OLLAMA_API_KEY
-    ? { OLLAMA_API_KEY: 'ollama' }
-    : {}
-  // Map Studio-managed proxy settings (`SUPERAGENT_HTTP_PROXY` / `SUPERAGENT_NO_PROXY` in studio.env) into standard
-  // process-level proxy vars consumed by `@deepseek-ai/dsh-http-proxy` & Node/undici while always exempting loopback.
-  const studioProxy = String(envFromFile.SUPERAGENT_HTTP_PROXY || '').trim()
-  const studioNoProxy = String(envFromFile.SUPERAGENT_NO_PROXY || '').trim()
-  const proxyEnv = (() => {
-    if (!studioProxy && !studioNoProxy) return {}
-    const existingNo = String(process.env.NO_PROXY || process.env.no_proxy || '')
-    const mergedNo = [...new Set([
-      '127.0.0.1', 'localhost', '::1',
-      ...existingNo.split(',').map(s => s.trim()).filter(Boolean),
-      ...studioNoProxy.split(',').map(s => s.trim()).filter(Boolean),
-    ])].join(',')
-    return {
-      ...(studioProxy ? { HTTP_PROXY: studioProxy, HTTPS_PROXY: studioProxy, ALL_PROXY: studioProxy } : {}),
-      NO_PROXY: mergedNo,
-    }
-  })()
-  const childEnv = {
-    ...process.env,
-    ...envFromFile,
-    ...ollamaDefault,
-    ...proxyEnv,
-    PATH: isolatedPath,
-    DSH_HOME: paths.dshHome,
-    DSH_SUPERAGENT_DESKTOP: '1',
-    DSH_SUPERAGENT_ENV_FILE: paths.envFile,
-    DSH_SUPERAGENT_DATA_DIR: dataDir,
-    DSH_SUPERAGENT_LOG_FILE: logFile,
-    // Node native V8 bytecode compile cache — dramatically speeds up subsequent launches!
-    NODE_COMPILE_CACHE: paths.v8CacheDir,
-  }
+  // Ensure user-configured `data/studio.env` values and bundled runtime PATH take precedence without Windows `Path`/`PATH` collisions.
+  const childEnv = buildChildEnv(process.env, envFromFile, { hereDir: HERE, paths, dataDir, logFile })
 
   const restartFlag = join(dataDir, 'restart.flag')
   try { rmSync(restartFlag, { force: true }) } catch {}
@@ -707,6 +733,19 @@ async function main() {
     try { rmSync(`${paths.stateDir}.lock`, { recursive: true, force: true }) } catch {}
   }
 
+  child.on('error', err => {
+    exited = true
+    if (!readyEmitted && !shuttingDown && !restarting) {
+      console.error('SUPERAGENT_ERROR ' + JSON.stringify({
+        code: 'ENGINE_SPAWN_ERROR',
+        message: `无法启动 DSH 引擎进程（${err instanceof Error ? err.message : String(err)}）。请确认压缩包已完整解压且未被杀毒软件隔离。\n日志文件：${logFile}`,
+        dataDir,
+        logFile,
+      }))
+    }
+    cleanupFiles()
+    process.exit(1)
+  })
   child.on('exit', code => {
     exited = true
     if (!readyEmitted && !shuttingDown && !restarting) {

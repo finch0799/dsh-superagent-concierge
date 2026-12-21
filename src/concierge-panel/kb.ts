@@ -231,35 +231,119 @@ export function registerKb(
     const baseUrl = (ob.baseUrl || spec.defaultUrl || '').replace(/\/+$/, '')
     const apiKey = ob.apiKey || (spec.keyOptional ? 'ollama' : '')
     const model = ob.model || spec.defaultModel
+    const api = ob.api || spec.api || 'openai-completions'
     if (!baseUrl || !apiKey || !model) {
-      throw new Error('尚未配置可用模型，请先在「系统 → 模型与成员」配置后再使用 AI 整理')
+      throw new Error('尚未配置可用模型，请先在「设置 → 模型设置」配置后再使用 AI 整理')
     }
     const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json' }
-    if (apiKey && apiKey !== 'ollama') headers.authorization = `Bearer ${apiKey}`
-    const resp = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
+    let endpoint = `${baseUrl}/chat/completions`
+    let payload: Record<string, unknown>
+    if (api === 'anthropic-messages') {
+      endpoint = `${baseUrl.replace(/\/v1$/i, '')}/v1/messages`
+      headers['x-api-key'] = apiKey
+      headers['anthropic-version'] = '2023-06-01'
+      payload = {
+        model,
+        max_tokens: 4096,
+        temperature: 0.2,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }],
+      }
+    } else if (api === 'google-generative-ai') {
+      endpoint = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`
+      headers['x-goog-api-key'] = apiKey
+      payload = {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: { temperature: 0.2 },
+      }
+    } else if (api === 'openai-responses') {
+      endpoint = `${baseUrl}/responses`
+      if (apiKey && apiKey !== 'ollama') headers.authorization = `Bearer ${apiKey}`
+      payload = {
+        model,
+        temperature: 0.2,
+        instructions: systemPrompt,
+        input: userPrompt,
+      }
+    } else {
+      if (apiKey && apiKey !== 'ollama') headers.authorization = `Bearer ${apiKey}`
+      payload = {
         model,
         temperature: 0.2,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
         ],
-      }),
-      signal: AbortSignal.timeout(45_000),
-    })
+      }
+    }
+    let resp: Response
+    try {
+      resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(45_000),
+      })
+    } catch (err) {
+      const name = err instanceof Error ? err.name : ''
+      const msg = err instanceof Error ? err.message : String(err)
+      if (name === 'TimeoutError' || name === 'AbortError' || /timed out|ETIMEDOUT/i.test(msg)) {
+        throw new Error('模型整理请求超时（45 秒），请稍后重试或检查网络与代理设置')
+      }
+      throw new Error(`无法连接模型接口（${msg}），请检查网络或代理设置`)
+    }
     if (!resp.ok) {
       const errText = await resp.text().catch(() => '')
-      throw new Error(`模型整理请求失败（HTTP ${resp.status}）：${errText.slice(0, 180) || resp.statusText}`)
+      const hint = resp.status === 401
+        ? 'API Key 无效或已过期（HTTP 401），请前往「设置 → 模型设置」核对密钥'
+        : resp.status === 402
+          ? '模型账户余额不足（HTTP 402），请先充值后再试'
+          : resp.status === 403
+            ? '当前 API Key 无权限访问该接口或地区受限（HTTP 403）'
+            : resp.status === 429
+              ? '请求过于频繁或额度已达上限（HTTP 429），请稍后重试'
+              : `模型整理请求失败（HTTP ${resp.status}）：${errText.slice(0, 180) || resp.statusText}`
+      throw new Error(hint)
     }
-    const data = await resp.json() as { choices?: { message?: { content?: unknown } }[] }
-    const content = data?.choices?.[0]?.message?.content
-    const text = typeof content === 'string'
-      ? content
-      : Array.isArray(content)
-        ? content.map(p => (p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : '')).join('\n')
+    const data = await resp.json() as Record<string, unknown>
+    let text = ''
+    if (api === 'anthropic-messages') {
+      const blocks = Array.isArray(data.content) ? data.content : []
+      text = blocks
+        .map(b => (b && typeof b === 'object' && typeof (b as { text?: unknown }).text === 'string' ? (b as { text: string }).text : ''))
+        .join('\n')
+    } else if (api === 'google-generative-ai') {
+      const candidates = Array.isArray(data.candidates) ? data.candidates : []
+      const parts = (candidates[0] as { content?: { parts?: unknown[] } } | undefined)?.content?.parts
+      text = Array.isArray(parts)
+        ? parts.map(p => (p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : '')).join('\n')
         : ''
+    } else if (api === 'openai-responses') {
+      if (typeof data.output_text === 'string') {
+        text = data.output_text
+      } else if (Array.isArray(data.output)) {
+        const parts: string[] = []
+        for (const item of data.output) {
+          const contentArr = item && typeof item === 'object' ? (item as { content?: unknown[] }).content : undefined
+          if (!Array.isArray(contentArr)) continue
+          for (const part of contentArr) {
+            if (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string') {
+              parts.push((part as { text: string }).text)
+            }
+          }
+        }
+        text = parts.join('\n')
+      }
+    } else {
+      const choices = Array.isArray(data.choices) ? data.choices : []
+      const content = (choices[0] as { message?: { content?: unknown } } | undefined)?.message?.content
+      text = typeof content === 'string'
+        ? content
+        : Array.isArray(content)
+          ? content.map(p => (p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : '')).join('\n')
+          : ''
+    }
     if (!text.trim()) throw new Error('模型返回内容为空，请稍后重试')
     return text.trim()
   }
