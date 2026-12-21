@@ -5,6 +5,7 @@
  * and loopback/private-network SSRF filtering, paired with DSH's native `web_fetch`.
  */
 import type { Context } from '@deepseek-ai/cordis'
+import * as nodeHttp from 'node:http'
 
 /** Stable provider id registered in `ctx.web`. */
 export const SUPERAGENT_SEARCH_PROVIDER_ID = 'superagent-web-search'
@@ -63,6 +64,31 @@ const DISABLED_SEARCH_PROVIDERS = new Set(['off', 'none', 'disabled'])
 export function isWebSearchDisabled(value: string | undefined = process.env.DSH_WEB_SEARCH_PROVIDER): boolean {
   const normalized = value?.trim().toLowerCase()
   return Boolean(normalized && DISABLED_SEARCH_PROVIDERS.has(normalized))
+}
+
+/**
+ * Makes the process's global `fetch()` honour `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`.
+ *
+ * Node 24's `fetch()` is undici-backed and deliberately ignores those variables unless `NODE_USE_ENV_PROXY=1` was set
+ * when the process started. On a machine that only reaches the internet through a local proxy (a common Windows setup)
+ * every outbound request therefore fails with `UND_ERR_CONNECT_TIMEOUT` even though the variables are correct — which
+ * silently broke both the free web search and the onboarding connectivity test. `setGlobalProxyFromEnv()` does the same
+ * wiring at runtime, so a proxy configured *after* startup (the onboarding wizard writes it to `studio.env`) also takes
+ * effect. Returns the proxy URL that is now in force, or `''` when none applies.
+ */
+export function applyEnvProxy(env: Record<string, string | undefined> = process.env): string {
+  const proxy = (env.HTTPS_PROXY ?? env.https_proxy ?? env.HTTP_PROXY ?? env.http_proxy ?? env.ALL_PROXY ?? env.all_proxy ?? '').trim()
+  if (!proxy) return ''
+  if (env.NODE_USE_ENV_PROXY?.trim() === '0') return ''
+  const setter = (nodeHttp as { setGlobalProxyFromEnv?: () => void }).setGlobalProxyFromEnv
+  if (typeof setter !== 'function') return ''
+  try {
+    setter()
+    return proxy
+  } catch {
+    // A host that rejects the call keeps the previous direct-connection behaviour instead of failing the search.
+    return ''
+  }
 }
 
 // ── SSRF / loopback & private network URL filtering ──
@@ -315,6 +341,18 @@ export function unwrapDdgUrl(rawUrl: string): string {
     }
     return sanitizeSearchUrl(u.toString())
   } catch { return '' }
+}
+
+/**
+ * Detects DuckDuckGo's bot-challenge interstitial, which answers with HTTP 200/202 and a page that has no results at all.
+ * Returning a named error keeps the engine's failover message honest instead of "returned no results".
+ */
+export function ddgChallengeOf(html: string): string | undefined {
+  if (/id=["']challenge-form["']/i.test(html) || /duckduckgo\.com\/anomaly\.js/i.test(html)) {
+    return 'DuckDuckGo served a bot challenge instead of results'
+  }
+  if (/cc=["']botnet["']/i.test(html)) return 'DuckDuckGo blocked this client as a bot'
+  return undefined
 }
 
 function dedupeSources(items: readonly WebSearchSource[], limit: number): WebSearchSource[] {
@@ -636,20 +674,25 @@ async function searchDdg(
 ): Promise<WebSearchResult> {
   const isCjk = CJK_RE.test(query)
   const kl = isCjk ? 'cn-zh' : 'us-en'
-  const body = `q=${encodeURIComponent(query)}&kl=${encodeURIComponent(kl)}`
+  // DuckDuckGo's HTML endpoints must be reached with GET: a POST form submit is answered with a bare HTTP 403 for
+  // datacenter/proxied clients (measured), while the same query as a GET returns the real result page. `kl` still
+  // selects the region.
+  const qs = `q=${encodeURIComponent(query)}&kl=${encodeURIComponent(kl)}`
   const headers = {
     'user-agent': BROWSER_UA,
-    'content-type': 'application/x-www-form-urlencoded',
     'accept': 'text/html,application/xhtml+xml,*/*',
     'accept-language': isCjk ? 'zh-CN,zh;q=0.9,en;q=0.8' : 'en-US,en;q=0.9',
   }
   let htmlErr: string | undefined
   try {
-    const res = await fetchFn('https://html.duckduckgo.com/html/', {
-      method: 'POST', headers, body, signal: combinedSignal(signal, PER_ENGINE_TIMEOUT_MS),
+    const res = await fetchFn(`https://html.duckduckgo.com/html/?${qs}`, {
+      method: 'GET', headers, signal: combinedSignal(signal, PER_ENGINE_TIMEOUT_MS),
     })
     if (res.ok) {
-      const sources = parseDdgHtml(await readResponseText(res, maxBytes), limit)
+      const body = await readResponseText(res, maxBytes)
+      const challenge = ddgChallengeOf(body)
+      if (challenge) throw new Error(challenge)
+      const sources = parseDdgHtml(body, limit)
       if (sources.length > 0) return { sources, truncated: false }
     } else {
       htmlErr = `DuckDuckGo HTML HTTP ${res.status}`
@@ -659,11 +702,14 @@ async function searchDdg(
     htmlErr = err instanceof Error ? err.message : String(err)
   }
 
-  const res = await fetchFn('https://lite.duckduckgo.com/lite/', {
-    method: 'POST', headers, body, signal: combinedSignal(signal, PER_ENGINE_TIMEOUT_MS),
+  const res = await fetchFn(`https://lite.duckduckgo.com/lite/?${qs}`, {
+    method: 'GET', headers, signal: combinedSignal(signal, PER_ENGINE_TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(htmlErr ? `${htmlErr}; DuckDuckGo Lite HTTP ${res.status}` : `DuckDuckGo Lite HTTP ${res.status}`)
-  const sources = parseDdgLite(await readResponseText(res, maxBytes), limit)
+  const body = await readResponseText(res, maxBytes)
+  const challenge = ddgChallengeOf(body)
+  if (challenge) throw new Error(htmlErr ? `${htmlErr}; ${challenge}` : challenge)
+  const sources = parseDdgLite(body, limit)
   if (!sources.length) throw new Error(htmlErr ? `${htmlErr}; DuckDuckGo returned no results` : 'DuckDuckGo returned no results')
   return { sources, truncated: false }
 }
@@ -767,6 +813,8 @@ export function registerSuperagentWebSearch(
   env: Record<string, string | undefined> = process.env,
 ): Promise<void> {
   if (isWebSearchDisabled(env.DSH_WEB_SEARCH_PROVIDER)) return Promise.resolve()
+  // Route the global `fetch()` through a configured proxy before the first query, so a proxy-only machine works.
+  applyEnvProxy(env)
 
   const fork = ctx.inject(['web' as never], child => {
     const web = ((child as unknown as { get?: (k: string) => unknown }).get?.('web')

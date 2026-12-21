@@ -585,6 +585,7 @@ export function buildChildEnv(baseEnv, envFromFile, opts) {
   let existingPath = ''
   let existingNoProxy = ''
   let existingWebSearchProvider = ''
+  let inheritedProxy = ''
   const studioProxy = String(envFromFile.SUPERAGENT_HTTP_PROXY || '').trim()
   const studioNoProxy = String(envFromFile.SUPERAGENT_NO_PROXY || '').trim()
   const hasStudioProxy = Boolean(studioProxy || studioNoProxy)
@@ -601,6 +602,10 @@ export function buildChildEnv(baseEnv, envFromFile, opts) {
     if (lower === 'no_proxy') {
       if (!existingNoProxy && typeof v === 'string') existingNoProxy = v
       if (hasStudioProxy) continue
+    }
+    // Remember an inherited proxy so the Node env-proxy flag can be set for it too (see below).
+    if (!inheritedProxy && (lower === 'https_proxy' || lower === 'http_proxy' || lower === 'all_proxy') && typeof v === 'string' && v.trim()) {
+      inheritedProxy = v.trim()
     }
     if (studioProxy && (lower === 'http_proxy' || lower === 'https_proxy' || lower === 'all_proxy')) {
       continue
@@ -625,11 +630,20 @@ export function buildChildEnv(baseEnv, envFromFile, opts) {
       NO_PROXY: mergedNo,
     }
   })()
-  return {
+  // Node 24's global `fetch()` ignores `HTTP_PROXY`/`HTTPS_PROXY` unless `NODE_USE_ENV_PROXY=1` is set in the process
+  // environment at startup (verified on Node v24.23.0: with only the proxy vars every outbound fetch times out, with the
+  // flag it succeeds). Without it the built-in free web search and the onboarding connectivity test silently fail on
+  // machines that reach the internet only through a local proxy. The flag is additive: with no proxy configured nothing
+  // is routed through one, and loopback stays direct (`NO_PROXY` always lists 127.0.0.1 / localhost / ::1).
+  const envProxyFlag = (studioProxy || inheritedProxy) && String(envFromFile.NODE_USE_ENV_PROXY ?? baseEnv?.NODE_USE_ENV_PROXY ?? '').trim() !== '0'
+    ? { NODE_USE_ENV_PROXY: '1' }
+    : {}
+  const child = {
     ...cleanedBase,
     ...envFromFile,
     ...ollamaDefault,
     ...proxyEnv,
+    ...envProxyFlag,
     PATH: isolatedPath,
     DSH_HOME: paths.dshHome,
     DSH_WEB_SEARCH_PROVIDER: webSearchProvider,
@@ -640,6 +654,9 @@ export function buildChildEnv(baseEnv, envFromFile, opts) {
     // Node native V8 bytecode compile cache — dramatically speeds up subsequent launches!
     NODE_COMPILE_CACHE: paths.v8CacheDir,
   }
+  // `NODE_USE_ENV_PROXY=0` is a deliberate opt-out, not a value to hand to the engine.
+  if (!envProxyFlag.NODE_USE_ENV_PROXY) delete child.NODE_USE_ENV_PROXY
+  return child
 }
 
 async function main() {

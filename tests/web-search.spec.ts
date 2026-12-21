@@ -3,12 +3,15 @@
  * and `desktop/scripts/boot.mjs` `DSH_WEB_SEARCH_PROVIDER` environment precedence.
  */
 import { describe, expect, it, vi } from 'vitest'
+import * as nodeHttp from 'node:http'
 import { Context } from '@deepseek-ai/cordis'
 import { buildChildEnv } from '../desktop/scripts/boot.mjs'
 import {
   MAX_RESPONSE_BYTES,
   SUPERAGENT_SEARCH_PROVIDER_ID,
   SuperagentWebSearchProvider,
+  applyEnvProxy,
+  ddgChallengeOf,
   decodeHtmlEntities,
   isPrivateOrLoopbackHost,
   isWebSearchDisabled,
@@ -503,5 +506,88 @@ describe('desktop boot.mjs buildChildEnv DSH_WEB_SEARCH_PROVIDER precedence', ()
       opts,
     )
     expect(fromStudio.DSH_WEB_SEARCH_PROVIDER).toBe('off')
+  })
+
+  it('sets NODE_USE_ENV_PROXY=1 whenever a proxy applies, so Node fetch honours it (measured: without the flag every request times out)', () => {
+    // Studio-configured proxy.
+    const studio = buildChildEnv({}, { SUPERAGENT_HTTP_PROXY: 'http://127.0.0.1:7888' }, opts)
+    expect(studio.NODE_USE_ENV_PROXY).toBe('1')
+    expect(studio.HTTPS_PROXY).toBe('http://127.0.0.1:7888')
+    expect(studio.NO_PROXY).toContain('127.0.0.1')
+
+    // A proxy inherited from the launching shell must be covered too.
+    const inherited = buildChildEnv({ HTTPS_PROXY: 'http://127.0.0.1:7899' }, {}, opts)
+    expect(inherited.NODE_USE_ENV_PROXY).toBe('1')
+
+    // No proxy at all: nothing is routed through one.
+    expect(buildChildEnv({}, {}, opts).NODE_USE_ENV_PROXY).toBeUndefined()
+
+    // An explicit opt-out in studio.env is respected (documented escape hatch) and is not forwarded to the child.
+    const optedOut = buildChildEnv({ HTTPS_PROXY: 'http://127.0.0.1:7899' }, { NODE_USE_ENV_PROXY: '0' }, opts)
+    expect(optedOut.NODE_USE_ENV_PROXY).toBeUndefined()
+  })
+})
+
+describe('DuckDuckGo transport and bot-challenge handling', () => {
+  it('reaches DuckDuckGo with GET (POST is answered 403) and parses the result page', async () => {
+    const methods: string[] = []
+    const mockFetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      methods.push(`${init?.method ?? 'GET'} ${String(url)}`)
+      if (String(url).includes('html.duckduckgo.com/html/')) {
+        // A real 200 body has the query in the URL, which a POST-only implementation could never produce.
+        expect(String(url)).toContain('q=typescript')
+        return textResponse('<div class="result results_links"><a class="result__a" href="https://example.com/ddg">DDG Hit</a><a class="result__snippet">From DDG</a></div>')
+      }
+      return textResponse('', 404)
+    })
+    const provider = new SuperagentWebSearchProvider({ fetch: mockFetch as unknown as typeof fetch })
+    const out = await provider.search({ query: 'typescript', maxResults: 5 })
+    expect(out.sources[0]).toMatchObject({ url: 'https://example.com/ddg', title: 'DDG Hit' })
+    // DuckDuckGo must be queried with GET; Exa's JSON-RPC endpoint is POST by design.
+    const ddgCalls = methods.filter(m => m.includes('duckduckgo.com'))
+    expect(ddgCalls.length).toBeGreaterThan(0)
+    expect(ddgCalls.every(m => m.startsWith('GET ')), `expected GET-only DuckDuckGo calls, got ${JSON.stringify(ddgCalls)}`).toBe(true)
+  })
+
+  it('reports a bot challenge by name instead of the misleading "returned no results"', async () => {
+    const challenge = '<html><body><form id="challenge-form" action="//duckduckgo.com/anomaly.js?sv=html&cc=botnet"></form></body></html>'
+    const mockFetch = vi.fn(async (url: string | URL) => {
+      const s = String(url)
+      if (s.includes('bing.com')) return textResponse('', 503)
+      if (s.includes('mcp.exa.ai')) return textResponse('', 503)
+      if (s.includes('duckduckgo.com')) return textResponse(challenge, 202)
+      return textResponse('', 503)
+    })
+    const provider = new SuperagentWebSearchProvider({ fetch: mockFetch as unknown as typeof fetch })
+    await expect(provider.search({ query: 'typescript', maxResults: 5 }))
+      .rejects.toThrow(/DuckDuckGo served a bot challenge/)
+  })
+
+  it('detects the challenge interstitial from its markers', () => {
+    expect(ddgChallengeOf('<form id="challenge-form" action="x"></form>')).toContain('bot challenge')
+    expect(ddgChallengeOf('<script src="//duckduckgo.com/anomaly.js?sv=html"></script>')).toContain('bot challenge')
+    expect(ddgChallengeOf('<html><body>cc="botnet"</body></html>')).toContain('bot')
+    expect(ddgChallengeOf('<div class="result results_links"><a class="result__a">ok</a></div>')).toBeUndefined()
+  })
+})
+
+describe('applyEnvProxy honours HTTP(S)_PROXY for Node fetch', () => {
+  it('returns the active proxy only when one is configured and the runtime can install it', () => {
+    const original = { HTTPS_PROXY: process.env.HTTPS_PROXY, HTTP_PROXY: process.env.HTTP_PROXY }
+    try {
+      delete process.env.HTTPS_PROXY
+      delete process.env.HTTP_PROXY
+      expect(applyEnvProxy({})).toBe('')
+      expect(applyEnvProxy({ NODE_USE_ENV_PROXY: '0', HTTPS_PROXY: 'http://127.0.0.1:7888' })).toBe('')
+      // Node 24 exposes `setGlobalProxyFromEnv`; on a runtime without it the helper degrades to a no-op.
+      const hasSetter = typeof (nodeHttp as { setGlobalProxyFromEnv?: () => void }).setGlobalProxyFromEnv === 'function'
+      const applied = applyEnvProxy({ HTTPS_PROXY: 'http://127.0.0.1:7888' })
+      expect(applied).toBe(hasSetter ? 'http://127.0.0.1:7888' : '')
+    } finally {
+      if (original.HTTPS_PROXY === undefined) delete process.env.HTTPS_PROXY
+      else process.env.HTTPS_PROXY = original.HTTPS_PROXY
+      if (original.HTTP_PROXY === undefined) delete process.env.HTTP_PROXY
+      else process.env.HTTP_PROXY = original.HTTP_PROXY
+    }
   })
 })

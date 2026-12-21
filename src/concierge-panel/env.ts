@@ -6,6 +6,7 @@ import { parseEnv } from 'node:util'
 import { PromptConflict, builtInBase, builtInParts, defaultPrompts, savePrompts } from '../app/prompts.ts'
 import { resolveRoleModel } from '../app/role-models.ts'
 import { UserError } from '../core/errors.ts'
+import { applyEnvProxy } from '../infra/web-search.ts'
 import { RoleModelSchema } from '../policy.ts'
 import type { PanelContext } from './context.ts'
 import { guard, json, send } from './http.ts'
@@ -587,6 +588,13 @@ export function registerEnv(panel: PanelContext) {
             : '请先填写 API Key 再测试连通性'
           return { ok: false, latencyMs: 0, models: [], detail }
         }
+        // The wizard can save a proxy, but Node's `fetch()` ignores `HTTP_PROXY` unless the process was started with
+        // `NODE_USE_ENV_PROXY=1`. Apply it here too, so "test connectivity" uses the same route the engine will.
+        const activeProxy = applyEnvProxy({
+          ...process.env,
+          ...(saved.httpProxy ? { HTTPS_PROXY: saved.httpProxy, HTTP_PROXY: saved.httpProxy } : {}),
+          ...(saved.noProxy ? { NO_PROXY: [saved.noProxy, process.env.NO_PROXY ?? ''].filter(Boolean).join(',') } : {}),
+        })
         const started = Date.now()
         const extractModelIds = (payload: unknown): string[] => {
           if (!payload || typeof payload !== 'object') return []
