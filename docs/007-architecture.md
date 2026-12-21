@@ -360,6 +360,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/infra/paths.ts` | The package's root, where packaged files are |
 | `src/infra/text.ts` | Word counts and the chat message limit, `fill` and `sameName` |
 | `src/infra/health.ts` | The `HealthBoard`, every part's health entry, each claimed by its one writer |
+| `src/infra/web-search.ts` | Built-in zero-config free `WebSearchProvider` (`superagent-web-search`): keyless Bing RSS/HTML → Exa MCP → DuckDuckGo HTML/Lite failover with cooldown recovery probing, response-size caps, loopback/private-network SSRF filtering, and safe in-memory `ctx.web` default registration (`DSH_WEB_SEARCH_PROVIDER=off` opt-out) |
 | `src/sources/kind.ts` | The `SourceKind` protocol |
 | `src/sources/registry.ts` | `SourceRegistry` |
 | `src/sources/host.ts` | `SourceHost`, `SourceContext`, `Health`, `health` and the fixed health texts |
@@ -482,6 +483,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/deployment.spec.ts`, `tests/environment.spec.ts`, `tests/index.spec.ts` | The plugin configuration and setup, the agent's process environment, the plugin entry |
 | `tests/service-script.spec.ts` | `scripts/dsh-superagent` against fake `ps`, `tmux` and `dsh` |
 | `tests/cron.spec.ts` | The cron reader behind a schedule's `cron` field |
+| `tests/web-search.spec.ts` | Built-in free web search parsers (Bing RSS/HTML, Exa MCP JSON-RPC/SSE errors, DuckDuckGo HTML/Lite row pairing, redirect unwrapping), SSRF URL filtering, bounded response reading, `bing` → `exa` → `ddg` failover/cooldown recovery, `ctx.web` registration/opt-out, and `boot.mjs` `DSH_WEB_SEARCH_PROVIDER` env precedence |
 | `tests/client.spec.tsx`, `tests/navigation.spec.ts`, `tests/controls.spec.tsx` | The client plugin's registration and polling, Session navigation and route memory, the local controls, and the panel's imports, which have no cycle |
 | `tests/panel-overview.spec.tsx`, `panel-source.spec.tsx`, `panel-trigger.spec.tsx`, `panel-eval.spec.tsx`, `panel-execution.spec.tsx` | Each page of the panel, against a fake management API answered by route |
 | `tests/panel-settings.spec.tsx`, `panel-prompts.spec.tsx`, `panel-deployment.spec.tsx`, `panel-panel.spec.tsx` | The settings groups, drafts and history, the prompts, the Deployment page, and the panel's search, glossary and route memory |
@@ -550,7 +552,9 @@ The main Session has 14 application tools:
 
 Settings saves select `policy`, `eval`, `executor`, `pause`, or `source`; the last also names its Source id. A prompt save with `preview: true` composes text without saving.
 
-The main Session also has DeepSeek Harness's `skill`, `bash`, `read`, `read_image`, `job_output`, `job_list` and `job_kill`. Avoiding code reads is a prompt rule, not a tool restriction.
+The main Session also has DeepSeek Harness's `skill`, `bash`, `read`, `read_image`, `web_search`, `web_fetch`, `job_output`, `job_list` and `job_kill`. Avoiding code reads is a prompt rule, not a tool restriction.
+
+Built-in zero-config web search (`superagent-web-search`, `src/infra/web-search.ts`) registers into `ctx.web` on startup with keyless `bing` → `exa` → `ddg` failover, per-engine cooldown recovery probing, upstream response-size caps, and loopback/private-network SSRF filtering. It takes over the default provider in memory only when no custom search provider is configured (replacing unset or factory DeepSeek defaults), and skips registration entirely when `DSH_WEB_SEARCH_PROVIDER` is `off`, `none`, or `disabled`.
 
 ### Presets and wait limits
 

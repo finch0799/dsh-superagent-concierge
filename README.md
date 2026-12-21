@@ -32,6 +32,8 @@ It is also a way of working with an agent: **take as little human attention as p
 
 This branch replaces the GitHub entry with a **chat** one: a WeChat-shaped page (workspaces, members, messages and task cards) where one sentence dispatches work, and each worker reports back under its own role name. Every ticket can get its own git worktree of the workspace repository, so parallel tickets never touch the same tree, and the panel merges, discards or cleans that worktree when a person accepts the result. [docs/009-concierge.md](docs/009-concierge.md) lists the files, the upstream changes and how to reproduce it on another machine.
 
+- **内置零配置免费联网搜索（`superagent-web-search`）**：主 Session 与执行器开箱即用，无需额外搜索 API Key，自动按 `Bing → Exa → DuckDuckGo` 顺序回退并内置冷却探测、响应体大小上限与回环/内网 SSRF 拦截；若已配置自定义搜索 Provider 则自动让位。如需彻底关闭外网检索以保护隐私，可在环境变量或 `data/studio.env` 中设置 `DSH_WEB_SEARCH_PROVIDER=off`（亦支持 `none` / `disabled`）。
+
 ## Setup
 
 Setup has many steps, so an agent does it with you. Ask your coding agent:

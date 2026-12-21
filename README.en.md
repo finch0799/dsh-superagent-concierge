@@ -36,6 +36,7 @@ This fork replaces the GitHub entry with **Concierge Studio** — a chat-shaped,
 - **Local-first memory & personal knowledge base**: Built-in SQLite FTS5 long-term memory (pinned core memory, CJK + English BM25 recall, supersede chains, work ledger) and a Personal Knowledge Base with tags, multi-provider AI organization (OpenAI Completions/Responses, Anthropic Messages, Google Gemini), Markdown/JSON export, deduplicated import, and secret-free rolling local backups.
 - **Generation archiving & hand-offs**: Rotate long conversations into a clean new generation with a structured carry-over summary while keeping past generations browsable in read-only mode.
 - **Automation & live Studio canvas**: Scheduled triggers, RSS/CVE/KEV/OSV/health-probe feeds, multi-role read-only roundtables, and a split-pane Markdown document & slide-deck live preview canvas.
+- **Built-in zero-config free web search (`superagent-web-search`)**: Works out of the box for both the main Session and workers with no search API key required, using keyless `Bing → Exa → DuckDuckGo` failover with cooldown recovery probing, response-size caps, and loopback/private-network SSRF filtering. Custom search providers always take precedence; to opt out completely for privacy or offline use, set `DSH_WEB_SEARCH_PROVIDER=off` (also accepts `none` or `disabled`) in your environment or `data/studio.env`.
 
 See [docs/009-concierge.md](docs/009-concierge.md) for the Concierge architecture and reproduction steps.
 
