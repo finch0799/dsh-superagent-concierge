@@ -1549,6 +1549,13 @@ textarea::placeholder { color: var(--text-3); opacity: .85; }
   .auto-tabs { padding: 8px 16px 0; }
   .auto-body, .sys-body { padding: 14px 16px 24px; }
 }
+/* On a phone-width viewport the tab strip scrolls horizontally with its scrollbar hidden, so the last tab
+   ("任务履历与历史对话") sat entirely off-screen with no affordance that more existed. Let it wrap instead: every
+   tab stays visible and the page itself never scrolls sideways. */
+@media (max-width: 640px) {
+  .auto-tabs { flex-wrap: wrap; overflow-x: visible; row-gap: 2px; }
+  .auto-tab { padding: 7px 10px; }
+}
 .auto-row {
   display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; padding: 12px 14px;
   border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 9px;
