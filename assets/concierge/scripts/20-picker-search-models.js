@@ -69,6 +69,10 @@ fbPathEl?.addEventListener('keydown', e => {
   if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Enter') { e.preventDefault(); const v = (fbPathEl.value || '').trim(); if (v) void fbGo(v); }
 });
+fbName?.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Enter') { e.preventDefault(); $('fbOk')?.click(); }
+});
 fbList.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) fbGo(b.dataset.go); });
 fbNativeBtn?.addEventListener('click', async () => {
   const prev = fbNativeBtn.textContent;

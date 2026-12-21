@@ -530,7 +530,7 @@ $('railSkin')?.addEventListener('click', () => {
   window.__setSkin(next);
   showToast('视觉风格：' + (next === 'amber' ? 'Amber 控制台' : 'Studio 现代风'));
 });
-const anyModalMaskOpen = () => ['modalMask', 'guideMask', 'obMask', 'fbMask', 'ctxMask'].some(id => $(id)?.classList.contains('on'));
+const anyModalMaskOpen = () => ['modalMask', 'guideMask', 'obMask', 'fbMask', 'ctxMask', 'kbSaveMask', 'lightboxMask'].some(id => $(id)?.classList.contains('on'));
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     if (anyModalMaskOpen()) return;

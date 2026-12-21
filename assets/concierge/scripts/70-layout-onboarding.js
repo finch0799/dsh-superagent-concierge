@@ -487,7 +487,7 @@ function applyObProvider(prov) {
   if ($('obBaseUrl')) $('obBaseUrl').value = ''
   if ($('obModel')) $('obModel').value = ''
   if ($('obApiKey')) { $('obApiKey').value = ''; $('obApiKey').type = 'password' }
-  if ($('obEyeBtn')) $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW
+  if ($('obEyeBtn')) { $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW; $('obEyeBtn').setAttribute('aria-pressed', 'false') }
   renderObProviderGrid()
   renderObModelPicker([], '')
   const testRes = $('obTestRes')
@@ -509,7 +509,7 @@ async function openOnboardingWizard() {
   if ($('obProvider')) $('obProvider').value = provKey
   if ($('obApi')) $('obApi').value = ob.api || OB_PRESET_HINTS[provKey].api
   if ($('obApiKey')) { $('obApiKey').value = ''; $('obApiKey').type = 'password' }
-  if ($('obEyeBtn')) $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW
+  if ($('obEyeBtn')) { $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW; $('obEyeBtn').setAttribute('aria-pressed', 'false') }
   if ($('obBaseUrl')) $('obBaseUrl').value = ob.baseUrl || ''
   if ($('obModel')) $('obModel').value = ob.model || ''
   if ($('obReasoningEffort')) $('obReasoningEffort').value = ob.reasoningEffort || ''
@@ -601,7 +601,18 @@ $('obEyeBtn')?.addEventListener('click', () => {
   if (!el) return
   const nextShow = el.type === 'password'
   el.type = nextShow ? 'text' : 'password'
-  if ($('obEyeBtn')) $('obEyeBtn').innerHTML = nextShow ? OB_EYE_SVG_HIDE : OB_EYE_SVG_SHOW
+  if ($('obEyeBtn')) {
+    $('obEyeBtn').innerHTML = nextShow ? OB_EYE_SVG_HIDE : OB_EYE_SVG_SHOW
+    $('obEyeBtn').setAttribute('aria-pressed', nextShow ? 'true' : 'false')
+  }
+})
+$('obMask')?.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return
+  if (e.key !== 'Enter') return
+  const t = e.target
+  if (!t || t.tagName !== 'INPUT' || t.type === 'checkbox' || t.type === 'radio') return
+  const saveBtn = $('obSaveBtn')
+  if (saveBtn && !saveBtn.disabled && !saveBtn.dataset.busy) { e.preventDefault(); saveBtn.click() }
 })
 $('obClose')?.addEventListener('click', closeOnboardingWizard)
 $('obMask')?.addEventListener('click', e => { if (e.target === $('obMask')) closeOnboardingWizard() })

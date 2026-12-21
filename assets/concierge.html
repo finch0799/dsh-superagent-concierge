@@ -2573,7 +2573,7 @@ addEventListener('unhandledrejection', (e) => {
 <div class="composer" id="composer">
     <div class="at-menu" id="atMenu"></div>
     <div class="ob-banner" id="onboardingBanner" hidden></div>
-    <div id="errBox"></div>
+    <div id="errBox" role="alert" aria-live="assertive"></div>
     <div class="quotebar" id="quoteBar"></div>
     <div class="quotebar" id="ctxAttachBar"></div>
     <div class="att-preview-bar" id="attachPreviewBar"></div>
@@ -2708,7 +2708,7 @@ addEventListener('unhandledrejection', (e) => {
   </section>
 
   <aside class="drawer" id="drawer">
-    <div class="drawer-head"><h3 id="drawerTitle">任务详情</h3><button class="drawer-close" id="drawerWide" title="全屏 / 退出全屏（Esc）">⛶</button><button class="drawer-close" id="drawerClose">✕</button></div>
+    <div class="drawer-head"><h3 id="drawerTitle">任务详情</h3><button class="drawer-close" id="drawerWide" title="全屏 / 退出全屏（Esc）" aria-label="全屏或退出全屏">⛶</button><button class="drawer-close" id="drawerClose" aria-label="关闭任务详情">✕</button></div>
     <div class="drawer-body" id="drawerBody"></div>
   </aside>
 
@@ -2717,8 +2717,8 @@ addEventListener('unhandledrejection', (e) => {
     <div class="drawer-head">
       <h3 id="canvasTitle">文档 / PPT 实时画布</h3>
       <span class="sys-pill ok" id="studioLivePill" style="font-size:10.5px">实时监听</span>
-      <button class="drawer-close" id="canvasWide" title="全屏 / 退出全屏（Esc）">⛶</button>
-      <button class="drawer-close" id="canvasClose" title="关闭画布">✕</button>
+      <button class="drawer-close" id="canvasWide" title="全屏 / 退出全屏（Esc）" aria-label="全屏或退出全屏">⛶</button>
+      <button class="drawer-close" id="canvasClose" title="关闭画布" aria-label="关闭文档画布">✕</button>
     </div>
     <div class="studio-bar">
       <select class="studio-sel" id="studioFileSel" aria-label="选择文档或 PPT" style="flex:1 1 150px;min-width:130px"></select>
@@ -2743,10 +2743,10 @@ addEventListener('unhandledrejection', (e) => {
 
 <!-- 文件夹选择器（支持 Windows 盘符切换 + 手动粘贴路径直达） -->
 <div class="mask" id="fbMask">
-  <div class="modal fb-modal">
+  <div class="modal fb-modal" role="dialog" aria-modal="true" aria-label="选择工作区文件夹">
     <div class="modal-head">
       <h2 id="fbTitle">选择工作区文件夹</h2>
-      <button class="modal-x" id="fbClose">✕</button>
+      <button class="modal-x" id="fbClose" aria-label="关闭">✕</button>
     </div>
     <div class="fb-drives" id="fbDrives"></div>
     <div class="crumbs" id="fbCrumbs"></div>
@@ -2807,7 +2807,7 @@ addEventListener('unhandledrejection', (e) => {
       <span class="ob-field-head"><span>第二步：粘贴 API Key</span><small class="ob-hint" id="obKeyStatusHint">粘贴后点击下方「测试并保存」</small></span>
       <div class="ob-pw-row">
         <input id="obApiKey" class="mono" type="password" autocomplete="off" placeholder="sk-..." />
-        <button type="button" class="mini ob-icon-btn" id="obEyeBtn" aria-label="显示或隐藏密钥" title="显示或隐藏密钥"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button type="button" class="mini ob-icon-btn" id="obEyeBtn" aria-label="显示或隐藏密钥" aria-pressed="false" title="显示或隐藏密钥"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
       <div class="ob-privacy-note" id="obPrivacyNote">⚠️ <b>本地明文保存提示</b>：API Key 会以明文形式保存在你电脑的 <span class="mono" id="obEnvPathInline">data/studio.env</span> 中，不会上传给第三方。<b>切勿将整个 data/ 文件夹或 studio.env 分享给别人。</b></div>
     </label>
@@ -2870,7 +2870,7 @@ addEventListener('unhandledrejection', (e) => {
       </div>
     </details>
 
-    <div class="ob-test-res" id="obTestRes"></div>
+    <div class="ob-test-res" id="obTestRes" role="status" aria-live="polite"></div>
     <div class="modal-foot ob-foot">
       <button type="button" class="ghost2 ob-icon-btn" id="obPickWs" style="margin-right:auto" title="切换或添加项目工作区目录"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg><span>切换文件夹</span></button>
       <label class="ob-auto-restart" id="obAutoRestartRow" hidden>
@@ -2911,7 +2911,7 @@ addEventListener('unhandledrejection', (e) => {
         <h2>上下文资料</h2>
         <div class="dnote" id="ctxWsSub">挑选要附带给助手的文件或项目概览，敏感密钥会自动隐藏</div>
       </div>
-      <button class="modal-x" id="ctxClose">✕</button>
+      <button class="modal-x" id="ctxClose" aria-label="关闭">✕</button>
     </div>
     <div class="ctx-tabs" id="ctxTabs">
       <button class="auto-tab on" data-ctxtab="files">选择文件</button>
@@ -2936,7 +2936,7 @@ addEventListener('unhandledrejection', (e) => {
         <h2 id="kbSaveHeading">留存到个人知识库</h2>
         <div class="dnote">打上标签按需留存，后续可随时回看、让 AI 整理或在对话中按需引用</div>
       </div>
-      <button class="modal-x" id="kbSaveClose">✕</button>
+      <button class="modal-x" id="kbSaveClose" aria-label="关闭">✕</button>
     </div>
     <label class="modal-field">
       <span>标题</span>
@@ -4143,6 +4143,10 @@ $('fbDrives')?.addEventListener('click', e => { const b = e.target.closest('[dat
 fbPathEl?.addEventListener('keydown', e => {
   if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Enter') { e.preventDefault(); const v = (fbPathEl.value || '').trim(); if (v) void fbGo(v); }
+});
+fbName?.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Enter') { e.preventDefault(); $('fbOk')?.click(); }
 });
 fbList.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) fbGo(b.dataset.go); });
 fbNativeBtn?.addEventListener('click', async () => {
@@ -5936,7 +5940,7 @@ $('railSkin')?.addEventListener('click', () => {
   window.__setSkin(next);
   showToast('视觉风格：' + (next === 'amber' ? 'Amber 控制台' : 'Studio 现代风'));
 });
-const anyModalMaskOpen = () => ['modalMask', 'guideMask', 'obMask', 'fbMask', 'ctxMask'].some(id => $(id)?.classList.contains('on'));
+const anyModalMaskOpen = () => ['modalMask', 'guideMask', 'obMask', 'fbMask', 'ctxMask', 'kbSaveMask', 'lightboxMask'].some(id => $(id)?.classList.contains('on'));
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     if (anyModalMaskOpen()) return;
@@ -9692,7 +9696,7 @@ function applyObProvider(prov) {
   if ($('obBaseUrl')) $('obBaseUrl').value = ''
   if ($('obModel')) $('obModel').value = ''
   if ($('obApiKey')) { $('obApiKey').value = ''; $('obApiKey').type = 'password' }
-  if ($('obEyeBtn')) $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW
+  if ($('obEyeBtn')) { $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW; $('obEyeBtn').setAttribute('aria-pressed', 'false') }
   renderObProviderGrid()
   renderObModelPicker([], '')
   const testRes = $('obTestRes')
@@ -9714,7 +9718,7 @@ async function openOnboardingWizard() {
   if ($('obProvider')) $('obProvider').value = provKey
   if ($('obApi')) $('obApi').value = ob.api || OB_PRESET_HINTS[provKey].api
   if ($('obApiKey')) { $('obApiKey').value = ''; $('obApiKey').type = 'password' }
-  if ($('obEyeBtn')) $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW
+  if ($('obEyeBtn')) { $('obEyeBtn').innerHTML = OB_EYE_SVG_SHOW; $('obEyeBtn').setAttribute('aria-pressed', 'false') }
   if ($('obBaseUrl')) $('obBaseUrl').value = ob.baseUrl || ''
   if ($('obModel')) $('obModel').value = ob.model || ''
   if ($('obReasoningEffort')) $('obReasoningEffort').value = ob.reasoningEffort || ''
@@ -9806,7 +9810,18 @@ $('obEyeBtn')?.addEventListener('click', () => {
   if (!el) return
   const nextShow = el.type === 'password'
   el.type = nextShow ? 'text' : 'password'
-  if ($('obEyeBtn')) $('obEyeBtn').innerHTML = nextShow ? OB_EYE_SVG_HIDE : OB_EYE_SVG_SHOW
+  if ($('obEyeBtn')) {
+    $('obEyeBtn').innerHTML = nextShow ? OB_EYE_SVG_HIDE : OB_EYE_SVG_SHOW
+    $('obEyeBtn').setAttribute('aria-pressed', nextShow ? 'true' : 'false')
+  }
+})
+$('obMask')?.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return
+  if (e.key !== 'Enter') return
+  const t = e.target
+  if (!t || t.tagName !== 'INPUT' || t.type === 'checkbox' || t.type === 'radio') return
+  const saveBtn = $('obSaveBtn')
+  if (saveBtn && !saveBtn.disabled && !saveBtn.dataset.busy) { e.preventDefault(); saveBtn.click() }
 })
 $('obClose')?.addEventListener('click', closeOnboardingWizard)
 $('obMask')?.addEventListener('click', e => { if (e.target === $('obMask')) closeOnboardingWizard() })
@@ -10458,6 +10473,17 @@ $('kbSaveTagInput')?.addEventListener('keydown', e => {
   if (e.isComposing || e.keyCode === 229) return
   if (e.key === 'Enter') { e.preventDefault(); addKbSaveCustomTag() }
 })
+$('kbSaveMask')?.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return
+  if (e.key !== 'Enter') return
+  const t = e.target
+  if (!t || t.id === 'kbSaveTagInput') return
+  const submit = (t.tagName === 'INPUT' && t.type !== 'checkbox' && t.type !== 'radio')
+    || (t.tagName === 'TEXTAREA' && (e.ctrlKey || e.metaKey))
+  if (!submit) return
+  const okBtn = $('kbSaveOk')
+  if (okBtn && !okBtn.disabled && !okBtn.dataset.busy) { e.preventDefault(); okBtn.click() }
+})
 $('kbSaveKeepFull')?.addEventListener('change', e => {
   if ($('kbSaveContentWrap')) $('kbSaveContentWrap').style.display = e.target.checked ? '' : 'none'
 })
@@ -10716,6 +10742,8 @@ $('pkbExportBtn')?.addEventListener('click', async () => {
     okText: '立即导出',
     fields: [{
       label: '导出格式',
+      type: 'select',
+      value: 'json-all',
       options: [
         { value: 'json-all', label: '完整备份包 (.json，含知识库 + 长期记忆 + 全局规则，可一键恢复)' },
         { value: 'json-kb', label: '仅知识库备份 (.json，可一键恢复)' },
@@ -10849,7 +10877,7 @@ $('pkbReader')?.addEventListener('click', async e => {
     return
   }
   if (act === 'delete') {
-    const ok = await openModal({ title: '删除这条知识库笔记？', message: `「${cur.title}」删除后不可恢复。`, okText: '确认删除' })
+    const ok = await openModal({ title: '删除这条知识库笔记？', message: `「${cur.title}」删除后不可恢复。`, okText: '确认删除', danger: true })
     if (!ok) return
     const out = await withBusy(btn, () => autoCall('/concierge/kb', { action: 'delete', id: cur.id }))
     if (out === undefined) return

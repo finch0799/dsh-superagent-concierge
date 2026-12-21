@@ -89,6 +89,17 @@ $('kbSaveTagInput')?.addEventListener('keydown', e => {
   if (e.isComposing || e.keyCode === 229) return
   if (e.key === 'Enter') { e.preventDefault(); addKbSaveCustomTag() }
 })
+$('kbSaveMask')?.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return
+  if (e.key !== 'Enter') return
+  const t = e.target
+  if (!t || t.id === 'kbSaveTagInput') return
+  const submit = (t.tagName === 'INPUT' && t.type !== 'checkbox' && t.type !== 'radio')
+    || (t.tagName === 'TEXTAREA' && (e.ctrlKey || e.metaKey))
+  if (!submit) return
+  const okBtn = $('kbSaveOk')
+  if (okBtn && !okBtn.disabled && !okBtn.dataset.busy) { e.preventDefault(); okBtn.click() }
+})
 $('kbSaveKeepFull')?.addEventListener('change', e => {
   if ($('kbSaveContentWrap')) $('kbSaveContentWrap').style.display = e.target.checked ? '' : 'none'
 })
@@ -347,6 +358,8 @@ $('pkbExportBtn')?.addEventListener('click', async () => {
     okText: '立即导出',
     fields: [{
       label: '导出格式',
+      type: 'select',
+      value: 'json-all',
       options: [
         { value: 'json-all', label: '完整备份包 (.json，含知识库 + 长期记忆 + 全局规则，可一键恢复)' },
         { value: 'json-kb', label: '仅知识库备份 (.json，可一键恢复)' },
@@ -480,7 +493,7 @@ $('pkbReader')?.addEventListener('click', async e => {
     return
   }
   if (act === 'delete') {
-    const ok = await openModal({ title: '删除这条知识库笔记？', message: `「${cur.title}」删除后不可恢复。`, okText: '确认删除' })
+    const ok = await openModal({ title: '删除这条知识库笔记？', message: `「${cur.title}」删除后不可恢复。`, okText: '确认删除', danger: true })
     if (!ok) return
     const out = await withBusy(btn, () => autoCall('/concierge/kb', { action: 'delete', id: cur.id }))
     if (out === undefined) return
