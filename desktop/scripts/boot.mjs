@@ -584,6 +584,7 @@ export function buildChildEnv(baseEnv, envFromFile, opts) {
   const cleanedBase = {}
   let existingPath = ''
   let existingNoProxy = ''
+  let existingWebSearchProvider = ''
   const studioProxy = String(envFromFile.SUPERAGENT_HTTP_PROXY || '').trim()
   const studioNoProxy = String(envFromFile.SUPERAGENT_NO_PROXY || '').trim()
   const hasStudioProxy = Boolean(studioProxy || studioNoProxy)
@@ -591,6 +592,10 @@ export function buildChildEnv(baseEnv, envFromFile, opts) {
     const lower = k.toLowerCase()
     if (lower === 'path') {
       if (!existingPath && typeof v === 'string') existingPath = v
+      continue
+    }
+    if (lower === 'dsh_web_search_provider') {
+      if (!existingWebSearchProvider && typeof v === 'string') existingWebSearchProvider = v.trim()
       continue
     }
     if (lower === 'no_proxy') {
@@ -603,6 +608,7 @@ export function buildChildEnv(baseEnv, envFromFile, opts) {
     cleanedBase[k] = v
   }
   const isolatedPath = [hereDir, existingPath].filter(Boolean).join(delimiter)
+  const webSearchProvider = String(envFromFile.DSH_WEB_SEARCH_PROVIDER || existingWebSearchProvider || '').trim() || 'superagent-web-search'
   const activeProvider = String(envFromFile.SUPERAGENT_PROVIDER || envFromFile.DSH_PROVIDER || '').toLowerCase()
   const ollamaDefault = activeProvider === 'ollama' && !envFromFile.OLLAMA_API_KEY
     ? { OLLAMA_API_KEY: 'ollama' }
@@ -626,6 +632,7 @@ export function buildChildEnv(baseEnv, envFromFile, opts) {
     ...proxyEnv,
     PATH: isolatedPath,
     DSH_HOME: paths.dshHome,
+    DSH_WEB_SEARCH_PROVIDER: webSearchProvider,
     DSH_SUPERAGENT_DESKTOP: '1',
     DSH_SUPERAGENT_ENV_FILE: paths.envFile,
     DSH_SUPERAGENT_DATA_DIR: dataDir,
