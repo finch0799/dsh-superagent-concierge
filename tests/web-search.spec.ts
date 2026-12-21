@@ -3,7 +3,9 @@
  * and `desktop/scripts/boot.mjs` `DSH_WEB_SEARCH_PROVIDER` environment precedence.
  */
 import { describe, expect, it, vi } from 'vitest'
+import { createServer } from 'node:http'
 import * as nodeHttp from 'node:http'
+import { connect } from 'node:net'
 import { Context } from '@deepseek-ai/cordis'
 import { buildChildEnv } from '../desktop/scripts/boot.mjs'
 import {
@@ -588,6 +590,75 @@ describe('applyEnvProxy honours HTTP(S)_PROXY for Node fetch', () => {
       else process.env.HTTPS_PROXY = original.HTTPS_PROXY
       if (original.HTTP_PROXY === undefined) delete process.env.HTTP_PROXY
       else process.env.HTTP_PROXY = original.HTTP_PROXY
+    }
+  })
+
+  /**
+   * The gap a review found in the first version: `setGlobalProxyFromEnv()` reads the *real* `process.env`, so passing a
+   * proxy that only exists in `studio.env` (the onboarding wizard writes it there after startup) had no effect at all —
+   * the probe silently went direct. The previous test could not catch that because it only asserted the return value.
+   * This one runs a real forwarding proxy and proves the request actually arrives through it.
+   *
+   * undici tunnels even a plain `http://` target with `CONNECT`, so the proxy records `connect` events and then relays to
+   * a local origin server; reaching the origin proves both that the proxy was consulted and that the tunnel worked.
+   */
+  it('routes a request through a proxy supplied only in the argument, while process.env has none', async () => {
+    const saved = {
+      HTTPS_PROXY: process.env.HTTPS_PROXY, HTTP_PROXY: process.env.HTTP_PROXY,
+      ALL_PROXY: process.env.ALL_PROXY, NO_PROXY: process.env.NO_PROXY,
+    }
+    const origin = createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' })
+      res.end('origin-reached')
+    })
+    await new Promise<void>(resolveListen => origin.listen(0, '127.0.0.1', resolveListen))
+    const originPort = (origin.address() as { port: number }).port
+
+    const tunnels: string[] = []
+    const proxy = createServer((_req, res) => { res.writeHead(405); res.end() })
+    // Relay every CONNECT to the local origin, recording which authority the client asked for.
+    proxy.on('connect', (req, socket, head) => {
+      tunnels.push(String(req.url ?? ''))
+      const upstream = connect(originPort, '127.0.0.1', () => {
+        socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+        if (head?.length) upstream.write(head)
+        upstream.pipe(socket)
+        socket.pipe(upstream)
+      })
+      upstream.on('error', () => socket.destroy())
+      socket.on('error', () => upstream.destroy())
+    })
+    await new Promise<void>(resolveListen => proxy.listen(0, '127.0.0.1', resolveListen))
+    const proxyPort = (proxy.address() as { port: number }).port
+
+    try {
+      // process.env deliberately carries no proxy: this is the "saved after startup" case.
+      delete process.env.HTTPS_PROXY
+      delete process.env.HTTP_PROXY
+      delete process.env.ALL_PROXY
+      delete process.env.NO_PROXY
+
+      const active = applyEnvProxy({ HTTPS_PROXY: `http://127.0.0.1:${proxyPort}`, HTTP_PROXY: `http://127.0.0.1:${proxyPort}` })
+      expect(active).toBe(`http://127.0.0.1:${proxyPort}`)
+
+      // Without the fix this resolves DNS directly and fails with ENOTFOUND, never touching the proxy.
+      const res = await fetch('http://proxy-target.invalid/probe', { signal: AbortSignal.timeout(10_000) })
+      expect(await res.text()).toBe('origin-reached')
+      expect(tunnels).toEqual(['proxy-target.invalid:80'])
+
+      // The temporary application must not leak the caller's env into the process.
+      expect(process.env.HTTPS_PROXY).toBeUndefined()
+      expect(process.env.HTTP_PROXY).toBeUndefined()
+    } finally {
+      await new Promise<void>(resolveClose => proxy.close(() => resolveClose()))
+      await new Promise<void>(resolveClose => origin.close(() => resolveClose()))
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k]
+        else process.env[k] = v
+      }
+      // The global dispatcher keeps pointing at the (now closed) test proxy: Node exposes no way to clear it again
+      // (`setGlobalProxyFromEnv()` with an empty env is a no-op). This is the last test in the file and every other test
+      // here injects its own `fetch`, so nothing else reaches the network.
     }
   })
 })

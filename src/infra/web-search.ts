@@ -66,6 +66,17 @@ export function isWebSearchDisabled(value: string | undefined = process.env.DSH_
   return Boolean(normalized && DISABLED_SEARCH_PROVIDERS.has(normalized))
 }
 
+/** The environment names that decide whether a request goes through a proxy, and to which one. */
+const PROXY_ENV_NAMES = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'] as const
+
+/**
+ * Reads a proxy variable from `env`, accepting either case. Windows environment blocks are case-insensitive, so
+ * `HTTP_PROXY` and `http_proxy` are the same slot there and must be treated as one name.
+ */
+function proxyEnvValue(env: Record<string, string | undefined>, name: string): string | undefined {
+  return env[name] ?? env[name.toLowerCase()]
+}
+
 /**
  * Makes the process's global `fetch()` honour `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`.
  *
@@ -74,20 +85,44 @@ export function isWebSearchDisabled(value: string | undefined = process.env.DSH_
  * every outbound request therefore fails with `UND_ERR_CONNECT_TIMEOUT` even though the variables are correct — which
  * silently broke both the free web search and the onboarding connectivity test. `setGlobalProxyFromEnv()` does the same
  * wiring at runtime, so a proxy configured *after* startup (the onboarding wizard writes it to `studio.env`) also takes
- * effect. Returns the proxy URL that is now in force, or `''` when none applies.
+ * effect.
+ *
+ * `setGlobalProxyFromEnv()` takes no arguments and reads the *real* `process.env`, so `env` is applied to `process.env`
+ * for the duration of the call and then restored: without that, a proxy that only exists in `studio.env` (saved after
+ * the process started) would be ignored and the request would go direct.
+ *
+ * Both the upper- and lower-case spellings are written together. That is required, not cosmetic: Windows treats the two
+ * as one slot, so deleting the lower-case spelling after setting the upper-case one would clear the value that was just
+ * written. Returns the proxy URL that is now in force, or `''` when none applies.
  */
 export function applyEnvProxy(env: Record<string, string | undefined> = process.env): string {
-  const proxy = (env.HTTPS_PROXY ?? env.https_proxy ?? env.HTTP_PROXY ?? env.http_proxy ?? env.ALL_PROXY ?? env.all_proxy ?? '').trim()
+  const proxy = (proxyEnvValue(env, 'HTTPS_PROXY') ?? proxyEnvValue(env, 'HTTP_PROXY') ?? proxyEnvValue(env, 'ALL_PROXY') ?? '').trim()
   if (!proxy) return ''
-  if (env.NODE_USE_ENV_PROXY?.trim() === '0') return ''
+  if (proxyEnvValue(env, 'NODE_USE_ENV_PROXY')?.trim() === '0') return ''
   const setter = (nodeHttp as { setGlobalProxyFromEnv?: () => void }).setGlobalProxyFromEnv
   if (typeof setter !== 'function') return ''
+
+  const spellings = PROXY_ENV_NAMES.flatMap(name => [name, name.toLowerCase()] as const)
+  const restore = new Map<string, string | undefined>()
+  for (const key of spellings) restore.set(key, process.env[key])
   try {
+    for (const name of PROXY_ENV_NAMES) {
+      const value = proxyEnvValue(env, name)
+      for (const key of [name, name.toLowerCase()]) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    }
     setter()
     return proxy
   } catch {
     // A host that rejects the call keeps the previous direct-connection behaviour instead of failing the search.
     return ''
+  } finally {
+    for (const [key, value] of restore) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
   }
 }
 

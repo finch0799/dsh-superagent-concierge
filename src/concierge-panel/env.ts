@@ -589,8 +589,9 @@ export function registerEnv(panel: PanelContext) {
           return { ok: false, latencyMs: 0, models: [], detail }
         }
         // The wizard can save a proxy, but Node's `fetch()` ignores `HTTP_PROXY` unless the process was started with
-        // `NODE_USE_ENV_PROXY=1`. Apply it here too, so "test connectivity" uses the same route the engine will.
-        const activeProxy = applyEnvProxy({
+        // `NODE_USE_ENV_PROXY=1`. Apply it here too, so "test connectivity" uses the same route the engine will — the
+        // proxy usually only exists in `studio.env`, not in `process.env`, so it has to be passed in explicitly.
+        applyEnvProxy({
           ...process.env,
           ...(saved.httpProxy ? { HTTPS_PROXY: saved.httpProxy, HTTP_PROXY: saved.httpProxy } : {}),
           ...(saved.noProxy ? { NO_PROXY: [saved.noProxy, process.env.NO_PROXY ?? ''].filter(Boolean).join(',') } : {}),
