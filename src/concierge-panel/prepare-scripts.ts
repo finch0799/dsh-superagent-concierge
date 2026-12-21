@@ -79,36 +79,48 @@ if (!workspace || !existsSync(workspace)) {
   process.exit(0)
 }
 const git = (cwd, args, allowFail = true) => {
-  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000 }).trim() }
+  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000, windowsHide: true }).trim() }
   catch (e) { if (allowFail) return null; throw e }
 }
 if (git(workspace, ['rev-parse', '--is-inside-work-tree']) !== 'true') {
   console.error('prepare: 非 git 仓库或未安装 git，工单用自己的空目录')
   process.exit(0)
 }
+if (!git(workspace, ['rev-parse', '--verify', '--quiet', 'HEAD'])) {
+  console.error('prepare: 仓库尚无初始提交，工单用自己的空目录')
+  process.exit(0)
+}
 if (existsSync(target)) {
   try { if (readdirSync(target).length === 0) rmdirSync(target) } catch {}
 }
 if (process.env.CONCIERGE_NO_BACKUP !== '1') {
+  let backupTmp = ''
+  let patchTmp = ''
   try {
     const backupDir = join(stateDir, 'backups')
     mkdirSync(backupDir, { recursive: true })
     const wsBase = basename(workspace)
     const tag = process.pid + '-' + ticket.replace(/[^\\w.-]/g, '_')
     const backup = join(backupDir, wsBase + '-latest.bundle')
-    const backupTmp = backup + '.' + tag + '.tmp'
+    backupTmp = backup + '.' + tag + '.tmp'
     if (git(workspace, ['bundle', 'create', backupTmp, '--all']) !== null) {
       renameSync(backupTmp, backup)
-      const diff = git(workspace, ['diff', 'HEAD']) ?? ''
-      const untracked = (git(workspace, ['status', '--porcelain']) ?? '').split(/\\r?\\n/).filter(l => l.startsWith('??')).join('\\n')
+      backupTmp = ''
+      const diff = git(workspace, ['-c', 'core.quotepath=false', 'diff', 'HEAD']) ?? ''
+      const untracked = (git(workspace, ['-c', 'core.quotepath=false', 'status', '--porcelain']) ?? '').split(/\\r?\\n/).filter(l => l.startsWith('??')).join('\\n')
       const patch = join(backupDir, wsBase + '-dirty.patch')
-      const patchTmp = patch + '.' + tag + '.tmp'
+      patchTmp = patch + '.' + tag + '.tmp'
       writeFileSync(patchTmp, diff + (untracked ? '\\n' + untracked + '\\n' : ''), 'utf8')
       renameSync(patchTmp, patch)
+      patchTmp = ''
     } else {
       rmSync(backupTmp, { force: true })
+      backupTmp = ''
     }
-  } catch {}
+  } catch {
+    if (backupTmp) { try { rmSync(backupTmp, { force: true }) } catch {} }
+    if (patchTmp) { try { rmSync(patchTmp, { force: true }) } catch {} }
+  }
 }
 git(workspace, ['worktree', 'prune'])
 git(workspace, ['worktree', 'remove', '--force', target])

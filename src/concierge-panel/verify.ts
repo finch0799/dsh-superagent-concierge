@@ -1,5 +1,5 @@
 /** Ticket session inspection, non-git workspace rollback, automated verification, and `/verify` / `/diff` routes. */
-import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync } from 'node:fs'
 import { execFile, execFileSync } from 'node:child_process'
 import { zstdDecompressSync } from 'node:zlib'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
@@ -7,13 +7,13 @@ import type { Ticket } from '../core/model.ts'
 import { ticketStage } from '../core/stage.ts'
 import type { PanelContext } from './context.ts'
 import { guard, json, send } from './http.ts'
-import { reverseApplyUnifiedHunks } from './pure.ts'
+import { parsePorcelainStatus, reverseApplyUnifiedHunks } from './pure.ts'
 import type { LiveStep, RollbackRecord, SessionEventLike, TicketSessionStats, UnifiedHunk, VerifyRecord, VerifyStep } from './types.ts'
 
 export function registerVerify(panel: PanelContext) {
   const {
     ctx, dropDir, store, stateDir, bumpStateRev,
-    writeJsonAtomic, candidateDirs, normalizePathKey,
+    writeJsonAtomic, writeTextAtomic, candidateDirs, normalizePathKey,
     gitIn, isRepo, baseOf, changedFiles, commandExists,
   } = panel
 
@@ -306,7 +306,7 @@ export function registerVerify(panel: PanelContext) {
     let dir = ''
     for (const candidate of candidateDirs(ticket)) {
       try {
-        const probe = execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: candidate, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim()
+        const probe = execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: candidate, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, windowsHide: true }).trim()
         if (probe === 'true') { dir = candidate; break }
       } catch { /* not a repository */ }
     }
@@ -316,7 +316,12 @@ export function registerVerify(panel: PanelContext) {
     try {
       const git = (args: string[]): string => {
         try {
-          return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000 }).trim()
+          return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000, windowsHide: true }).trim()
+        } catch { return '' }
+      }
+      const gitRaw = (args: string[]): string => {
+        try {
+          return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000, windowsHide: true }).replace(/[\r\n]+$/, '')
         } catch { return '' }
       }
       const inside = git(['rev-parse', '--is-inside-work-tree'])
@@ -361,10 +366,8 @@ export function registerVerify(panel: PanelContext) {
       }
       const rb = readRollback(ticket.id)
       const branch = git(['branch', '--show-current'])
-      const status = git(['status', '--porcelain'])
-      const changes = status ? status.split('\n').filter(Boolean).map(line => ({
-        code: line.slice(0, 2).trim(), path: line.slice(3),
-      })) : []
+      const status = gitRaw(['-c', 'core.quotepath=false', 'status', '--porcelain'])
+      const changes = parsePorcelainStatus(status)
       // 验收要看的是"这张票相对基线改了什么"，而不是"最后一个提交改了什么"。
       const base = (() => {
         const remote = git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']).replace(/^origin\//, '')
@@ -374,11 +377,11 @@ export function registerVerify(panel: PanelContext) {
         return ''
       })()
       const range = base && base !== branch ? `${base}...HEAD` : 'HEAD~1'
-      const stat = git(['diff', '--stat', range])
-      const diff = git(['diff', range])
+      const stat = git(['-c', 'core.quotepath=false', 'diff', '--stat', range])
+      const diff = git(['-c', 'core.quotepath=false', 'diff', range])
       // 这张票的分支已经并进基线了没有：并了就不该再说"没有改动"，那是两回事。
       const merged = Boolean(base) && (() => {
-        try { execFileSync('git', ['merge-base', '--is-ancestor', 'HEAD', base], { cwd: dir, stdio: 'ignore', timeout: 5000 }); return true } catch { return false }
+        try { execFileSync('git', ['merge-base', '--is-ancestor', 'HEAD', base], { cwd: dir, stdio: 'ignore', timeout: 5000, windowsHide: true }); return true } catch { return false }
       })()
       const log = git(['log', '--oneline', '-8'])
       return {
@@ -543,7 +546,7 @@ export function registerVerify(panel: PanelContext) {
           if (existsSync(item.full)) rmSync(item.full, { force: true })
         } else {
           mkdirSync(dirname(item.full), { recursive: true })
-          writeFileSync(item.full, item.content, 'utf8')
+          writeTextAtomic(item.full, item.content)
         }
       }
       saveRollback({
@@ -613,7 +616,7 @@ export function registerVerify(panel: PanelContext) {
     let linked = ''
     const target = join(dir, 'node_modules')
     const ours = ((): boolean => {
-      try { return readlinkSync(target) === join(mainRoot, 'node_modules') } catch { return false }
+      try { return Boolean(mainRoot) && normalizePathKey(readlinkSync(target)) === normalizePathKey(join(mainRoot, 'node_modules')) } catch { return false }
     })()
     if (mainRoot && existsSync(join(mainRoot, 'node_modules'))) {
       if (!existsSync(target)) {
@@ -640,7 +643,7 @@ export function registerVerify(panel: PanelContext) {
     new Promise(resolve => {
       // On Windows, `npm`/`pnpm`/`mvn` are `.cmd` shims that require `shell: true` for `execFile`.
       const shell = process.platform === 'win32' && /^(npm|pnpm|mvn)$/i.test(cmd)
-      execFile(cmd, args, { cwd, timeout, maxBuffer: 8 * 1024 * 1024, env: { ...process.env, CI: '1' }, ...(shell ? { shell: true } : {}) },
+      execFile(cmd, args, { cwd, timeout, maxBuffer: 8 * 1024 * 1024, windowsHide: true, env: { ...process.env, CI: '1' }, ...(shell ? { shell: true } : {}) },
         (error, stdout, stderr) => {
           const raw = `${stdout ?? ''}${stderr ?? ''}`.trim()
           const code = error ? (typeof (error as { code?: unknown }).code === 'number' ? (error as { code: number }).code : 1) : 0
@@ -648,59 +651,69 @@ export function registerVerify(panel: PanelContext) {
         })
     })
   const verifying = new Set<string>()
-  /** 真跑一遍，落盘，返回记录。同一个票并发调用只跑一次。 */
-  const verifyTicket = async (ticket: Ticket): Promise<VerifyRecord> => {
-    const dir = candidateDirs(ticket).find(candidate => isRepo(candidate)) ?? ticket.execution?.directory ?? ''
-    if (!dir || !existsSync(dir) || !isRepo(dir)) {
-      const record: VerifyRecord = { ticket: ticket.id, at: new Date().toISOString(), directory: dir, ok: true, weak: true,
-        note: '这张票的工作目录不是 git 仓库，跑不了回归', steps: [] }
-      saveVerify(record)
-      return record
-    }
-    const base = baseOf(dir)
-    const changed = changedFiles(dir, base)
-    const plan = checksFor(dir, changed, base)
-    try {
-      if (!plan.steps.length) {
+  const verifyInFlight = new Map<string, Promise<VerifyRecord>>()
+  /** 真跑一遍，落盘，返回记录。同一个票并发调用共享同一个在途 Promise，避免并发删建 node_modules 软链或绕过验收门禁。 */
+  const verifyTicket = (ticket: Ticket): Promise<VerifyRecord> => {
+    const existing = verifyInFlight.get(ticket.id)
+    if (existing) return existing
+    verifying.add(ticket.id)
+    const run = (async (): Promise<VerifyRecord> => {
+      const dir = candidateDirs(ticket).find(candidate => isRepo(candidate)) ?? ticket.execution?.directory ?? ''
+      if (!dir || !existsSync(dir) || !isRepo(dir)) {
         const record: VerifyRecord = { ticket: ticket.id, at: new Date().toISOString(), directory: dir, ok: true, weak: true,
-          note: changed.length ? `改了 ${changed.length} 个文件，但这个项目没有可自动跑的最小回归（依赖没装或没有检查脚本）` : '没有相对基线的改动', steps: [] }
+          note: '这张票的工作目录不是 git 仓库，跑不了回归', steps: [] }
         saveVerify(record)
         return record
       }
-      const steps: VerifyStep[] = []
-      for (const step of plan.steps) {
-        const started = Date.now()
-        const { code, out } = await runCheck(step.cmd, step.args, dir, step.project ? 180_000 : 30_000)
-        steps.push({ name: step.name, cmd: `${step.cmd} ${step.args.join(' ')}`, code, ok: code === 0, ms: Date.now() - started, output: out })
+      const base = baseOf(dir)
+      const changed = changedFiles(dir, base)
+      const plan = checksFor(dir, changed, base)
+      try {
+        if (!plan.steps.length) {
+          const record: VerifyRecord = { ticket: ticket.id, at: new Date().toISOString(), directory: dir, ok: true, weak: true,
+            note: changed.length ? `改了 ${changed.length} 个文件，但这个项目没有可自动跑的最小回归（依赖没装或没有检查脚本）` : '没有相对基线的改动', steps: [] }
+          saveVerify(record)
+          return record
+        }
+        const steps: VerifyStep[] = []
+        for (const step of plan.steps) {
+          const started = Date.now()
+          const { code, out } = await runCheck(step.cmd, step.args, dir, step.project ? 180_000 : 30_000)
+          steps.push({ name: step.name, cmd: `${step.cmd} ${step.args.join(' ')}`, code, ok: code === 0, ms: Date.now() - started, output: out })
+        }
+        const failed = steps.filter(step => !step.ok)
+        const projectRan = plan.steps.some(step => step.project)
+        const record: VerifyRecord = {
+          ticket: ticket.id, at: new Date().toISOString(), directory: dir,
+          ok: failed.length === 0, weak: !projectRan,
+          note: failed.length ? `${failed.length} 项没过：${failed.map(step => step.name).join('、')}`
+            : projectRan ? `项目自己的检查过了（${steps.filter(step => step.ok).length} 项）`
+              : `只有语法级检查（${steps.length} 项）——这个项目没有更硬的自动检查`,
+          steps,
+        }
+        saveVerify(record)
+        return record
+      } finally {
+        // 借来的 node_modules 软链用完就拆，别留在工单目录里污染 git status
+        if (plan.linked) { try { rmSync(plan.linked, { force: true }) } catch { /* ignore */ } }
       }
-      const failed = steps.filter(step => !step.ok)
-      const projectRan = plan.steps.some(step => step.project)
-      const record: VerifyRecord = {
-        ticket: ticket.id, at: new Date().toISOString(), directory: dir,
-        ok: failed.length === 0, weak: !projectRan,
-        note: failed.length ? `${failed.length} 项没过：${failed.map(step => step.name).join('、')}`
-          : projectRan ? `项目自己的检查过了（${steps.filter(step => step.ok).length} 项）`
-            : `只有语法级检查（${steps.length} 项）——这个项目没有更硬的自动检查`,
-        steps,
-      }
-      saveVerify(record)
-      return record
-    } finally {
-      // 借来的 node_modules 软链用完就拆，别留在工单目录里污染 git status
-      if (plan.linked) { try { rmSync(plan.linked, { force: true }) } catch { /* ignore */ } }
-    }
+    })().finally(() => {
+      verifying.delete(ticket.id)
+      verifyInFlight.delete(ticket.id)
+    })
+    verifyInFlight.set(ticket.id, run)
+    return run
   }
 
-  /** 把所有"等人验收"、还没跑过回归的票排进队列；同一张只跑一次，失败也不影响网页。 */
+  /** 把所有"等人验收"、还没跑过回归的票排进队列；同一张只跑一次，已落盘的结果重启后不重复跑，失败也不影响网页。 */
   const autoVerify = (preloaded?: Ticket[]): void => {
     let list: Ticket[]
     try { list = preloaded ?? store.tickets.list() } catch { return }
     for (const ticket of list) {
       const stage = ticketStage(ticket)
       if (stage.stage !== 'person' || stage.action !== 'review') continue
-      if (verifyCache.has(ticket.id) || verifying.has(ticket.id)) continue
-      verifying.add(ticket.id)
-      void verifyTicket(ticket).catch(() => { /* 回归自己失败不该弄坏页面 */ }).finally(() => verifying.delete(ticket.id))
+      if (readVerify(ticket.id) !== undefined || verifying.has(ticket.id)) continue
+      void verifyTicket(ticket).catch(() => { /* 回归自己失败不该弄坏页面 */ })
     }
   }
 

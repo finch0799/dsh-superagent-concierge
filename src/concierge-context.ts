@@ -207,8 +207,8 @@ function isWithinRoot(root: string, candidate: string): boolean {
 function resolveSafeWorkspaceFile(workspaceDir: string, relPath: string): { full: string; rel: string } {
   const root = resolve(workspaceDir)
   const raw = String(relPath ?? '').trim().replaceAll('\\', '/')
-  // Reject absolute POSIX/UNC paths and Windows drive-letter paths (e.g. `D:/secret.txt`).
-  if (!raw || raw.startsWith('/') || /^[a-zA-Z]:/.test(raw)) {
+  // Reject absolute POSIX/UNC paths, Windows drive-letter paths (e.g. `D:/secret.txt`), and NUL bytes.
+  if (!raw || raw.startsWith('/') || /^[a-zA-Z]:/.test(raw) || raw.includes('\0')) {
     throw new Error(`非法上下文文件路径：${relPath}`)
   }
   const segments = raw.split('/').filter(Boolean)

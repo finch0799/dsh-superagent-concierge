@@ -5,7 +5,7 @@ import type { Request as InboxRequest } from '../concierge-lines.ts'
 import type { Ticket } from '../core/model.ts'
 import { cronNext } from '../infra/cron.ts'
 import type { PanelContext } from './context.ts'
-import { guard, json, readJsonBody, send } from './http.ts'
+import { guard, json, send } from './http.ts'
 import { parseDailyAt, scheduleNextAt } from './pure.ts'
 import type { PendingHistoryItem, Schedule, Store } from './types.ts'
 
@@ -183,25 +183,16 @@ export function registerSchedules(panel: PanelContext) {
         return
       }
       if (req.method !== 'POST') { res.writeHead(405); res.end(); return }
-      if (!guard(req, res, true)) return
-      let body: Record<string, unknown> = {}
-      try {
-        const parsed = await readJsonBody(req)
-        body = (parsed && typeof parsed === 'object' ? parsed : {}) as Record<string, unknown>
-      } catch (error) {
-        res.writeHead(413, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' })
-        res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
-        return
-      }
-      const action = String(body.action ?? 'list')
-      const text = (value: unknown, field: string): string => {
-        if (typeof value !== 'string' || !value.trim()) throw new Error(`${field} 不能为空`)
-        return value.trim()
-      }
-      try {
+      await send(req, res, rawBody => {
+        const body = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as Record<string, unknown>
+        const action = String(body.action ?? 'list')
+        const text = (value: unknown, field: string): string => {
+          if (typeof value !== 'string' || !value.trim()) throw new Error(`${field} 不能为空`)
+          return value.trim()
+        }
         const list = readSchedules()
         if (action === 'add') {
-          const every = body.everySeconds === undefined ? undefined : Number(body.everySeconds)
+          const every = body.everySeconds === undefined || body.everySeconds === '' ? undefined : Number(body.everySeconds)
           const dailyAt = typeof body.dailyAt === 'string' && body.dailyAt.trim() ? body.dailyAt.trim() : undefined
           const cron = typeof body.cron === 'string' && body.cron.trim() ? body.cron.trim() : undefined
           if (every === undefined && !dailyAt && !cron) throw new Error('给一个 everySeconds（≥30）、dailyAt（"07:30"）或 cron（5 段）')
@@ -223,25 +214,22 @@ export function registerSchedules(panel: PanelContext) {
           }
           list.push(schedule)
           writeSchedules(list)
-          json(res, { added: schedule, nextAt: new Date(nextAtOf(schedule)).toISOString() })
-          return
+          return { added: schedule, nextAt: new Date(nextAtOf(schedule)).toISOString() }
         }
-        const id = String(body.id ?? '')
         // tick 不需要 id，得放在查 id 之前，否则会被当成"这个任务不存在"
-        if (action === 'tick') { tickSchedules(); json(res, { ticked: true, at: schedulerTicks.at }); return }
+        if (action === 'tick') { tickSchedules(); return { ticked: true, at: schedulerTicks.at } }
+        const id = String(body.id ?? '')
         const at = list.findIndex(item => item.id === id)
         if (at < 0) throw new Error('没有这个定时任务')
         if (action === 'remove') {
           const [removed] = list.splice(at, 1)
           writeSchedules(list)
-          json(res, { removed: removed?.id })
-          return
+          return { removed: removed?.id }
         }
         if (action === 'toggle') {
           list[at]!.enabled = body.enabled !== false
           writeSchedules(list)
-          json(res, { schedule: list[at] })
-          return
+          return { schedule: list[at] }
         }
         if (action === 'update') {
           const target = list[at]!
@@ -266,8 +254,7 @@ export function registerSchedules(panel: PanelContext) {
           }
           if (body.enabled !== undefined) target.enabled = body.enabled !== false
           writeSchedules(list)
-          json(res, { schedule: target, nextAt: new Date(nextAtOf(target)).toISOString() })
-          return
+          return { schedule: target, nextAt: new Date(nextAtOf(target)).toISOString() }
         }
         if (action === 'fire') {
           const results = fireSchedule(list[at]!, readStore())
@@ -275,15 +262,10 @@ export function registerSchedules(panel: PanelContext) {
           list[at]!.lastThread = results.at(-1)?.thread
           list[at]!.status = 'fired'
           writeSchedules(list)
-          json(res, { fired: results })
-          return
+          return { fired: results }
         }
-        if (action === 'tick') { tickSchedules(); json(res, { ticked: true, at: schedulerTicks.at }); return }
         throw new Error(`不认识的动作 ${action}`)
-      } catch (error) {
-        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' })
-        res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
-      }
+      })
     },
   }), 'concierge: schedule')
 

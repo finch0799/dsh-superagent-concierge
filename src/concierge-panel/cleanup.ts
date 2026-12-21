@@ -108,18 +108,20 @@ export function registerCleanup(panel: PanelContext) {
     const masterId = (orchestrator as unknown as { masterId?: string }).masterId
     if (masterId) activeSessionIds.add(masterId)
     for (const t of tickets) {
-      const dir = t.execution?.directory ? resolve(t.execution.directory) : ''
+      const dir = t.execution?.directory ? normalizePathKey(t.execution.directory) : ''
       if (t.ended) {
         if (dir) endedTicketDirs.add(dir)
       } else {
         if (dir) activeTicketDirs.add(dir)
       }
     }
-    const userDirs = new Set(readStore().workspaces.map(w => resolve(w.dir)))
+    const userDirs = new Set(readStore().workspaces.map(w => normalizePathKey(w.dir)))
     const workRootResolved = resolve(workRoot)
+    const workRootKey = normalizePathKey(workRoot)
+    const workRootPrefix = workRootKey.endsWith(sep) ? workRootKey : `${workRootKey}${sep}`
     const isUnderWorkRoot = (p: string): boolean => {
-      const r = resolve(p)
-      return r !== workRootResolved && r.startsWith(workRootResolved + sep)
+      const k = normalizePathKey(p)
+      return k !== workRootKey && k.startsWith(workRootPrefix)
     }
 
     // 1. DSH WorkspaceRegistry entries pointing inside stateDir/work/ (excluding active tickets & user workspaces)
@@ -133,8 +135,8 @@ export function registerCleanup(panel: PanelContext) {
     } | undefined
     const dshWorkspaces = (wsReg?.list?.() ?? []).filter(w =>
       w && typeof w.path === 'string' && isUnderWorkRoot(w.path)
-      && !activeTicketDirs.has(resolve(w.path))
-      && !userDirs.has(resolve(w.path)),
+      && !activeTicketDirs.has(normalizePathKey(w.path))
+      && !userDirs.has(normalizePathKey(w.path)),
     )
 
     // 2. DSH sessions belonging to ended tickets (or inside stateDir/work/) not yet archived
@@ -147,7 +149,7 @@ export function registerCleanup(panel: PanelContext) {
       .map(s => s.header)
       .filter(h => {
         if (!h?.id || archivedSet.has(h.id) || activeSessionIds.has(h.id)) return false
-        const cwd = h.cwd ? resolve(h.cwd) : ''
+        const cwd = h.cwd ? normalizePathKey(h.cwd) : ''
         if (!cwd) return false
         if (activeTicketDirs.has(cwd)) return false
         return endedTicketDirs.has(cwd) || isUnderWorkRoot(cwd)
@@ -158,7 +160,8 @@ export function registerCleanup(panel: PanelContext) {
     if (existsSync(workRootResolved)) {
       for (const name of readdirSync(workRootResolved)) {
         const full = resolve(workRootResolved, name)
-        if (activeTicketDirs.has(full) || userDirs.has(full)) continue
+        const fullKey = normalizePathKey(full)
+        if (activeTicketDirs.has(fullKey) || userDirs.has(fullKey)) continue
         try {
           if (!lstatSync(full).isDirectory()) continue
           workDirs.push({ name, path: full, bytes: dirSizeBytes(full) })
@@ -239,7 +242,7 @@ export function registerCleanup(panel: PanelContext) {
             // If this work dir contains a git worktree with uncommitted changes, skip it to protect user work.
             let dirty = false
             if (existsSync(join(d.path, '.git'))) {
-              const st = spawnSync('git', ['-C', d.path, 'status', '--porcelain'], { encoding: 'utf8', timeout: 5000 })
+              const st = spawnSync('git', ['-C', d.path, 'status', '--porcelain'], { encoding: 'utf8', timeout: 5000, windowsHide: true })
               if (st.status === 0 && (st.stdout || '').trim().length > 0) dirty = true
             }
             if (dirty) { skippedDirty++; continue }
@@ -248,7 +251,7 @@ export function registerCleanup(panel: PanelContext) {
               for (const sub of readdirSync(d.path)) {
                 const subPath = join(d.path, sub)
                 if (existsSync(join(subPath, '.git'))) {
-                  spawnSync('git', ['-C', subPath, 'worktree', 'remove', '--force', subPath], { timeout: 5000 })
+                  spawnSync('git', ['-C', subPath, 'worktree', 'remove', '--force', subPath], { timeout: 5000, windowsHide: true })
                 }
               }
               rmSync(d.path, { recursive: true, force: true })
@@ -259,7 +262,7 @@ export function registerCleanup(panel: PanelContext) {
           // Prune stale worktree metadata on user workspaces
           for (const w of readStore().workspaces) {
             if (existsSync(join(w.dir, '.git'))) {
-              spawnSync('git', ['-C', w.dir, 'worktree', 'prune'], { timeout: 5000 })
+              spawnSync('git', ['-C', w.dir, 'worktree', 'prune'], { timeout: 5000, windowsHide: true })
             }
           }
         }

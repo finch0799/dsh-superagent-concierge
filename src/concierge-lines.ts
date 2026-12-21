@@ -102,7 +102,7 @@ export function repliesOf(dir: string): Reply[] {
   if (cached && cached.ino === st.ino && cached.size === st.size && cached.mtimeMs === st.mtimeMs) {
     return snapshotReplies(cached)
   }
-  if (cached && cached.ino === st.ino && st.size > cached.size) {
+  if (cached && st.ino !== 0 && cached.ino === st.ino && st.size > cached.size) {
     const delta = readRangeBytes(path, cached.size, st.size)
     const combined = cached.remainder.length ? Buffer.concat([cached.remainder, delta]) : delta
     cached.remainder = parseReplyBuffer(combined, cached.items)

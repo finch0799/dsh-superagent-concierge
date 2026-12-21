@@ -119,6 +119,7 @@ export function registerRoundtables(panel: PanelContext) {
   }
   ctx.effect(() => {
     const timer = setInterval(tickMemory, 15_000)
+    timer.unref?.()
     return () => clearInterval(timer)
   }, 'concierge: memory')
 
@@ -279,11 +280,18 @@ export function registerRoundtables(panel: PanelContext) {
       // 第二轮的收口不叫主持人：分歧点是现成的，把表态贴回去就够了。
       // 再叫一次主持人等于又开一张慢票，这轮的全部意义就是"不再开新会"。
       if (table.stage === 'round2' && table.round2) {
+        const stale2 = Date.now() - Date.parse(table.round2.at || table.createdAt) > 720_000
         const said = table.round2.seats.map(seat => {
           const ticket = tickets.find(item => threadOf(item) === seat.thread)
+          if (ticket) {
+            if (stageOf(ticket) !== 'ended') {
+              return stale2 ? { roleName: seat.roleName, text: summaryOf(ticket) || '（超时未说完，按弃权处理）' } : null
+            }
+            return { roleName: seat.roleName, text: summaryOf(ticket) || '（无发言）' }
+          }
           const reply = replies.filter(item => item.thread === seat.thread).at(-1)
-          const text = ticket ? summaryOf(ticket) : reply?.text
-          return text ? { roleName: seat.roleName, text } : null
+          if (!reply) return stale2 ? { roleName: seat.roleName, text: '（超时未接单，按弃权处理）' } : null
+          return { roleName: seat.roleName, text: reply.text }
         })
         if (said.length && said.every(Boolean)) {
           table.round2.statements = said as { roleName: string; text: string }[]
@@ -344,6 +352,7 @@ export function registerRoundtables(panel: PanelContext) {
   }
   ctx.effect(() => {
     const timer = setInterval(tickRoundtables, 10_000)
+    timer.unref?.()
     return () => clearInterval(timer)
   }, 'concierge: roundtables')
 

@@ -17,7 +17,7 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
   } = panel
   const {
     inspect, readRollback, saveRollback, planOrExecuteNonGitRollback,
-    verifying, readVerify, verifyTicket,
+    readVerify, verifyTicket,
   } = verify
 
   /** Installs the prepare command (with this deployment's state path baked in) and returns its path. */
@@ -90,7 +90,7 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
       older.push(String(parent.title ?? '').replace(/^【追问任务 [^】]+】\s*/, '').slice(0, 60))
       walker = parent
     }
-    const dir = candidateDirs(ticket).find(d => { try { return execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: d, encoding: 'utf8', stdio: ['ignore','pipe','ignore'], timeout: 4000 }).trim() === 'true' } catch { return false } })
+    const dir = candidateDirs(ticket).find(d => { try { return execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: d, encoding: 'utf8', stdio: ['ignore','pipe','ignore'], timeout: 4000, windowsHide: true }).trim() === 'true' } catch { return false } })
     const rounds = chain.map((node, index) => {
       const reports = node.assignments.map(a => a.report?.summary).filter(Boolean) as string[]
       const last = (reports.at(-1) ?? '').replace(/\s+/g, ' ')
@@ -114,7 +114,7 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
   const worktrees = (): unknown[] => {
     const root = join(stateDir, '..', 'work')
     const git = (cwd: string, args: string[]): string => {
-      try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 6000 }).trim() } catch { return '' }
+      try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 6000, windowsHide: true }).trim() } catch { return '' }
     }
     const out: unknown[] = []
     const seen = new Set<string>()
@@ -142,7 +142,7 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
     const ticket = store.tickets.list().find(t => t.id === ticketId)
     if (!ticket) throw new Error('任务不存在')
     const git = (cwd: string, args: string[]): string => execFileSync('git', args, {
-      cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000,
+      cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000, windowsHide: true,
     }).trim()
     const dir = candidateDirs(ticket).find(d => {
       try { return git(d, ['rev-parse', '--is-inside-work-tree']) === 'true' } catch { return false }
@@ -174,11 +174,11 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
     // Merge into the repository's base branch. Prefer origin/HEAD when a remote names one; otherwise take
     // the first of master / main / trunk that exists, and fall back to the branch itself.
     const exists = (ref: string): boolean => {
-      try { execFileSync('git', ['show-ref', '--verify', '--quiet', ref], { cwd: dir, stdio: 'ignore', timeout: 5000 }); return true } catch { return false }
+      try { execFileSync('git', ['show-ref', '--verify', '--quiet', ref], { cwd: dir, stdio: 'ignore', timeout: 5000, windowsHide: true }); return true } catch { return false }
     }
     let base = ''
     try {
-      base = execFileSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: dir, encoding: 'utf8', stdio: ['ignore','pipe','ignore'], timeout: 5000 })
+      base = execFileSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: dir, encoding: 'utf8', stdio: ['ignore','pipe','ignore'], timeout: 5000, windowsHide: true })
         .trim().replace(/^origin\//, '')
     } catch { base = '' }
     if (!base || !exists('refs/heads/' + base)) {
@@ -202,7 +202,7 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
     const identity: string[] = (() => {
       try {
         const raw = execFileSync('git', ['log', '-1', '--format=%an%x00%ae', branch],
-          { cwd: mainRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 })
+          { cwd: mainRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, windowsHide: true })
         const [name, email] = raw.split('\u0000')
         if (name?.trim() && email?.trim()) return ['-c', `user.name=${name.trim()}`, '-c', `user.email=${email.trim()}`]
       } catch { /* fall through to a default identity */ }
@@ -250,13 +250,10 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
         const body = (raw && typeof raw === 'object' ? raw : {}) as { ticket?: unknown; action?: unknown; force?: unknown }
         const kind = body.action === 'merge' || body.action === 'merge-push' || body.action === 'discard' || body.action === 'clean' ? body.action : 'merge'
         const id = String(body.ticket ?? '')
-        // 合并没有回归记录就先跑一次：不能靠"没跑过"绕过那道闸。
+        // 合并没有回归记录就先跑一次（若已有在途验证则等待它完成）：不能靠"没跑过"或并发竞态绕过那道闸。
         if ((kind === 'merge' || kind === 'merge-push') && !readVerify(id)) {
           const ticket = store.tickets.list().find(item => item.id === id)
-          if (ticket && !verifying.has(id)) {
-            verifying.add(id)
-            try { await verifyTicket(ticket) } finally { verifying.delete(id) }
-          }
+          if (ticket) await verifyTicket(ticket)
         }
         return integrate(id, kind, body.force === true)
       })
@@ -276,7 +273,7 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
       }
     } catch { /* 写不了就走普通 push，让它失败得明白 */ }
     execFileSync('git', ['push', 'origin', branch], {
-      cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000,
+      cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000, windowsHide: true,
       env: { ...process.env, GIT_ASKPASS: askpass, GIT_TERMINAL_PROMPT: '0', CI_GIT_USER: owner, CI_GIT_TOKEN: token },
     })
   }
@@ -309,7 +306,7 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
           }
         } catch { /* 读不到 store 就只清 repo 下的 */ }
         const git = (cwd: string, args: string[]): string => execFileSync('git', args, {
-          cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20_000 }).trim()
+          cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20_000, windowsHide: true }).trim()
         const result: { dir: string; base: string; tickets: number; merged: number; removed?: string[] }[] = []
         for (const dir of [...repos].filter(Boolean)) {
           try {
@@ -346,11 +343,11 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
         const ticket = store.tickets.list().find(item => item.id === id)
         if (!ticket) throw new Error('任务不存在')
         const dir = candidateDirs(ticket).find(d => {
-          try { return execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: d, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 4000 }).trim() === 'true' } catch { return false }
+          try { return execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: d, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 4000, windowsHide: true }).trim() === 'true' } catch { return false }
         })
         if (!dir) throw new Error('这个任务没有 git 工作目录')
         const git = (cwd: string, args: string[]): string => execFileSync('git', args, {
-          cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }).trim()
+          cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000, windowsHide: true }).trim()
         const branch = git(dir, ['branch', '--show-current'])
         if (!branch || branch === 'HEAD') throw new Error('这个任务目录不在任何分支上')
         const url = git(dir, ['remote', 'get-url', 'origin'])
@@ -388,6 +385,7 @@ export function registerWorktree(panel: PanelContext, verify: VerifyApi) {
           headers: { 'content-type': 'application/json', accept: 'application/json',
             ...provider === 'github' ? { authorization: `Bearer ${token}`, 'user-agent': 'concierge' } : {} },
           body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(30_000),
         })
         const data = await response.json().catch(() => ({})) as { html_url?: string; url?: string; message?: string; error?: string }
         if (!response.ok) throw new Error(`提 PR 失败（HTTP ${response.status}）：${data.message ?? data.error ?? JSON.stringify(data).slice(0, 200)}`)

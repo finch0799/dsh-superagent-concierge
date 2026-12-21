@@ -52,6 +52,9 @@ export function reverseApplyUnifiedHunks(
   // Sort hunks by newStart descending so splicing from bottom to top keeps earlier line indices exact.
   const ordered = [...hunks].sort((a, b) => (b.newStart ?? 0) - (a.newStart ?? 0))
   const out = [...srcLines]
+  let sawNoNewlineOnOld = false
+  let sawNoNewlineOnNew = false
+  let touchedEnd = false
   for (const hunk of ordered) {
     const rawLines = Array.isArray(hunk.lines) ? hunk.lines : []
     const expectedNew: string[] = []
@@ -63,6 +66,7 @@ export function reverseApplyUnifiedHunks(
       if (line.startsWith('\\')) {
         if (lastKind === '+') noNewlineOnNew = true
         else if (lastKind === '-') noNewlineOnOld = true
+        else if (lastKind === ' ') { noNewlineOnNew = true; noNewlineOnOld = true }
         continue
       }
       const tag = line[0]
@@ -90,13 +94,21 @@ export function reverseApplyUnifiedHunks(
         return { ok: false, reason: '文件内容在任务结束后已被手动修改，已跳过覆盖以防丢失你的改动' }
       }
     }
+    if (startIdx + expectedNew.length === out.length) {
+      touchedEnd = true
+      if (noNewlineOnOld) sawNoNewlineOnOld = true
+      if (noNewlineOnNew) sawNoNewlineOnNew = true
+    }
     out.splice(startIdx, expectedNew.length, ...restoredOld)
-    void noNewlineOnNew
-    void noNewlineOnOld
   }
 
   let joined = out.join('\n')
-  if (out.length > 0 && (hadTrailingNl || currentText === '')) joined += '\n'
+  const shouldEndWithNl = out.length > 0 && (
+    sawNoNewlineOnOld
+      ? false
+      : (sawNoNewlineOnNew && touchedEnd ? true : (hadTrailingNl || currentText === ''))
+  )
+  if (shouldEndWithNl) joined += '\n'
   if (useCrlf) joined = joined.replace(/\n/g, '\r\n')
   return { ok: true, restored: joined }
 }
@@ -365,7 +377,7 @@ export function sentOf(dir: string): Sent[] {
   if (cached && cached.ino === st.ino && cached.size === st.size && cached.mtimeMs === st.mtimeMs) {
     return snapshotSent(cached)
   }
-  if (cached && cached.ino === st.ino && st.size > cached.size) {
+  if (cached && st.ino !== 0 && cached.ino === st.ino && st.size > cached.size) {
     const delta = readFileRangeBytes(path, cached.size, st.size)
     const combined = cached.remainder.length ? Buffer.concat([cached.remainder, delta]) : delta
     cached.remainder = parseSentBuffer(combined, cached)
@@ -473,4 +485,27 @@ export function scheduleNextAt(schedule: Pick<Schedule, 'cron' | 'dailyAt' | 'ev
 /** Validates a persisted role colour to a strict hex code so it can never break out of a CSS/HTML attribute. */
 export function safeColor(value: unknown, fallback = '#4e8cf5'): string {
   return typeof value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(value.trim()) ? value.trim() : fallback
+}
+
+/**
+ * Parses `git status --porcelain` stdout without stripping leading status columns (` M file.ts`),
+ * handling renames (`old -> new`) and quoted paths cleanly across Windows and POSIX.
+ */
+export function parsePorcelainStatus(raw: string): { code: string; path: string }[] {
+  if (!raw) return []
+  const out: { code: string; path: string }[] = []
+  for (const line of raw.split(/\r?\n/)) {
+    if (line.length < 4) continue
+    const code = line.slice(0, 2).trim()
+    let filePath = line.slice(3).trim()
+    if (!filePath) continue
+    // Rename / copy entries have the form `old -> new`; keep the destination path.
+    const arrow = filePath.indexOf(' -> ')
+    if (arrow >= 0) filePath = filePath.slice(arrow + 4).trim()
+    if (filePath.startsWith('"') && filePath.endsWith('"') && filePath.length >= 2) {
+      filePath = filePath.slice(1, -1)
+    }
+    if (filePath) out.push({ code, path: filePath })
+  }
+  return out
 }

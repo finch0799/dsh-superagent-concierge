@@ -106,8 +106,11 @@ export async function runProbe(probe: Probe, shellCwd = process.cwd()): Promise<
     })
   }
   if (probe.type === 'command' && probe.command) {
+    const isWin = process.platform === 'win32'
+    const shellCmd = isWin ? (process.env.COMSPEC || 'cmd.exe') : 'sh'
+    const shellArgs = isWin ? ['/d', '/s', '/c', probe.command!] : ['-c', probe.command!]
     const result = await new Promise<{ code: number; out: string }>(resolve => {
-      execFile('sh', ['-c', probe.command!], { cwd: shellCwd, timeout, maxBuffer: 1024 * 1024, env: probeEnv() },
+      execFile(shellCmd, shellArgs, { cwd: shellCwd, timeout, maxBuffer: 1024 * 1024, windowsHide: true, env: probeEnv() },
         (error, stdout, stderr) => {
           const out = `${stdout ?? ''}${stderr ?? ''}`.trim()
           const code = error ? (typeof (error as { code?: unknown }).code === 'number' ? (error as { code: number }).code : 1) : 0

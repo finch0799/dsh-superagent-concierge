@@ -5,7 +5,7 @@ import type { Request as InboxRequest } from '../concierge-lines.ts'
 import { judgeProbes, runProbe, type Probe, type ProbeResult } from '../concierge-probe.ts'
 import { cronNext } from '../infra/cron.ts'
 import type { PanelContext } from './context.ts'
-import { guard, json, readJsonBody } from './http.ts'
+import { guard, json, send } from './http.ts'
 import { cronChecked, feedDue } from './pure.ts'
 import type { SchedulesApi } from './schedules.ts'
 import type { CveHit, Feed, Inventory, PackageRef, PendingHistoryItem, Store } from './types.ts'
@@ -103,17 +103,19 @@ export function registerFeeds(panel: PanelContext, schedules: SchedulesApi) {
     kevCache = { at: Date.now(), ids }
     return ids
   }
-  /** 目录里所有清单文件；跳过 node_modules / tmp / dist / build / .git。 */
+  /** 目录里所有清单文件；跳过 node_modules / tmp / dist / build / .git（跨平台路径分隔符安全）。 */
   const manifestFiles = (dir: string): string[] => {
     const out: string[] = []
     const skip = /(^|\/)(node_modules|tmp|dist|build|\.git|target)(\/|$)/
     const walk = (base: string, depth: number): void => {
       if (depth > 3) return
-      let entries: { name: string; isDirectory(): boolean }[]
+      let entries: { name: string; isDirectory(): boolean; isSymbolicLink(): boolean }[]
       try { entries = readdirSync(base, { withFileTypes: true }) as unknown as typeof entries } catch { return }
       for (const entry of entries) {
+        if (entry.isSymbolicLink()) continue
         const full = join(base, entry.name)
-        if (skip.test(full.slice(dir.length + 1))) continue
+        const rel = relative(dir, full).replace(/\\/g, '/')
+        if (skip.test(rel)) continue
         if (entry.isDirectory()) { walk(full, depth + 1); continue }
         if (/^(package\.json|package-lock\.json|pnpm-lock\.yaml|pom\.xml|nginx\.conf|requirements\.txt)$/.test(entry.name)) out.push(full)
       }
@@ -638,20 +640,11 @@ export function registerFeeds(panel: PanelContext, schedules: SchedulesApi) {
     handler: async (req, res) => {
       if (req.method === 'GET') { if (!guard(req, res, false)) return; json(res, { file: feedFile, feeds: readFeeds() }); return }
       if (req.method !== 'POST') { res.writeHead(405); res.end(); return }
-      if (!guard(req, res, true)) return
-      let body: Record<string, unknown> = {}
-      try {
-        const parsed = await readJsonBody(req)
-        body = (parsed && typeof parsed === 'object' ? parsed : {}) as Record<string, unknown>
-      } catch (error) {
-        res.writeHead(413, { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' })
-        res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
-        return
-      }
-      const action = String(body.action ?? 'list')
-      try {
+      await send(req, res, async rawBody => {
+        const body = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as Record<string, unknown>
+        const action = String(body.action ?? 'list')
         const list = readFeeds()
-        if (action === 'poll') { pollFeeds(true); json(res, { polled: true, at: feedTicks.at }); return }
+        if (action === 'poll') { pollFeeds(true); return { polled: true, at: feedTicks.at } }
         if (action === 'add') {
           const kind = body.kind === 'cve' ? 'cve' : body.kind === 'probe' ? 'probe' : 'rss'
           const url = String(body.url ?? '').trim()
@@ -689,6 +682,10 @@ export function registerFeeds(panel: PanelContext, schedules: SchedulesApi) {
               ...(body.guards as Record<string, unknown>).dailyQuota !== undefined ? { dailyQuota: Number((body.guards as Record<string, unknown>).dailyQuota) } : {},
             }
             : undefined
+          const everyVal = body.everySeconds === undefined || body.everySeconds === '' ? undefined : Number(body.everySeconds)
+          if (everyVal !== undefined && !Number.isFinite(everyVal)) throw new Error('everySeconds 必须是数字（≥300）')
+          const maxItemsVal = body.maxItems === undefined || body.maxItems === '' ? undefined : Number(body.maxItems)
+          if (maxItemsVal !== undefined && !Number.isFinite(maxItemsVal)) throw new Error('maxItems 必须是正整数')
           const feed: Feed = {
             id: `fd-${Date.now().toString(36)}`,
             name: String(body.name).trim(),
@@ -698,21 +695,20 @@ export function registerFeeds(panel: PanelContext, schedules: SchedulesApi) {
             ...guards ? { guards } : {},
             channelId: String(body.channelId).trim(),
             ...Array.isArray(body.roleIds) ? { roleIds: body.roleIds.filter((id): id is string => typeof id === 'string') } : {},
-            ...body.everySeconds === undefined ? {} : { everySeconds: Math.max(300, Number(body.everySeconds)) },
+            ...everyVal === undefined ? {} : { everySeconds: Math.max(300, Math.round(everyVal)) },
             ...typeof body.cron === 'string' && body.cron.trim() ? { cron: cronChecked(body.cron) } : {},
-            ...body.maxItems === undefined ? {} : { maxItems: Math.max(1, Number(body.maxItems)) },
+            ...maxItemsVal === undefined ? {} : { maxItems: Math.max(1, Math.round(maxItemsVal)) },
             enabled: body.enabled !== false, seen: [], seenLinks: [], status: 'never',
           }
           list.push(feed)
           writeFeeds(list)
-          json(res, { added: feed })
-          return
+          return { added: feed }
         }
         const id = String(body.id ?? '')
         const at = list.findIndex(item => item.id === id)
         if (at < 0) throw new Error('没有这个源')
-        if (action === 'remove') { list.splice(at, 1); writeFeeds(list); json(res, { removed: id }); return }
-        if (action === 'toggle') { list[at]!.enabled = body.enabled !== false; writeFeeds(list); json(res, { feed: list[at] }); return }
+        if (action === 'remove') { list.splice(at, 1); writeFeeds(list); return { removed: id } }
+        if (action === 'toggle') { list[at]!.enabled = body.enabled !== false; writeFeeds(list); return { feed: list[at] } }
         if (action === 'update') {
           const feed = list[at]!
           if (typeof body.name === 'string' && body.name.trim()) feed.name = body.name.trim()
@@ -721,11 +717,19 @@ export function registerFeeds(panel: PanelContext, schedules: SchedulesApi) {
           // 节奏二选一：给 cron 就按 cron 跑，给秒数就退回秒数，省得两份配置打架。
           const wantsCron = typeof body.cron === 'string' && body.cron.trim().length > 0
           if (wantsCron) { cronNext(body.cron as string); feed.cron = (body.cron as string).trim(); delete feed.everySeconds }
-          else if (body.everySeconds !== undefined && body.everySeconds !== '') { feed.everySeconds = Math.max(300, Number(body.everySeconds)); delete feed.cron }
-          if (body.maxItems !== undefined) feed.maxItems = Math.max(1, Number(body.maxItems))
+          else if (body.everySeconds !== undefined && body.everySeconds !== '') {
+            const everyVal = Number(body.everySeconds)
+            if (!Number.isFinite(everyVal)) throw new Error('everySeconds 必须是数字（≥300）')
+            feed.everySeconds = Math.max(300, Math.round(everyVal))
+            delete feed.cron
+          }
+          if (body.maxItems !== undefined && body.maxItems !== '') {
+            const maxItemsVal = Number(body.maxItems)
+            if (!Number.isFinite(maxItemsVal)) throw new Error('maxItems 必须是正整数')
+            feed.maxItems = Math.max(1, Math.round(maxItemsVal))
+          }
           writeFeeds(list)
-          json(res, { feed })
-          return
+          return { feed }
         }
         if (action === 'reset') {
           // 清掉"已发过"的记账，并递增 reset 版本号防止在途 pollFeed 回写旧快照覆盖清空结果。
@@ -734,8 +738,7 @@ export function registerFeeds(panel: PanelContext, schedules: SchedulesApi) {
           feed.seen = []; feed.seenLinks = []; feed.lastAt = undefined; feed.status = 'never'; feed.note = ''
           writeFeeds(list)
           bumpStateRev()
-          json(res, { reset: feed.id })
-          return
+          return { reset: feed.id }
         }
         if (action === 'fetch') {
           // 立刻看它认出了什么（不派票）：probe 跑一遍探针，cve 给依赖盘点，rss 给期号清单
@@ -743,30 +746,25 @@ export function registerFeeds(panel: PanelContext, schedules: SchedulesApi) {
           if (feed.kind === 'probe') {
             const results: { id: string; ok: boolean; ms: number; detail: string }[] = []
             for (const probe of feed.probes ?? []) results.push(await runProbe(probe, stateDir))
-            json(res, { probes: results })
-            return
+            return { probes: results }
           }
           if (feed.kind === 'cve') {
             const inv = inventory(feed.repoDir ?? '')
             const { hits, notes } = await osvHits(inv.packages, new Set(feed.seenLinks))
-            json(res, { inventory: { packages: inv.packages.length, unknown: inv.unknown.length,
+            return { inventory: { packages: inv.packages.length, unknown: inv.unknown.length,
               byProject: [...new Set(inv.packages.map(item => item.project))],
               sample: inv.packages.slice(0, 12).map(item => `${item.name}@${item.version}`) },
-              hits: [...hits, ...injectedHits(inv)].slice(0, 12), notes })
-            return
+              hits: [...hits, ...injectedHits(inv)].slice(0, 12), notes }
           }
           const response = await fetch(feed.url, { redirect: 'follow', signal: AbortSignal.timeout(20_000) })
+          if (!response.ok) throw new Error(`拉取失败 HTTP ${response.status}`)
           const xml = await response.text()
           const issues = parseIssue(xml)
-          json(res, { issues: issues.map(issue => ({ id: issue.id, date: issue.date, items: issue.items.length,
-            first: issue.items.slice(0, 3).map(item => item.text) })) })
-          return
+          return { issues: issues.map(issue => ({ id: issue.id, date: issue.date, items: issue.items.length,
+            first: issue.items.slice(0, 3).map(item => item.text) })) }
         }
         throw new Error(`不认识的动作 ${action}`)
-      } catch (error) {
-        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' })
-        res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
-      }
+      })
     },
   }), 'concierge: feed')
 

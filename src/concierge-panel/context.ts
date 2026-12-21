@@ -11,7 +11,7 @@ import { ConciergeMemory } from '../concierge-memory.ts'
 import type { Ticket } from '../core/model.ts'
 import { RoleModelSchema } from '../policy.ts'
 import { notifyChatInboxWritten } from '../sources/chat.ts'
-import { DEFAULT_ROLES, safeColor, sentOf } from './pure.ts'
+import { DEFAULT_ROLES, parsePorcelainStatus, safeColor, sentOf } from './pure.ts'
 import type { Channel, ConciergeHostConfig, EpochRecord, OrchestratorFacade, Store, Workspace } from './types.ts'
 
 export function createPanelContext(ctx: Context, config: ConciergeHostConfig) {
@@ -85,7 +85,7 @@ export function createPanelContext(ctx: Context, config: ConciergeHostConfig) {
 
   const commandExists = (name: string): boolean => {
     try {
-      if (process.platform === 'win32') execFileSync('where', [name], { stdio: 'ignore', timeout: 3000 })
+      if (process.platform === 'win32') execFileSync('where', [name], { stdio: 'ignore', timeout: 3000, windowsHide: true })
       else execFileSync('sh', ['-c', `command -v ${name}`], { stdio: 'ignore', timeout: 3000 })
       return true
     } catch { return false }
@@ -95,7 +95,10 @@ export function createPanelContext(ctx: Context, config: ConciergeHostConfig) {
   const hasGit = (): boolean => (hasGitMemo ??= commandExists('git'))
 
   const gitIn = (dir: string, args: string[]): string => {
-    try { return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000 }).trim() } catch { return '' }
+    try { return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000, windowsHide: true }).trim() } catch { return '' }
+  }
+  const gitInRaw = (dir: string, args: string[]): string => {
+    try { return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000, windowsHide: true }).replace(/[\r\n]+$/, '') } catch { return '' }
   }
   const isRepo = (dir: string): boolean => gitIn(dir, ['rev-parse', '--is-inside-work-tree']) === 'true'
   /** 仓库的基线分支名；没有 master/main/trunk 就是空。 */
@@ -111,10 +114,11 @@ export function createPanelContext(ctx: Context, config: ConciergeHostConfig) {
     const branch = gitIn(dir, ['branch', '--show-current'])
     const range = base && base !== branch ? `${base}...HEAD` : 'HEAD~1'
     const files = new Set<string>()
-    for (const line of gitIn(dir, ['diff', '--name-only', range]).split('\n')) if (line.trim()) files.add(line.trim())
-    for (const line of gitIn(dir, ['status', '--porcelain']).split('\n')) {
-      const path = line.slice(3).trim()
-      if (path) files.add(path)
+    for (const line of gitIn(dir, ['-c', 'core.quotepath=false', 'diff', '--name-only', range]).split(/\r?\n/)) {
+      if (line.trim()) files.add(line.trim())
+    }
+    for (const entry of parsePorcelainStatus(gitInRaw(dir, ['-c', 'core.quotepath=false', 'status', '--porcelain']))) {
+      files.add(entry.path)
     }
     return [...files]
   }

@@ -567,7 +567,7 @@ export class ConciergeMemory {
     }
     if (opts.pinnedOnly) clauses.push('pinned = 1')
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''
-    const limit = Math.min(200, Math.max(1, opts.limit ?? 100))
+    const limit = Math.min(2000, Math.max(1, opts.limit ?? 100))
     params.push(limit)
     const rows = this.db.prepare(`
       SELECT * FROM memories ${where}
@@ -982,7 +982,7 @@ export class ConciergeMemory {
   /** Browses or searches the personal knowledge base with multi-tag AND filtering and CJK+English full-text search. */
   listSavedItems(opts: SavedItemQuery = {}): SavedItem[] {
     this.ensureOpen()
-    const limit = Math.min(200, Math.max(1, opts.limit ?? 80))
+    const limit = Math.min(2000, Math.max(1, opts.limit ?? 80))
     const filterTags = normalizeTags(opts.tags).map(t => t.toLowerCase())
     const q = String(opts.query ?? '').trim()
 
@@ -1000,11 +1000,12 @@ export class ConciergeMemory {
     }
 
     if (!q) {
+      const sqlLimit = Math.max(500, limit)
       const rows = this.db.prepare(`
         SELECT * FROM saved_items
         ORDER BY starred DESC, updated_at DESC
-        LIMIT 500
-      `).all() as unknown as SavedItemRow[]
+        LIMIT ?
+      `).all(sqlLimit) as unknown as SavedItemRow[]
       return rows.map(rowToSavedItem).filter(matchesMeta).slice(0, limit)
     }
 
