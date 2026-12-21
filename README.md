@@ -71,9 +71,11 @@ where those programs do not exist; everything else runs on both platforms. Run t
 
 ## License
 
-[MIT](LICENSE) © 2026 finch0799.
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-This project is a fork of the upstream `dsh-superagent` by DeepSeek Harness Team, also licensed under
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) (`LicenseRef-MITNC-1.0`) © 2026 finch0799.
+
+This project is a fork of the upstream `dsh-superagent` by DeepSeek Harness Team, originally licensed under
 the MIT License; see [LICENSE](LICENSE) for the full license text and upstream attribution notice.
 Third-party open-source components bundled with the desktop portable package are listed in
 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
