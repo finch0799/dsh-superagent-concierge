@@ -53,6 +53,7 @@ Read the numbered documents in order; each builds only on the ones before it.
 - [010 Windows](docs/010-windows.md): what actually runs on a bare Windows Server, measured
 - [011 Business testing](docs/011-business-testing.md): layered business regression and before/after baseline diffs for upgrades (Chinese)
 - [012 UX roadmap](docs/012-ux-roadmap.md): staged beginner-friendliness work on the Concierge page (Chinese)
+- [013 Beginner guide](docs/013-beginner-guide.md): step-by-step illustrated guide for desktop portable users (Chinese)
 
 Design records that are not part of the numbered series live in [docs/plans](docs/plans/README.md).
 

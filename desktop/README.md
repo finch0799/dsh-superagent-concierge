@@ -6,10 +6,12 @@
 Superagent-Studio-win-x64/          # （Linux 为 Superagent-Studio-linux-x64/）
 ├── superagent-studio.exe           # 双击直接运行（Linux 为 ./superagent-studio）
 ├── portable.flag                   # 启用绿色便携模式：所有数据固定存在同级 data/
+├── LICENSE                         # MITNC-1.0 许可证与上游归属声明
+├── THIRD_PARTY_NOTICES.txt         # 内置第三方开源组件声明
 ├── 使用说明.txt                     # 纯文本速查版使用说明
 ├── 详细使用说明.md                  # 带真机截图的新手使用说明
 ├── images/beginner-guide/          # 详细使用说明引用的界面截图
-├── data/                           # 聊天记录、记忆、提示词、工作履历、.env、SQLite 都在这
+├── data/                           # 聊天记录、记忆、提示词、工作履历、studio.env、SQLite 都在这
 └── runtime/
     ├── node.exe                    # 内置便携 Node 24（自带 node:sqlite，零 C++ 依赖）
     ├── boot.mjs                    # 跨平台进程启动器（DSH_HOME 彻底隔离，不与本机 dsh 冲突）
@@ -23,7 +25,7 @@ Superagent-Studio-win-x64/          # （Linux 为 Superagent-Studio-linux-x64/�
   - 不需要用户电脑预装 Node、pnpm 或 `dsh`；
   - 即使机器上原本已经装了 `dsh` 并在运行，绿色版通过独立 `DSH_HOME=<解压目录>/data/dsh` + 内置 `PATH` 隔离 + `--no-open` + 自动避让端口（3082 被占自动顺延 3083+），**两者互不干扰、可同时运行**；
   - 移动文件夹即可带走全部数据（首次移动自动重绑 plugin 路径），删除文件夹即彻底卸载。
-- **Windows 优化**：内置 `CREATE_NO_WINDOW` 无黑框静默拉起引擎；支持单实例保护；关窗最小化到右下角系统托盘保持定时任务运行。
+- **Windows 优化**：内置 `CREATE_NO_WINDOW` 无黑框静默拉起引擎；支持单实例保护；关窗默认智能判断（有定时任务/订阅源时最小化到系统托盘继续运行，否则直接优雅退出，亦可在设置中固定行为）。
 - **Linux 桌面 & 服务器双通吃**：
   - 启动时自动设置 `WEBKIT_DISABLE_DMABUF_RENDERER=1`，规避 NVIDIA / Wayland 下 WebKitGTK 黑屏问题；
   - 检测到无图形界面（无 `DISPLAY` / `WAYLAND_DISPLAY`）或传入 `--headless` 时，自动跳过建窗以纯后台服务运行并输出访问地址；
@@ -33,7 +35,7 @@ Superagent-Studio-win-x64/          # （Linux 为 Superagent-Studio-linux-x64/�
 ## 本地打包命令
 
 前置依赖：
-- Node.js `>= 22.19.0` & `pnpm`
+- Node.js `>= 24.9.0` & `pnpm`
 - Rust stable（[rustup.rs](https://rustup.rs/)）
 - Linux 额外系统开发库：`sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev`
 

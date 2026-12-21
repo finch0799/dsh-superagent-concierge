@@ -159,11 +159,14 @@ describe('Concierge panel route guards and answer handling', () => {
   })
 })
 
-describe.skipIf(process.platform === 'win32')('runProbe command environment sanitization', () => {
+describe('runProbe command environment sanitization', () => {
   it('does not leak secret environment variables to shell probes', async () => {
     process.env.DSH_TEST_SECRET_TOKEN = 'super-secret-value'
     try {
-      const result = await runProbe({ id: 'env-check', type: 'command', command: 'echo "tok=${DSH_TEST_SECRET_TOKEN:-empty}"' })
+      const command = process.platform === 'win32'
+        ? 'if defined DSH_TEST_SECRET_TOKEN (echo tok=%DSH_TEST_SECRET_TOKEN%) else (echo tok=empty)'
+        : 'echo "tok=${DSH_TEST_SECRET_TOKEN:-empty}"'
+      const result = await runProbe({ id: 'env-check', type: 'command', command })
       expect(result.ok).toBe(true)
       expect(result.detail).toBe('tok=empty')
     } finally { delete process.env.DSH_TEST_SECRET_TOKEN }
