@@ -328,13 +328,14 @@ export class ConciergeMemory {
   private readonly db: DatabaseSync
   private readonly dbPath: string
   private closed = false
+  private txDepth = 0
 
   constructor(dbPath: string) {
     this.dbPath = dbPath
     mkdirSync(dirname(dbPath), { recursive: true })
     this.db = new DatabaseSync(dbPath)
     try { chmodSync(dbPath, 0o600) } catch { /* best-effort on Windows */ }
-    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;')
+    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;')
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS memories (
         id TEXT PRIMARY KEY,
@@ -394,9 +395,33 @@ export class ConciergeMemory {
     if (this.closed) throw new Error('ConciergeMemory is closed')
   }
 
+  /** Runs a batch of memory/KB mutations inside a single atomic SQLite transaction (re-entrant via SAVEPOINT). */
+  transaction<T>(fn: () => T): T {
+    return this.tx(fn)
+  }
+
   private tx<T>(fn: () => T): T {
     this.ensureOpen()
+    if (this.txDepth > 0) {
+      const sp = `sp_${this.txDepth}`
+      this.db.exec(`SAVEPOINT ${sp}`)
+      this.txDepth++
+      try {
+        const result = fn()
+        this.db.exec(`RELEASE SAVEPOINT ${sp}`)
+        return result
+      } catch (err) {
+        try {
+          this.db.exec(`ROLLBACK TO SAVEPOINT ${sp}`)
+          this.db.exec(`RELEASE SAVEPOINT ${sp}`)
+        } catch { /* ignore */ }
+        throw err
+      } finally {
+        this.txDepth--
+      }
+    }
     this.db.exec('BEGIN IMMEDIATE')
+    this.txDepth = 1
     try {
       const result = fn()
       this.db.exec('COMMIT')
@@ -404,6 +429,8 @@ export class ConciergeMemory {
     } catch (err) {
       try { this.db.exec('ROLLBACK') } catch { /* ignore */ }
       throw err
+    } finally {
+      this.txDepth = 0
     }
   }
 

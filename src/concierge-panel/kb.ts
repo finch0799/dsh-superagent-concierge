@@ -583,64 +583,65 @@ export function registerKb(
         const body = (raw && typeof raw === 'object' ? raw : {}) as {
           kbItems?: unknown; memories?: unknown; intent?: unknown; statsWorkspaceId?: unknown
         }
-        const existingKb = new Set(
-          memoryKb.listSavedItems({ limit: 2000 }).map(it => `${it.title.trim().toLowerCase()}\0${(it.content || it.summary).trim().slice(0, 200)}`),
-        )
-        let importedKb = 0, skippedKb = 0
-        if (Array.isArray(body.kbItems)) {
-          for (const rawItem of body.kbItems.slice(0, 2000)) {
-            if (!rawItem || typeof rawItem !== 'object') continue
-            const it = rawItem as Record<string, unknown>
-            const title = String(it.title ?? '').trim()
-            const summary = String(it.summary ?? '').trim()
-            const content = String(it.content ?? '').trim()
-            if (!content && !summary) continue
-            const sig = `${(title || (summary || content).slice(0, 60)).trim().toLowerCase()}\0${(content || summary).trim().slice(0, 200)}`
-            if (existingKb.has(sig)) { skippedKb++; continue }
-            memoryKb.addSavedItem({
-              title: title || undefined,
-              summary,
-              content: content || summary,
-              rawContent: typeof it.rawContent === 'string' ? it.rawContent : '',
-              tags: parseKbTags(it.tags) ?? [],
-              sourceKind: typeof it.sourceKind === 'string' ? it.sourceKind as SavedItemSourceKind : 'manual',
-              sourceRef: typeof it.sourceRef === 'string' ? it.sourceRef : '',
-              workspaceId: typeof it.workspaceId === 'string' ? it.workspaceId : '',
-              workspaceName: typeof it.workspaceName === 'string' ? it.workspaceName : '',
-              allowReference: it.allowReference === undefined ? true : Boolean(it.allowReference),
-              organized: Boolean(it.organized),
-              starred: Boolean(it.starred),
-            })
-            existingKb.add(sig)
-            importedKb++
+        let importedKb = 0, skippedKb = 0, importedMemories = 0
+        memoryKb.transaction(() => {
+          const existingKb = new Set(
+            memoryKb.listSavedItems({ limit: 2000 }).map(it => `${it.title.trim().toLowerCase()}\0${(it.content || it.summary).trim().slice(0, 200)}`),
+          )
+          if (Array.isArray(body.kbItems)) {
+            for (const rawItem of body.kbItems.slice(0, 2000)) {
+              if (!rawItem || typeof rawItem !== 'object') continue
+              const it = rawItem as Record<string, unknown>
+              const title = String(it.title ?? '').trim()
+              const summary = String(it.summary ?? '').trim()
+              const content = String(it.content ?? '').trim()
+              if (!content && !summary) continue
+              const sig = `${(title || (summary || content).slice(0, 60)).trim().toLowerCase()}\0${(content || summary).trim().slice(0, 200)}`
+              if (existingKb.has(sig)) { skippedKb++; continue }
+              memoryKb.addSavedItem({
+                title: title || undefined,
+                summary,
+                content: content || summary,
+                rawContent: typeof it.rawContent === 'string' ? it.rawContent : '',
+                tags: parseKbTags(it.tags) ?? [],
+                sourceKind: typeof it.sourceKind === 'string' ? it.sourceKind as SavedItemSourceKind : 'manual',
+                sourceRef: typeof it.sourceRef === 'string' ? it.sourceRef : '',
+                workspaceId: typeof it.workspaceId === 'string' ? it.workspaceId : '',
+                workspaceName: typeof it.workspaceName === 'string' ? it.workspaceName : '',
+                allowReference: it.allowReference === undefined ? true : Boolean(it.allowReference),
+                organized: Boolean(it.organized),
+                starred: Boolean(it.starred),
+              })
+              existingKb.add(sig)
+              importedKb++
+            }
           }
-        }
-        let importedMemories = 0
-        if (Array.isArray(body.memories)) {
-          const existingMem = new Set(memoryKb.list({ limit: 2000 }).map(m => `${m.title.trim().toLowerCase()}\0${m.content.trim().slice(0, 200)}`))
-          for (const rawMem of body.memories.slice(0, 2000)) {
-            if (!rawMem || typeof rawMem !== 'object') continue
-            const m = rawMem as Record<string, unknown>
-            const content = String(m.content ?? '').trim()
-            if (!content) continue
-            const title = String(m.title ?? '').trim()
-            const sig = `${(title || content.slice(0, 48)).trim().toLowerCase()}\0${content.slice(0, 200)}`
-            if (existingMem.has(sig)) continue
-            memoryKb.add({
-              workspaceId: typeof m.workspaceId === 'string' ? m.workspaceId : '',
-              channelId: typeof m.channelId === 'string' ? m.channelId : '',
-              category: (typeof m.category === 'string' ? m.category : 'fact') as MemoryCategory,
-              title: title || undefined,
-              content,
-              tags: parseKbTags(m.tags) ?? [],
-              pinned: Boolean(m.pinned),
-              importance: typeof m.importance === 'number' ? m.importance : 3,
-              source: 'import',
-            })
-            existingMem.add(sig)
-            importedMemories++
+          if (Array.isArray(body.memories)) {
+            const existingMem = new Set(memoryKb.list({ limit: 2000 }).map(m => `${m.title.trim().toLowerCase()}\0${m.content.trim().slice(0, 200)}`))
+            for (const rawMem of body.memories.slice(0, 2000)) {
+              if (!rawMem || typeof rawMem !== 'object') continue
+              const m = rawMem as Record<string, unknown>
+              const content = String(m.content ?? '').trim()
+              if (!content) continue
+              const title = String(m.title ?? '').trim()
+              const sig = `${(title || content.slice(0, 48)).trim().toLowerCase()}\0${content.slice(0, 200)}`
+              if (existingMem.has(sig)) continue
+              memoryKb.add({
+                workspaceId: typeof m.workspaceId === 'string' ? m.workspaceId : '',
+                channelId: typeof m.channelId === 'string' ? m.channelId : '',
+                category: (typeof m.category === 'string' ? m.category : 'fact') as MemoryCategory,
+                title: title || undefined,
+                content,
+                tags: parseKbTags(m.tags) ?? [],
+                pinned: Boolean(m.pinned),
+                importance: typeof m.importance === 'number' ? m.importance : 3,
+                source: 'import',
+              })
+              existingMem.add(sig)
+              importedMemories++
+            }
           }
-        }
+        })
         let importedIntent = false
         if (typeof body.intent === 'string' && body.intent.trim()) {
           const intentPath = join(stateDir, 'concierge-intent.md')

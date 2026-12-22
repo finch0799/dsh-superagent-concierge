@@ -124,15 +124,46 @@ describe('ConciergeMemory high-volume export support', () => {
     const dir = mkdtempSync(join(tmpdir(), 'dsh-mem-cap-'))
     const mem = new ConciergeMemory(join(dir, 'memory.sqlite'))
     try {
-      for (let i = 0; i < 230; i++) {
-        mem.add({ title: `M${i}`, content: `memory content ${i}` })
-        mem.addSavedItem({ title: `KB${i}`, content: `kb content ${i}` })
-      }
+      mem.transaction(() => {
+        for (let i = 0; i < 230; i++) {
+          mem.add({ title: `M${i}`, content: `memory content ${i}` })
+          mem.addSavedItem({ title: `KB${i}`, content: `kb content ${i}` })
+        }
+      })
       expect(mem.list({ limit: 500 }).length).toBe(230)
       expect(mem.listSavedItems({ limit: 500 }).length).toBe(230)
       // Default limits remain compact for UI views.
       expect(mem.list().length).toBe(100)
       expect(mem.listSavedItems().length).toBe(80)
+    } finally {
+      mem.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('supports re-entrant transactions and rolls back atomically on failure', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-mem-tx-'))
+    const mem = new ConciergeMemory(join(dir, 'memory.sqlite'))
+    try {
+      expect(() => mem.transaction(() => {
+        mem.add({ title: 'WillRollback', content: 'should not persist' })
+        mem.addSavedItem({ title: 'KBRollback', content: 'should not persist' })
+        throw new Error('simulated batch failure')
+      })).toThrow('simulated batch failure')
+      expect(mem.list()).toHaveLength(0)
+      expect(mem.listSavedItems()).toHaveLength(0)
+
+      // Nested savepoint failure caught by caller preserves outer transaction writes.
+      mem.transaction(() => {
+        mem.add({ title: 'OuterOk', content: 'persisted' })
+        try {
+          mem.transaction(() => {
+            mem.add({ title: 'InnerFail', content: 'rolled back to savepoint' })
+            throw new Error('inner boom')
+          })
+        } catch { /* recovered */ }
+      })
+      expect(mem.list().map(m => m.title)).toEqual(['OuterOk'])
     } finally {
       mem.close()
       rmSync(dir, { recursive: true, force: true })
