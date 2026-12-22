@@ -1,6 +1,6 @@
 [package]
 name = "superagent-studio"
-version = "0.1.0"
+version = "0.2.0"
 description = "Superagent Studio — Tauri v2 desktop wrapper for dsh-superagent-concierge"
 authors = ["finch0799 <189530891+finch0799@users.noreply.github.com>"]
 license = "MIT"
